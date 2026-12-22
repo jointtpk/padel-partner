@@ -1,0 +1,38 @@
+/**
+ * Deletes everything stored about `uid`. Kept on purpose: abuse reports, and
+ * a hash of the email with its trial end date so a trial can't be repeated.
+ */
+export async function deleteAccount({ db, auth }, uid) {
+  const removeAll = async (query) => {
+    const docs = (await query.get()).docs;
+    await Promise.all(docs.map((d) => db.recursiveDelete(d.ref)));
+  };
+
+  await removeAll(db.collection('games').where('hostUid', '==', uid));
+
+  const joined = await db.collection('games').where('playerIds', 'array-contains', uid).get();
+  await Promise.all(joined.docs.map((d) => db.runTransaction(async (tx) => {
+    const game = (await tx.get(d.ref)).data();
+    if (!game?.playerIds.includes(uid)) return;
+    const { [uid]: _, ...playerSnapshots } = game.playerSnapshots ?? {};
+    tx.update(d.ref, {
+      playerIds: game.playerIds.filter((id) => id !== uid),
+      spots: Math.min(game.spots + 1, game.total - 1),
+      playerSnapshots,
+    });
+  })));
+
+  await removeAll(db.collectionGroup('requests').where('userId', '==', uid));
+  await removeAll(db.collectionGroup('messages').where('fromUid', '==', uid));
+  await removeAll(db.collectionGroup('friends').where('otherUid', '==', uid));
+  await removeAll(db.collection('purchases').where('uid', '==', uid));
+  await db.recursiveDelete(db.doc(`users/${uid}`));
+  await db.doc(`entitlements/${uid}`).delete();
+
+  // Last, so that a failure above can be retried from the same account.
+  const accounts = await db.collection('accounts').where('uid', '==', uid).get();
+  await Promise.all(accounts.docs.map((d) => d.ref.delete()));
+  await auth.deleteUser(uid).catch((e) => {
+    if (e.code !== 'auth/user-not-found') throw e;
+  });
+}

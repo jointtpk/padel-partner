@@ -2,120 +2,191 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ─── NOT SAFE FOR PUBLIC LAUNCH ───────────────────────────────────────
-    // Users are identified by a sync uid that the app picks for itself, not
-    // by request.auth.uid, so these rules CANNOT tell who is calling. Any
-    // signed-in caller (sign-in is anonymous) can still read every document
-    // here, delete documents, and write under someone else's uid.
+    // request.auth.uid is the player's real identity: only our server
+    // (functions/) can issue a 'custom' sign-in, and it does so only after
+    // checking the code emailed to them. Anonymous sign-ins get nothing.
     //
-    // What the rules do enforce is integrity: messages can't be rewritten,
-    // a game's host can't be swapped, DMs only accept their two
-    // participants' uids, and documents have a bounded shape and size.
-    //
-    // Closing the rest needs server-verified sign-in, so that
-    // request.auth.uid is the user's real identity. See TODO.md → P0.
+    // Creating a game, asking to join and opening a direct chat go through
+    // the server, because those are limited for free players.
+    // Everything not listed here is denied, including all server-only data.
     // Tests: test/firestore_rules
 
     function signedIn() {
-      return request.auth != null;
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'custom';
+    }
+
+    function isMe(uid) {
+      return signedIn() && request.auth.uid == uid;
     }
 
     function isText(value, max) {
       return value is string && value.size() <= max;
     }
 
-    function isId(value) {
-      return value is string && value.size() > 0 && value.size() <= 128;
+    function isOptionalText(value, max) {
+      return value == null || isText(value, max);
+    }
+
+    // The gold tick: nobody can show it without a Pro subscription that the
+    // server has confirmed with Apple or Google.
+    function honestTick(snapshot) {
+      return snapshot.get('isPro', false) == false
+        || get(/databases/$(database)/documents/entitlements/$(request.auth.uid))
+             .data.proExpiresAt > request.time;
+    }
+
+    function validSnapshot(s) {
+      return s is map && s.size() <= 20
+        && isText(s.name, 100)
+        && isText(s.handle, 60)
+        && isOptionalText(s.get('bio', null), 1000)
+        && !('email' in s) && !('photoPath' in s)
+        && honestTick(s);
     }
 
     function validMessage() {
       let d = request.resource.data;
       return d.keys().hasOnly(['fromUid', 'text', 't', 'createdAt'])
-        && isId(d.fromUid)
+        && d.fromUid == request.auth.uid
         && isText(d.text, 4000) && d.text.size() > 0
         && isText(d.t, 20)
         && d.createdAt == request.time;
     }
 
-    function validGame(gameId) {
-      let d = request.resource.data;
-      return d.id == gameId
-        && isId(d.hostUid)
-        && d.keys().size() <= 40
-        && isText(d.club, 200)
-        && isText(d.area, 200)
-        && d.playerIds is list && d.playerIds.size() <= 8;
-    }
-
     match /games/{gameId} {
-      allow read, delete: if signedIn();
-      allow create: if signedIn() && validGame(gameId);
-      // The host can never be reassigned. Games from before hostUid existed
-      // may have it filled in once.
-      allow update: if signedIn() && validGame(gameId)
-        && request.resource.data.hostUid
-           == resource.data.get('hostUid', request.resource.data.hostUid);
+      function game() {
+        return get(/databases/$(database)/documents/games/$(gameId)).data;
+      }
+      function isHost() {
+        return isMe(game().hostUid);
+      }
+
+      allow read: if signedIn();
+      allow delete: if isMe(resource.data.hostUid);
+      allow update: if isMe(resource.data.hostUid) && validUpdate();
+
+      function validUpdate() {
+        let d = request.resource.data;
+        return d.diff(resource.data).affectedKeys().hasOnly([
+            'club', 'area', 'when', 'time', 'duration', 'level', 'levelKey',
+            'price', 'spots', 'total', 'playerIds', 'vibe', 'court', 'weather',
+            'hot', 'totalCost', 'address', 'pinLat', 'pinLng', 'mapLink',
+            'autoApprove', 'hostSnapshot', 'playerSnapshots'])
+          && isText(d.club, 200) && isText(d.area, 200) && isText(d.court, 200)
+          && isText(d.when, 200) && isText(d.time, 200) && isText(d.vibe, 200)
+          && isOptionalText(d.address, 500) && isOptionalText(d.mapLink, 1000)
+          && d.total is int && d.total >= 2 && d.total <= 4
+          && d.spots is int && d.spots >= 0 && d.spots < d.total
+          && d.playerIds is list && d.playerIds.size() <= 4
+          && d.playerSnapshots is map && d.playerSnapshots.size() <= 4
+          && validSnapshot(d.hostSnapshot);
+      }
 
       match /requests/{requesterUid} {
-        allow read, delete: if signedIn();
-        // A request always starts, or restarts, as pending.
-        allow create: if signedIn() && validRequest();
-        allow update: if signedIn() && (validRequest() || isDecision());
-
-        function validRequest() {
-          let d = request.resource.data;
-          return d.keys().hasOnly(
-              ['userId', 'playerSnapshot', 'note', 'status', 'createdAt'])
-            && d.userId == requesterUid
-            && d.status == 'pending'
-            && isText(d.note, 1000)
-            && d.playerSnapshot is map && d.playerSnapshot.size() <= 40
-            && d.createdAt == request.time;
-        }
-
-        function isDecision() {
-          return request.resource.data.diff(resource.data)
-              .affectedKeys().hasOnly(['status'])
-            && request.resource.data.status in ['approved', 'declined'];
-        }
+        allow get: if isMe(requesterUid) || isHost();
+        allow list, delete: if isHost();
+        allow update: if isHost()
+          && request.resource.data.diff(resource.data)
+               .affectedKeys().hasOnly(['status'])
+          && resource.data.status == 'pending'
+          && request.resource.data.status in ['approved', 'declined'];
       }
 
       match /messages/{messageId} {
-        allow read, delete: if signedIn();
-        allow create: if signedIn() && validMessage();
+        function isPlaying() {
+          return signedIn() && (game().hostUid == request.auth.uid
+            || request.auth.uid in game().playerIds);
+        }
+        allow read: if isPlaying();
+        allow create: if isPlaying() && validMessage();
+        allow delete: if isHost();
       }
     }
 
-    // conversationId is the two participants' uids, sorted, joined by '__'.
+    // conversationId is the two players' uids, sorted, joined by '__'.
     match /dms/{conversationId}/messages/{messageId} {
-      allow read, delete: if signedIn();
-      allow create: if signedIn() && validMessage()
-        && request.resource.data.fromUid in conversationId.split('__');
+      function isMember() {
+        return signedIn() && request.auth.uid in conversationId.split('__');
+      }
+      allow read: if isMember();
+      allow create: if isMember() && validMessage()
+        && exists(/databases/$(database)/documents/dms/$(conversationId));
     }
 
-    match /users/{uid}/friends/{otherUid} {
-      allow read, delete: if signedIn();
-      allow create, update: if signedIn() && uid != otherUid
-        && request.resource.data.keys().hasOnly(
-             ['status', 'otherUid', 'otherSnapshot', 'updatedAt'])
-        && request.resource.data.otherUid == otherUid
-        && request.resource.data.status in ['pending_in', 'pending_out', 'friends']
-        && request.resource.data.updatedAt == request.time;
+    match /users/{uid} {
+      // The full profile, including fields other players never see.
+      allow get: if isMe(uid);
+      allow create, update: if isMe(uid) && validProfile();
+
+      function validProfile() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['id', 'name', 'handle', 'level', 'tier',
+            'badge', 'avatarColor', 'initials', 'city', 'wins', 'games', 'age',
+            'gender', 'bio', 'tags'])
+          && d.id == 'me'
+          && isText(d.name, 100) && d.name.size() > 0
+          && isText(d.handle, 60)
+          && d.level is number && d.level >= 0 && d.level <= 10
+          && isText(d.tier, 30) && isText(d.badge, 30)
+          && d.avatarColor is int
+          && isText(d.initials, 4)
+          && isText(d.city, 100)
+          && d.wins is int && d.games is int && d.age is int
+          && isText(d.gender, 20)
+          && isOptionalText(d.bio, 1000)
+          && d.tags is map && d.tags.size() <= 20;
+      }
+
+      // How much of the free allowance is used. Written by the server.
+      match /usage/{month} {
+        allow get: if isMe(uid);
+      }
+
+      // Each friendship is two mirrored entries, one per player. Either
+      // player may remove both, but only the person asked can say yes.
+      match /friends/{otherUid} {
+        allow read: if isMe(uid);
+        allow delete: if isMe(uid) || isMe(otherUid);
+        allow create: if validEntry() && (
+             (isMe(uid) && request.resource.data.status == 'pending_out')
+          || (isMe(otherUid) && request.resource.data.status == 'pending_in'
+              && validSnapshot(request.resource.data.otherSnapshot)));
+        allow update: if validEntry() && (
+             // My own entry: ask again, or accept someone who asked me.
+             (isMe(uid) && (request.resource.data.status == resource.data.status
+               || (resource.data.status == 'pending_in'
+                   && request.resource.data.status == 'friends')))
+             // Theirs: ask again, or accept because they asked me.
+          || (isMe(otherUid) && (request.resource.data.status == resource.data.status
+               || (resource.data.status == 'pending_out'
+                   && request.resource.data.status == 'friends'))
+              && validSnapshot(request.resource.data.otherSnapshot)));
+
+        function validEntry() {
+          let d = request.resource.data;
+          return uid != otherUid
+            && d.keys().hasOnly(['status', 'otherUid', 'otherSnapshot', 'updatedAt'])
+            && d.otherUid == otherUid
+            && d.updatedAt == request.time;
+        }
+      }
+    }
+
+    // Pro and trial status. Written only by the server.
+    match /entitlements/{uid} {
+      allow get: if isMe(uid);
     }
 
     // Abuse reports: write-only from the app, read by the team in the console.
     match /reports/{reportId} {
-      allow create: if signedIn()
+      allow create: if isMe(request.resource.data.reporterUid)
         && request.resource.data.keys().hasOnly(
              ['reporterUid', 'reportedUid', 'reason', 'content', 'createdAt'])
-        && isId(request.resource.data.reporterUid)
-        && isId(request.resource.data.reportedUid)
+        && isText(request.resource.data.reportedUid, 128)
         && isText(request.resource.data.reason, 200)
-        && (request.resource.data.content == null
-            || isText(request.resource.data.content, 4000))
+        && isOptionalText(request.resource.data.content, 4000)
         && request.resource.data.createdAt == request.time;
     }
-
-    // Everything else is denied by default.
   }
 }

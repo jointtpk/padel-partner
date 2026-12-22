@@ -1,0 +1,296 @@
+// The server's own logic against the Firestore and Auth emulators.
+import assert from 'node:assert/strict';
+import { beforeEach, describe, test } from 'node:test';
+import { initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import { getFirestore } from 'firebase-admin/firestore';
+import { deleteAccount } from '../src/account.js';
+import { requestCode, verifyCode } from '../src/auth.js';
+import { createGame, requestToJoin, startChat } from '../src/games.js';
+import { applyPurchase } from '../src/purchases.js';
+import { sha256 } from '../src/shared.js';
+
+const PROJECT = 'demo-padel-partner';
+assert.ok(process.env.FIRESTORE_EMULATOR_HOST, 'run with `npm run test:emulator`');
+initializeApp({ projectId: PROJECT });
+const db = getFirestore();
+const auth = getAuth();
+
+const DAY = 86400e3;
+let now; let sent; let ctx;
+beforeEach(async () => {
+  await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' });
+  now = new Date('2026-12-23T10:00:00Z');
+  sent = [];
+  ctx = {
+    db, auth, secret: 's', reviewer: { email: 'Reviewer@Example.com', code: '246810' },
+    sendEmail: async (to, code) => { sent.push({ to, code }); },
+    get now() { return now; },
+  };
+});
+
+const reason = (r) => (e) => e.details?.reason === r;
+const status = (c) => (e) => e.code === c;
+const later = (ms) => { now = new Date(now.getTime() + ms); };
+const askCode = async (email, ip = '1.1.1.1') => {
+  await requestCode(ctx, { email, ip });
+  return sent.at(-1)?.code;
+};
+const uidOf = (token) => JSON.parse(Buffer.from(token.split('.')[1], 'base64url')).uid;
+const signIn = async (email, ip = '1.1.1.1') => {
+  const r = await verifyCode(ctx, { email, code: await askCode(email, ip), ip });
+  return { ...r, uid: uidOf(r.token) };
+};
+const profile = (name) => ({ id: 'me', name, handle: '@x', level: 2, tier: 'regular', badge: 'Regular',
+  avatarColor: 1, initials: 'X', city: 'Karachi', wins: 0, games: 0, age: 30, gender: 'M', tags: {} });
+const player = async (name) => {
+  const { uid } = await signIn(`${name}@example.com`, name);
+  await db.doc(`users/${uid}`).set(profile(name));
+  return uid;
+};
+const endTrial = (uid) => db.doc(`entitlements/${uid}`).update({ trialEndsAt: new Date(now.getTime() - 1) });
+const game = (id) => ({ id, club: 'C', area: 'A', when: 'Today', time: '7', duration: '90 min',
+  level: 'Regular', levelKey: 'regular', price: 100, spots: 3, total: 4, vibe: 'Social', court: '1', weather: 'Indoor' });
+const count = async (path) => (await db.collection(path).get()).size;
+
+describe('sign-in', () => {
+  test('a correct code signs in, once, and the same email is always the same account', async () => {
+    const code = await askCode(' Ali@Example.com ');
+    assert.match(code, /^\d{6}$/);
+    assert.equal(sent[0].to, 'ali@example.com');
+    const first = await verifyCode(ctx, { email: 'ali@example.com', code, ip: 'x' });
+    assert.equal(first.profile, null);
+    await assert.rejects(verifyCode(ctx, { email: 'ali@example.com', code, ip: 'x' }), reason('expired'));
+    assert.equal((await signIn('ALI@example.com')).uid, uidOf(first.token));
+  });
+  test('five wrong guesses lock the code, even in parallel', async () => {
+    const code = await askCode('a@b.co');
+    const wrong = code === '000000' ? '111111' : '000000';
+    const guess = (c) => verifyCode(ctx, { email: 'a@b.co', code: c, ip: 'x' });
+    const results = await Promise.allSettled(Array.from({ length: 8 }, () => guess(wrong)));
+    assert.ok(results.every((r) => r.status === 'rejected'));
+    await assert.rejects(guess(code), reason('locked'));
+  });
+  test('codes expire after ten minutes', async () => {
+    const code = await askCode('a@b.co');
+    later(10 * 60e3 + 1);
+    await assert.rejects(verifyCode(ctx, { email: 'a@b.co', code, ip: 'x' }), reason('expired'));
+  });
+  test("one person's code doesn't work for another email", async () => {
+    const code = await askCode('a@b.co');
+    await askCode('c@d.co');
+    if (sent[1].code === code) return;
+    await assert.rejects(verifyCode(ctx, { email: 'c@d.co', code, ip: 'x' }), reason('wrong'));
+  });
+  test('codes are stored scrambled', async () => {
+    const code = await askCode('a@b.co');
+    const stored = (await db.doc(`signInCodes/${sha256('a@b.co')}`).get()).data();
+    assert.ok(!JSON.stringify(stored).includes(code));
+  });
+  test('requests are limited per email and per address', async () => {
+    for (let i = 0; i < 10; i++) await askCode('a@b.co', `ip${i}`);
+    await assert.rejects(askCode('a@b.co', 'new'), reason('rate_limit'));
+    for (let i = 0; i < 40; i++) await askCode(`u${i}@b.co`, 'same');
+    await assert.rejects(askCode('z@b.co', 'same'), reason('rate_limit'));
+    later(DAY);
+    await askCode('a@b.co', 'same');
+  });
+  test('bad input is refused', async () => {
+    for (const email of [null, {}, 'x', 'a b@c.d', `${'a'.repeat(255)}@b.co`]) {
+      await assert.rejects(requestCode(ctx, { email, ip: 'x' }), status('invalid-argument'));
+    }
+    await assert.rejects(verifyCode(ctx, { email: 'a@b.co', code: 123456, ip: 'x' }), status('invalid-argument'));
+  });
+  test('if the email fails to send, no code is left behind', async () => {
+    ctx.sendEmail = async () => { throw new Error('down'); };
+    await assert.rejects(askCode('a@b.co'), status('unavailable'));
+    assert.equal(await count('signInCodes'), 0);
+  });
+});
+
+describe('reviewer login', () => {
+  const email = 'reviewer@example.com';
+  test('uses its fixed code, sends no email and has sample content', async () => {
+    await requestCode(ctx, { email, ip: 'x' });
+    assert.equal(sent.length, 0);
+    const r = await verifyCode(ctx, { email, code: '246810', ip: 'x' });
+    assert.equal(r.profile.name, 'App Reviewer');
+    const uid = uidOf(r.token);
+    assert.equal(await count(`users/${uid}/friends`), 1);
+    assert.equal((await db.doc(`entitlements/${uid}`).get()).data().proExpiresAt, undefined);
+  });
+  test('the fixed code works for nobody else, and guessing is limited', async () => {
+    const code = await askCode('a@b.co');
+    if (code !== '246810') {
+      await assert.rejects(verifyCode(ctx, { email: 'a@b.co', code: '246810', ip: 'x' }), reason('wrong'));
+    }
+    await requestCode(ctx, { email, ip: 'x' });
+    for (let i = 0; i < 5; i++) {
+      await assert.rejects(verifyCode(ctx, { email, code: '000000', ip: 'x' }));
+    }
+    await assert.rejects(verifyCode(ctx, { email, code: '246810', ip: 'x' }), reason('locked'));
+  });
+  test('can be switched off', async () => {
+    ctx.reviewer = { email: 'off', code: 'off' };
+    await requestCode(ctx, { email, ip: 'x' });
+    assert.equal(sent.length, 1);
+  });
+});
+
+describe('free limits', () => {
+  test('free players host two games a month, counted in Pakistan time', async () => {
+    const uid = await player('host');
+    await endTrial(uid);
+    now = new Date('2026-12-31T18:59:00Z'); // 23:59 in Pakistan
+    await createGame(ctx, uid, game('g1'));
+    await createGame(ctx, uid, game('g1')); // a retry isn't counted twice
+    await createGame(ctx, uid, game('g2'));
+    await assert.rejects(createGame(ctx, uid, game('g3')), reason('free_limit'));
+    later(60e3);
+    await createGame(ctx, uid, game('g3'));
+  });
+  test('hosting twice at the same moment does not beat the limit', async () => {
+    const uid = await player('host');
+    await endTrial(uid);
+    const results = await Promise.allSettled(
+      ['a', 'b', 'c', 'd'].map((id) => createGame(ctx, uid, game(id))));
+    assert.equal(results.filter((r) => r.status === 'fulfilled').length, 2);
+  });
+  test('no limits in the 23-day trial, then limits apply', async () => {
+    const uid = await player('host');
+    for (let i = 0; i < 4; i++) await createGame(ctx, uid, game(`g${i}`));
+    later(23 * DAY - 1000);
+    await createGame(ctx, uid, game('late'));
+    later(2000);
+    now = new Date('2027-01-20T00:00:00Z');
+    await createGame(ctx, uid, game('j1'));
+    await assert.rejects(createGame(ctx, uid, game('j2')), reason('free_limit'));
+  });
+  test('free players join four games; declined requests are given back', async () => {
+    const host = await player('host');
+    const uid = await player('joiner');
+    await endTrial(uid);
+    for (let i = 0; i < 6; i++) await createGame(ctx, host, game(`g${i}`));
+    for (let i = 0; i < 4; i++) await requestToJoin(ctx, uid, { gameId: `g${i}` });
+    await requestToJoin(ctx, uid, { gameId: 'g0' }); // already asked
+    await assert.rejects(requestToJoin(ctx, uid, { gameId: 'g4' }), reason('free_limit'));
+    await db.doc(`games/g0/requests/${uid}`).update({ status: 'declined' });
+    await requestToJoin(ctx, uid, { gameId: 'g4' });
+    await assert.rejects(requestToJoin(ctx, uid, { gameId: 'g5' }), reason('free_limit'));
+  });
+  test('free players start five chats, but can always reply', async () => {
+    const uid = await player('starter');
+    await endTrial(uid);
+    const others = [];
+    for (let i = 0; i < 7; i++) others.push(await player(`p${i}`));
+    for (let i = 0; i < 5; i++) await startChat(ctx, uid, { otherUid: others[i] });
+    await startChat(ctx, uid, { otherUid: others[0] });
+    await assert.rejects(startChat(ctx, uid, { otherUid: others[5] }), reason('free_limit'));
+    await startChat(ctx, others[6], { otherUid: uid });
+    await startChat(ctx, uid, { otherUid: others[6] });
+  });
+  test('the server, not the app, decides host, line-up and gold tick', async () => {
+    const uid = await player('host');
+    await createGame(ctx, uid, { ...game('g'), hostUid: 'victim', playerIds: ['victim'], extra: 1,
+      hostSnapshot: { name: 'Fake', isPro: true } });
+    const g = (await db.doc('games/g').get()).data();
+    assert.equal(g.hostUid, uid);
+    assert.deepEqual(g.playerIds, ['me']);
+    assert.equal(g.hostSnapshot.name, 'host');
+    assert.equal(g.hostSnapshot.isPro, false);
+    assert.equal('extra' in g, false);
+    await assert.rejects(createGame(ctx, await player('b'), game('g')), status('already-exists'));
+    await assert.rejects(createGame(ctx, uid, { ...game('a/b') }), status('invalid-argument'));
+    await assert.rejects(requestToJoin(ctx, uid, { gameId: 'g' }), status('failed-precondition'));
+  });
+});
+
+describe('purchases', () => {
+  const buy = (over = {}) => ({ platform: 'ios', id: 't1', productId: 'padel_pro_monthly',
+    expiresAt: new Date(now.getTime() + 30 * DAY), revoked: false, current: false, ...over });
+  test('a verified purchase gives Pro until it expires', async () => {
+    const uid = await player('payer');
+    await endTrial(uid);
+    const r = await applyPurchase(ctx, buy({ accountUid: uid.toUpperCase() }), uid);
+    assert.equal(r.plan, 'pro');
+    for (let i = 0; i < 3; i++) await createGame(ctx, uid, game(`g${i}`));
+    assert.equal((await db.doc('games/g0').get()).data().hostSnapshot.isPro, true);
+    later(31 * DAY);
+    await createGame(ctx, uid, game('j0'));
+    await createGame(ctx, uid, game('j1'));
+    await assert.rejects(createGame(ctx, uid, game('j2')), reason('free_limit'));
+  });
+  test('one purchase cannot be shared between accounts', async () => {
+    const [a, b] = [await player('a'), await player('b')];
+    await assert.rejects(applyPurchase(ctx, buy({ accountUid: a }), b), reason('other_account'));
+    await applyPurchase(ctx, buy(), a);
+    await assert.rejects(applyPurchase(ctx, buy(), b), reason('other_account'));
+  });
+  test('a refund removes Pro, and the old proof cannot bring it back', async () => {
+    const uid = await player('a');
+    await endTrial(uid);
+    const proof = buy();
+    await applyPurchase(ctx, proof, uid);
+    const refund = await applyPurchase(ctx, { ...proof, revoked: true });
+    assert.equal(refund.plan, 'free');
+    assert.equal((await applyPurchase(ctx, proof, uid)).plan, 'free');
+    const renewed = buy({ expiresAt: new Date(now.getTime() + 60 * DAY) });
+    assert.equal((await applyPurchase(ctx, renewed, uid)).plan, 'pro');
+  });
+  test('an old proof cannot shorten a renewal; Google can end one early', async () => {
+    const uid = await player('a');
+    await endTrial(uid);
+    const old = buy();
+    const long = buy({ expiresAt: new Date(now.getTime() + 60 * DAY) });
+    await applyPurchase(ctx, long, uid);
+    assert.equal((await applyPurchase(ctx, old, uid)).expiresAt, long.expiresAt.getTime());
+    const play = { ...buy({ id: 'play', expiresAt: new Date(now.getTime() + 90 * DAY) }), platform: 'android', current: true };
+    await applyPurchase(ctx, play, uid);
+    assert.equal((await applyPurchase(ctx, { ...play, expiresAt: null })).plan, 'free');
+  });
+  test('expired and unknown purchases give nothing', async () => {
+    const uid = await player('a');
+    await endTrial(uid);
+    assert.equal((await applyPurchase(ctx, buy({ expiresAt: new Date(now.getTime() - 1) }), uid)).plan, 'free');
+    await assert.rejects(applyPurchase(ctx, buy({ productId: 'x' }), uid), status('invalid-argument'));
+    assert.equal(await applyPurchase(ctx, buy({ id: 'never seen' })), null);
+  });
+});
+
+test('deleting an account removes its data, and the trial does not restart', async () => {
+  const uid = await player('gone');
+  const friend = await player('friend');
+  const trial = (await db.doc(`entitlements/${uid}`).get()).data().trialEndsAt.toMillis();
+  await createGame(ctx, uid, game('mine'));
+  await createGame(ctx, friend, game('theirs'));
+  await requestToJoin(ctx, uid, { gameId: 'theirs' });
+  await db.doc('games/theirs').update({ playerIds: ['me', uid], spots: 2, playerSnapshots: { [uid]: profile('gone') } });
+  await db.collection('games/mine/messages').add({ fromUid: friend, text: 'x' });
+  await db.collection('games/theirs/messages').add({ fromUid: uid, text: 'x' });
+  await startChat(ctx, uid, { otherUid: friend });
+  const dm = `dms/${[uid, friend].sort().join('__')}/messages`;
+  await db.collection(dm).add({ fromUid: uid, text: 'x' });
+  await db.collection(dm).add({ fromUid: friend, text: 'keep' });
+  await db.doc(`users/${friend}/friends/${uid}`).set({ otherUid: uid, status: 'friends' });
+  await applyPurchase(ctx, { platform: 'ios', id: 't', productId: 'padel_pro_monthly', expiresAt: new Date(now.getTime() + DAY) }, uid);
+
+  await deleteAccount(ctx, uid);
+
+  assert.equal((await db.doc('games/mine').get()).exists, false);
+  assert.equal(await count('games/mine/messages'), 0);
+  const g = (await db.doc('games/theirs').get()).data();
+  assert.deepEqual([g.playerIds, g.spots, g.playerSnapshots], [['me'], 3, {}]);
+  for (const path of ['games/theirs/requests', 'games/theirs/messages', 'purchases', `users/${friend}/friends`, `users/${uid}/usage`]) {
+    assert.equal(await count(path), 0, path);
+  }
+  assert.equal(await count(dm), 1);
+  for (const path of [`users/${uid}`, `entitlements/${uid}`, `accounts/${sha256('gone@example.com')}`]) {
+    assert.equal((await db.doc(path).get()).exists, false, path);
+  }
+
+  later(5 * DAY);
+  const again = await signIn('gone@example.com');
+  assert.notEqual(again.uid, uid);
+  assert.equal(again.profile, null);
+  assert.equal((await db.doc(`entitlements/${again.uid}`).get()).data().trialEndsAt.toMillis(), trial);
+});
