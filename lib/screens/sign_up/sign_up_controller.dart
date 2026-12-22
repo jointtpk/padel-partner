@@ -18,8 +18,6 @@ class SignUpController extends GetxController {
 
   // ── Step 1 form ───────────────────────────────────────────────────────────
   final nameController    = TextEditingController();
-  final phoneController   = TextEditingController();
-  final phoneText         = ''.obs;
   final emailController   = TextEditingController();
   final dob               = Rx<DateTime?>(null);
 
@@ -53,7 +51,6 @@ class SignUpController extends GetxController {
   bool get step1Valid =>
       nameController.text.trim().length > 1 &&
       dob.value != null &&
-      phoneController.text.replaceAll(RegExp(r'[^\d]'), '').length >= 10 &&
       _emailRe.hasMatch(emailController.text.trim());
 
   bool get step2Valid => otpController.text.length == 4;
@@ -229,10 +226,8 @@ class SignUpController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    phoneText.value = phoneController.text;
     bioText.value = bioController.text;
     otpText.value = otpController.text;
-    phoneController.addListener(() => phoneText.value = phoneController.text);
     bioController.addListener(() => bioText.value = bioController.text);
     otpController.addListener(() => otpText.value = otpController.text);
   }
@@ -240,7 +235,6 @@ class SignUpController extends GetxController {
   @override
   void onClose() {
     nameController.dispose();
-    phoneController.dispose();
     emailController.dispose();
     otpController.dispose();
     usernameController.dispose();

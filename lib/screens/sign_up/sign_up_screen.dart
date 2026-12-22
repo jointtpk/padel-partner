@@ -280,47 +280,6 @@ class _StepInfo extends StatelessWidget {
         )),
         const SizedBox(height: 12),
 
-        _FieldLabel(label: 'PHONE NUMBER', required: true),
-        const SizedBox(height: 6),
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.06),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.white.withOpacity(0.12)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.08),
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(14),
-                    bottomLeft: Radius.circular(14),
-                  ),
-                ),
-                child: Text('🇵🇰 +92', style: AppFonts.mono(13, color: Colors.white)),
-              ),
-              Expanded(
-                child: TextField(
-                  controller: ctrl.phoneController,
-                  keyboardType: TextInputType.phone,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  style: AppFonts.body(15, color: Colors.white),
-                  onChanged: (_) => ctrl.step.refresh(),
-                  decoration: InputDecoration(
-                    hintText: '300 1234567',
-                    hintStyle: AppFonts.body(15, color: Colors.white.withOpacity(0.40)),
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-
         _FieldLabel(label: 'EMAIL', required: true),
         const SizedBox(height: 6),
         _AppTextField(

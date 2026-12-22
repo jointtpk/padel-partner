@@ -14,7 +14,7 @@ Based on the app's code on 23 December 2026. Check again if the security fixes c
 | Reports about players | Firebase | Safety |
 | Account ID | Firebase | Linking the above to a player |
 
-These stay on the phone: profile photo, date of birth and blocked players. The phone number is checked for length at sign-up, then discarded. The app never reads the phone's location. The map in the host screen goes to Google Maps, which can receive technical data such as an IP address.
+These stay on the phone: profile photo, date of birth and blocked players. The app doesn't ask for a phone number. The app never reads the phone's location. The map in the host screen goes to Google Maps, which can receive technical data such as an IP address.
 
 The app has no advertising or analytics SDK, but the Google Maps SDK collects its own crash reports, device details, map interactions and a pseudonymous ID ([Google's disclosure](https://developers.google.com/maps/documentation/android-sdk/play-data-disclosure)). Firebase also receives an app ID and IP address ([Firebase's disclosure](https://firebase.google.com/docs/android/play-data-disclosure)).
 
