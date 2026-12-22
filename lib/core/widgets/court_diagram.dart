@@ -40,11 +40,11 @@ class CourtDiagram extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.ball, width: 2),
+          border: Border.all(color: AppColors.blue200, width: 2),
           gradient: const LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [AppColors.blue800, AppColors.blue900],
+            colors: [AppColors.blue700, AppColors.blue800],
           ),
         ),
         child: ClipRRect(
@@ -89,12 +89,12 @@ class _CourtLinePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final linePaint = Paint()
-      ..color = AppColors.ball.withOpacity(0.30)
+      ..color = Colors.white.withOpacity(0.35)
       ..strokeWidth = 1.0
       ..style = PaintingStyle.stroke;
 
     final glassPaint = Paint()
-      ..color = AppColors.ball.withOpacity(0.30)
+      ..color = Colors.white.withOpacity(0.35)
       ..strokeWidth = 1.0
       ..style = PaintingStyle.stroke;
 
@@ -124,15 +124,26 @@ class _CourtLinePainter extends CustomPainter {
     final textPainter = TextPainter(
       text: TextSpan(
         text: 'NET',
-        style: TextStyle(
-          fontFamily: 'JetBrains Mono',
-          fontSize: 9,
-          color: AppColors.ball,
-          letterSpacing: 2,
+        style: AppFonts.mono(9,
+          color: AppColors.ink,
+          weight: FontWeight.w700,
+          letterSpacing: 1,
         ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
+    // A pill behind the word, so the net does not run through it.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: size.center(Offset.zero),
+          width: textPainter.width + 14,
+          height: textPainter.height + 6,
+        ),
+        const Radius.circular(999),
+      ),
+      Paint()..color = AppColors.ball,
+    );
     textPainter.paint(
       canvas,
       Offset(size.width / 2 - textPainter.width / 2, size.height / 2 - textPainter.height / 2),

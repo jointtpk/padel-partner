@@ -117,12 +117,22 @@ class DeepLinkService {
   ///      app. Used when the game was successfully published to Firestore.
   ///   2. Custom-scheme link with embedded payload (`padelpartner://…?d=…`)
   ///      as a fallback when Firestore is unavailable.
-  static Future<String> buildShareUrl(Game game) async {
-    final published = await GameSyncService.instance.publishGame(game);
-    if (published) {
-      return 'https://$_hostingDomain/g/${Uri.encodeComponent(game.id)}';
-    }
-    return _buildEmbeddedUrl(game);
+  ///
+  /// Pass [isHost] false when sharing someone else's game: publishing stamps
+  /// the current user as the host, so only the host may do it. A game that is
+  /// already published is linked as it is, never overwritten with this
+  /// device's copy.
+  static Future<String> buildShareUrl(Game game, {required bool isHost}) async {
+    final link = 'https://$_hostingDomain/g/${Uri.encodeComponent(game.id)}';
+    if (!isHost) return link;
+    const wait = Duration(seconds: 6); // Firestore waits forever when offline
+    final sync = GameSyncService.instance;
+    final existing =
+        await sync.fetchGame(game.id).timeout(wait, onTimeout: () => null);
+    if (existing != null) return link;
+    final published =
+        await sync.publishGame(game).timeout(wait, onTimeout: () => false);
+    return published ? link : _buildEmbeddedUrl(game);
   }
 
   /// Synchronous embedded-payload fallback. Useful when callers can't await

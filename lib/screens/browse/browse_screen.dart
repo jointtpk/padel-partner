@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../app/controllers/app_controller.dart';
+import '../../core/widgets/ball_widget.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart' show kPkAreas;
 import '../../core/models/game.dart';
@@ -620,7 +621,7 @@ class _EmptyState extends StatelessWidget {
                 color: AppColors.blue50,
                 shape: BoxShape.circle,
               ),
-              child: const Center(child: Text('🎾', style: TextStyle(fontSize: 36))),
+              child: const Center(child: BallWidget(size: 36, glow: false)),
             ),
             const SizedBox(height: 20),
             Text('No games found', style: AppFonts.display(20, color: AppColors.ink, letterSpacing: -0.4)),

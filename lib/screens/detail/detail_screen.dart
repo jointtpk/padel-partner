@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import '../../core/widgets/circle_icon_button.dart';
 import '../../core/services/plan_service.dart';
 import '../../core/widgets/plan_limit_sheet.dart';
 import '../../core/theme/tokens.dart';
@@ -13,6 +14,7 @@ import '../../core/widgets/avatar_widget.dart';
 import '../../core/widgets/chip_widget.dart';
 import '../../core/widgets/court_diagram.dart';
 import '../../core/widgets/safety_menu.dart';
+import '../../core/widgets/share_game_sheet.dart';
 import '../../core/widgets/verified_tick.dart';
 import '../../app/controllers/app_controller.dart';
 import '../../app/routes.dart' show Routes;
@@ -46,6 +48,13 @@ class DetailScreen extends StatelessWidget {
             left: 16,
             child: _BackBtn(),
           ),
+          // Nothing to invite people to once the game has started
+          if (!GameTime.hasStarted(game))
+            Positioned(
+              top: MediaQuery.of(context).padding.top + 8,
+              right: 16,
+              child: _ShareBtn(game: game, store: store),
+            ),
           // Sticky CTA
           Positioned(
             left: 0, right: 0, bottom: 0,
@@ -69,12 +78,12 @@ class _HeroSliver extends StatelessWidget {
       child: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [AppColors.blue900, Color(0xFF0D2580)],
+            colors: [AppColors.blue900, AppColors.blue850],
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
           ),
         ),
-        padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 56, 20, 28),
+        padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 68, 20, 28),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -84,7 +93,7 @@ class _HeroSliver extends StatelessWidget {
                 if (game.hot) ...[
                   PPChip(
                     variant: ChipVariant.hot,
-                    child: Text('🔥 FILLING FAST', style: AppFonts.body(10, color: Colors.white, weight: FontWeight.w700)),
+                    child: Text('Filling fast', style: AppFonts.body(10, color: Colors.white, weight: FontWeight.w700)),
                   ),
                   const SizedBox(width: 6),
                 ],
@@ -112,8 +121,10 @@ class _HeroSliver extends StatelessWidget {
                 _HeroStat(label: game.when, sub: game.time),
                 const SizedBox(width: 10),
                 _HeroStat(label: game.duration.replaceAll(' min', ''), sub: 'min'),
-                const SizedBox(width: 10),
-                _HeroStat(label: game.weather, sub: ''),
+                if (_hasWeather(game)) ...[
+                  const SizedBox(width: 10),
+                  Flexible(child: _HeroStat(label: game.weather, sub: '')),
+                ],
                 const Spacer(),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
@@ -156,6 +167,9 @@ class _HeroSliver extends StatelessWidget {
     );
   }
 }
+
+/// Outdoor games carry a dash until there is a forecast to show.
+bool _hasWeather(Game g) => g.weather.isNotEmpty && g.weather != '—';
 
 class _HeroStat extends StatelessWidget {
   const _HeroStat({required this.label, required this.sub});
@@ -432,28 +446,32 @@ class _InfoGrid extends StatelessWidget {
         children: [
           Text('Details', style: AppFonts.display(16, color: AppColors.ink, letterSpacing: -0.3)),
           const SizedBox(height: 12),
-          Row(
+          IntrinsicHeight(child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(child: _InfoTile(icon: '📅', label: 'Date', value: '${game.when}, ${game.time}')),
+              Expanded(child: _InfoTile(icon: Icons.calendar_today_rounded, label: 'Date', value: '${game.when}, ${game.time}')),
               const SizedBox(width: 10),
-              Expanded(child: _InfoTile(icon: '⏱', label: 'Duration', value: game.duration)),
+              Expanded(child: _InfoTile(icon: Icons.timer_outlined, label: 'Duration', value: game.duration)),
             ],
-          ),
+          )),
           const SizedBox(height: 10),
-          Row(
+          IntrinsicHeight(child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(child: _InfoTile(icon: '🌤', label: 'Weather', value: game.weather)),
+              Expanded(child: _hasWeather(game)
+                  ? _InfoTile(icon: Icons.wb_sunny_outlined, label: 'Weather', value: game.weather)
+                  : _InfoTile(icon: Icons.sports_tennis_rounded, label: 'Court', value: game.court)),
               const SizedBox(width: 10),
               Expanded(child: _InfoTile(
-                icon: game.autoApprove ? '⚡' : '✋',
+                icon: game.autoApprove ? Icons.bolt_rounded : Icons.how_to_reg_outlined,
                 label: 'Entry',
                 value: game.autoApprove ? 'Auto-approve' : 'Host approves',
               )),
             ],
-          ),
+          )),
           if (game.totalCost != null) ...[
             const SizedBox(height: 10),
-            _InfoTile(icon: '💰', label: 'Total court cost', value: 'Rs ${_fmt(game.totalCost!)}'),
+            _InfoTile(icon: Icons.payments_outlined, label: 'Total court cost', value: 'Rs ${_fmt(game.totalCost!)}'),
           ],
         ],
       ),
@@ -463,7 +481,7 @@ class _InfoGrid extends StatelessWidget {
 
 class _InfoTile extends StatelessWidget {
   const _InfoTile({required this.icon, required this.label, required this.value});
-  final String icon;
+  final IconData icon;
   final String label;
   final String value;
 
@@ -479,7 +497,7 @@ class _InfoTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(icon, style: const TextStyle(fontSize: 20)),
+          Icon(icon, color: AppColors.blue800, size: 24),
           const SizedBox(height: 6),
           Text(label, style: AppFonts.mono(9, color: AppColors.ink.withOpacity(0.45), letterSpacing: 0.4)),
           const SizedBox(height: 2),
@@ -655,7 +673,7 @@ class _FriendBtn extends StatelessWidget {
   Widget build(BuildContext context) {
     if (status == 'friends') {
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: AppColors.success.withOpacity(0.12),
           borderRadius: BorderRadius.circular(kBorderRadiusPill),
@@ -665,7 +683,7 @@ class _FriendBtn extends StatelessWidget {
     }
     if (status == 'pending_out') {
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: AppColors.mist,
           borderRadius: BorderRadius.circular(kBorderRadiusPill),
@@ -676,7 +694,7 @@ class _FriendBtn extends StatelessWidget {
     return GestureDetector(
       onTap: () => store.addFriend(uid),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: AppColors.ink,
           borderRadius: BorderRadius.circular(kBorderRadiusPill),
@@ -804,15 +822,39 @@ class _HostSection extends StatelessWidget {
 class _BackBtn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    return CircleIconButton.back(onTap: Get.back);
+  }
+}
+
+// ─── Share button ─────────────────────────────────────────────────────────────
+
+class _ShareBtn extends StatelessWidget {
+  const _ShareBtn({required this.game, required this.store});
+  final Game game;
+  final AppController store;
+
+  @override
+  Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: Get.back,
+      onTap: () => showShareGameSheet(
+        game,
+        isHost: store.hostedGames.any((g) => g.id == game.id),
+      ),
       child: Container(
-        width: 40, height: 40,
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.15),
-          shape: BoxShape.circle,
+          color: AppColors.ball,
+          borderRadius: BorderRadius.circular(kBorderRadiusPill),
         ),
-        child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 18),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.ios_share_rounded, color: AppColors.ink, size: 18),
+            const SizedBox(width: 7),
+            Text('Share', style: AppFonts.body(13, color: AppColors.ink, weight: FontWeight.w700)),
+          ],
+        ),
       ),
     );
   }
@@ -1010,13 +1052,16 @@ class _CtaBtn extends StatelessWidget {
       onTap: onTap,
       child: Container(
         width: fullWidth ? double.infinity : null,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
         decoration: BoxDecoration(
           color: color,
           borderRadius: BorderRadius.circular(14),
         ),
         child: Center(
-          child: Text(label, style: AppFonts.body(15, color: textColor, weight: FontWeight.w700)),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label, maxLines: 1, style: AppFonts.body(15, color: textColor, weight: FontWeight.w700)),
+          ),
         ),
       ),
     );
@@ -1173,7 +1218,7 @@ class _EditGameSheetState extends State<_EditGameSheet> {
       Get.snackbar(
         '',
         '',
-        titleText: Text('Hold up 👋',
+        titleText: Text('Hold up',
             style: AppFonts.display(13, color: AppColors.ink)),
         messageText: Text('Club, area and court name are required.',
             style: AppFonts.body(12, color: AppColors.ink.withOpacity(0.7))),
@@ -1463,7 +1508,7 @@ class _EditGameSheetState extends State<_EditGameSheet> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    _autoApprove ? '⚡ Auto-approve' : '✋ Manual approval',
+                                    _autoApprove ? 'Auto-approve' : 'Manual approval',
                                     style: AppFonts.body(13,
                                         color: AppColors.ink, weight: FontWeight.w600),
                                   ),
@@ -1663,10 +1708,13 @@ class _StepBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Semantics(
+      button: true,
+      label: icon == Icons.add || icon == Icons.add_rounded ? 'More' : 'Fewer',
+      child: GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 40, height: 40,
+        width: 44, height: 44,
         decoration: BoxDecoration(
           color: Colors.white,
           shape: BoxShape.circle,
@@ -1674,7 +1722,7 @@ class _StepBtn extends StatelessWidget {
         ),
         child: Icon(icon, color: AppColors.ink, size: 20),
       ),
-    );
+    ));
   }
 }
 

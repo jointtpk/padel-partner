@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../core/widgets/circle_icon_button.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/legal_links.dart';
 import '../../core/mock_data.dart';
@@ -120,7 +121,7 @@ class _ProfileHeaderSliver extends StatelessWidget {
       child: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [AppColors.blue900, Color(0xFF0D2580)],
+            colors: [AppColors.blue900, AppColors.blue850],
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
           ),
@@ -131,29 +132,13 @@ class _ProfileHeaderSliver extends StatelessWidget {
             // Top bar
             Row(
               children: [
-                GestureDetector(
-                  onTap: Get.back,
-                  child: Container(
-                    width: 36, height: 36,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.10),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 16),
-                  ),
-                ),
+                CircleIconButton.back(onTap: Get.back),
                 const Spacer(),
                 if (isOwn) ...[
-                  GestureDetector(
+                  CircleIconButton(
+                    icon: Icons.edit_outlined,
+                    label: 'Edit profile',
                     onTap: () => Get.toNamed(Routes.editProfile),
-                    child: Container(
-                      width: 36, height: 36,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.10),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.edit_outlined, color: Colors.white, size: 16),
-                    ),
                   ),
                   const SizedBox(width: 8),
                   _SettingsMenu(store: store),
@@ -329,7 +314,7 @@ class _SettingsMenu extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             Container(
-              width: 36, height: 36,
+              width: 44, height: 44,
               decoration: BoxDecoration(
                 color: Colors.white.withOpacity(0.10),
                 shape: BoxShape.circle,
@@ -662,7 +647,7 @@ class _TabBar extends StatelessWidget {
         indicatorWeight: 2.5,
         indicatorSize: TabBarIndicatorSize.label,
         labelColor: AppColors.ink,
-        unselectedLabelColor: AppColors.ink.withOpacity(0.40),
+        unselectedLabelColor: AppColors.ink.withOpacity(0.75),
         labelStyle: AppFonts.body(13, weight: FontWeight.w700),
         unselectedLabelStyle: AppFonts.body(13),
         tabs: const [

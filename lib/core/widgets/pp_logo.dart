@@ -33,7 +33,7 @@ class PPLogo extends StatelessWidget {
           Center(
             child: Text(
               'PP',
-              style: AppFonts.display(
+              style: AppFonts.logo(
                 size * 0.58,
                 color: AppColors.ball,
                 letterSpacing: size * -0.046,
@@ -67,11 +67,11 @@ class PPLogo extends StatelessWidget {
         Text.rich(
           TextSpan(
             text: 'padel partner',
-            style: AppFonts.display(size * 0.72, color: fg, letterSpacing: -0.03 * size * 0.72),
+            style: AppFonts.logo(size * 0.72, color: fg, letterSpacing: -0.03 * size * 0.72),
             children: [
               TextSpan(
                 text: '.',
-                style: AppFonts.display(size * 0.72, color: AppColors.ball, letterSpacing: 0),
+                style: AppFonts.logo(size * 0.72, color: AppColors.ball, letterSpacing: 0),
               ),
             ],
           ),

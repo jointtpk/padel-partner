@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../app/controllers/app_controller.dart';
+import '../../core/widgets/circle_icon_button.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/avatar_widget.dart';
 
@@ -90,17 +91,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
               child: Row(
                 children: [
-                  GestureDetector(
-                    onTap: Get.back,
-                    child: Container(
-                      width: 36, height: 36,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.10),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 16),
-                    ),
-                  ),
+                  CircleIconButton.back(onTap: Get.back),
                   const SizedBox(width: 14),
                   Text('Edit profile',
                       style: AppFonts.display(22, color: Colors.white, letterSpacing: -0.4)),
@@ -251,7 +242,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               Get.back(); // close dialog
               await _store.signOut();
             },
-            child: Text('Sign out', style: AppFonts.body(13, color: AppColors.hot, weight: FontWeight.w700)),
+            child: Text('Sign out', style: AppFonts.body(13, color: AppColors.hotSoft, weight: FontWeight.w700)),
           ),
         ],
       ),
