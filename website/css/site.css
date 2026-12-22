@@ -282,7 +282,6 @@ a.store:active { transform: scale(.98); }
 .prose ol li { counter-increment: n; position: relative; padding-left: 46px; min-height: 32px; }
 .prose ol li::before { content: counter(n); position: absolute; left: 0; top: -1px; width: 32px; height: 32px; border-radius: 50%; background: var(--blue-700); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: .95rem; }
 .prose a { color: var(--blue-800); }
-.pending { font-weight: 700; background: #ffe2a8; padding: 1px 6px; border-radius: 5px; }
 .center { min-height: 100svh; display: grid; place-content: center; justify-items: center; gap: 22px; text-align: center; padding: 100px var(--gutter) 60px; background: linear-gradient(var(--blue-800), var(--blue-700)); color: #fff; }
 .ball { width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #f2ff7a, var(--ball) 40%, var(--ball-deep)); }
 [hidden] { display: none !important; }
@@ -314,3 +313,4 @@ a.store:active { transform: scale(.98); }
   .live .beats h2 { font-size: 1.7rem; } .live .beats p { font-size: 1rem; margin-top: 10px; }
   .live .meter { display: none; }
 }
+a[href^="tel:"] { white-space: nowrap; }

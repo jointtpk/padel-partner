@@ -16,9 +16,8 @@ A plain HTML, CSS and JavaScript site. There is nothing to install or build: ope
 
 ## Before launch
 
-1. Replace every `support email to be added` with the real address (privacy, terms, guidelines, delete-account, support).
-2. Have someone qualified check the privacy policy and terms.
-3. Paste the store links into `js/config.js`.
+1. Have someone qualified check the privacy policy and terms.
+2. Paste the store links into `js/config.js`.
 
 ## Going live on Firebase Hosting
 
