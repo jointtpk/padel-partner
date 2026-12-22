@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import '../../core/services/plan_service.dart';
+import '../../core/widgets/plan_limit_sheet.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
 import '../../core/models/game.dart';
@@ -953,6 +955,10 @@ class _StickyCtaBar extends StatelessWidget {
           textColor: Colors.white,
           fullWidth: true,
           onTap: () {
+            if (!PlanService.instance.allows(LimitedAction.join, game.id)) {
+              showPlanLimitSheet(LimitedAction.join);
+              return;
+            }
             HapticFeedback.mediumImpact();
             store.requestJoin(game.id);
             if (game.autoApprove) {

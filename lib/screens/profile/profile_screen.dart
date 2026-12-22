@@ -170,7 +170,11 @@ class _ProfileHeaderSliver extends StatelessWidget {
                       child: Obx(() {
                         final sub = store.subscription.value;
                         return Text(
-                          sub.plan == 'pro' ? '⭐ Pro' : '${sub.daysLeft}d trial',
+                          switch (sub.plan) {
+                            'pro' => '⭐ Pro',
+                            'trial' => '${sub.daysLeft}d left',
+                            _ => 'Free',
+                          },
                           style: AppFonts.mono(10, color: AppColors.ball, letterSpacing: 0.3),
                         );
                       }),

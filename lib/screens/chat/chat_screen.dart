@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
+import '../../core/services/plan_service.dart';
+import '../../core/widgets/plan_limit_sheet.dart';
 import '../../core/widgets/safety_menu.dart';
 import '../../app/controllers/app_controller.dart';
 
@@ -63,6 +65,12 @@ class _ChatScreenState extends State<ChatScreen> {
   void _send() {
     final text = _inputCtrl.text.trim();
     if (text.isEmpty) return;
+    if (_type != 'game' &&
+        _store.isNewFriendChat(_id) &&
+        !PlanService.instance.allows(LimitedAction.chat, _id)) {
+      showPlanLimitSheet(LimitedAction.chat);
+      return;
+    }
     HapticFeedback.selectionClick();
     if (_type == 'game') {
       _store.sendGameMessage(_id, text);
