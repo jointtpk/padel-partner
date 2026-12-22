@@ -21,11 +21,11 @@ A plain HTML, CSS and JavaScript site. There is nothing to install or build: ope
 
 ## Going live on Firebase Hosting
 
-The app already links to `privacy.html`, `terms.html` and `/g/<id>` on `padelpartner-74b7d.web.app`, and this folder has all three. In `firebase.json`, change `"public": "public"` to `"public": "website"` and run:
+The app already links to `privacy.html`, `terms.html` and `/g/<id>` on `padelpartner-74b7d.web.app`, and this folder has all three. `firebase.json` points here, so run:
 
     firebase deploy --only hosting --project padelpartner-74b7d
 
-This replaces the pages now served from `public/`.
+This replaces the pages served from `public/` before.
 
 ## Notes
 
