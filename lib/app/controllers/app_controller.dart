@@ -8,6 +8,7 @@ import '../../core/models/friend.dart';
 import '../../core/models/game.dart';
 import '../../core/models/player.dart';
 import '../../core/mock_data.dart';
+import '../../core/services/plan_service.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/game_sync_service.dart';
 import '../../core/services/identity_service.dart';
@@ -27,7 +28,8 @@ class AppController extends GetxController {
   final gameChats    = <String, List<ChatMessage>>{}.obs;
   final friendChats  = <String, List<ChatMessage>>{}.obs;
   final hostedGames  = <Game>[].obs;
-  final subscription = const Subscription(plan: 'trial', daysLeft: 23).obs;
+  /// The signed-in account's plan, worked out by [PlanService].
+  final subscription = PlanService.instance.plan;
 
   /// Live feed of all games published to Firestore (from any device).
   /// Used by home's "Open courts" and the browse screen so games hosted
@@ -113,6 +115,7 @@ class AppController extends GetxController {
     IdentityService.instance.setOverrideUid(null);
     // Tear down per-account subscriptions so the next account's
     // streams don't merge with the previous one's data.
+    await PlanService.instance.stop();
     await _friendsSub?.cancel();
     _friendsSub = null;
     for (final s in _gameChatSubs.values) {
@@ -215,7 +218,8 @@ class AppController extends GetxController {
     // subscription is keyed by a real uid; on slow networks falls back
     // to the cached value once the timeout in IdentityService expires.
     () async {
-      await IdentityService.instance.uid();
+      final uid = await IdentityService.instance.uid();
+      if (uid != null) await PlanService.instance.start(uid);
       _ensureFriendsSub();
     }();
     // Live Firestore games feed (shared by home + browse).
@@ -236,6 +240,7 @@ class AppController extends GetxController {
   }
 
   void _syncProBadge(Subscription sub) {
+    if (sub.plan == 'loading') return;
     final isPro = sub.plan == 'pro';
     if (currentUser.value.isPro == isPro) return;
     final next = currentUser.value.copyWith(isPro: isPro);
@@ -552,6 +557,8 @@ class AppController extends GetxController {
   /// without this hook the friend list (and chat) would silently stay
   /// dark after sign-in until the next app launch.
   void bootstrapPerAccountStreams() {
+    final uid = IdentityService.instance.cached;
+    if (uid != null) PlanService.instance.start(uid);
     _ensureFriendsSub();
     for (final g in hostedGames) {
       _ensureGameChatSub(g.id);
@@ -605,6 +612,7 @@ class AppController extends GetxController {
       bookings.firstWhereOrNull((b) => b.gameId == gameId)?.status ?? 'none';
 
   void requestJoin(String gameId) {
+    PlanService.instance.record(LimitedAction.join, gameId);
     bookings.removeWhere((b) => b.gameId == gameId);
     bookings.add(Booking(gameId: gameId, status: 'pending'));
     // Mirror to Firestore so the host (on another device) sees the request.
@@ -695,7 +703,14 @@ class AppController extends GetxController {
     _ensureGameChatSub(gameId);
   }
 
+  /// Whether messaging [uid] would open a new chat. False until the thread
+  /// has loaded, so an existing chat is never mistaken for a new one.
+  bool isNewFriendChat(String uid) => friendChats[uid]?.isEmpty ?? false;
+
   void sendFriendMessage(String uid, String text) {
+    if (isNewFriendChat(uid)) {
+      PlanService.instance.record(LimitedAction.chat, uid);
+    }
     final msg = ChatMessage(from: 'me', text: text, t: _nowTime());
     final list = List<ChatMessage>.from(friendChats[uid] ?? []);
     list.add(msg);
@@ -763,6 +778,7 @@ class AppController extends GetxController {
       hostSnapshot: currentUser.value,
     );
     hostedGames.add(stamped);
+    PlanService.instance.record(LimitedAction.host, stamped.id);
     bookings.add(Booking(gameId: stamped.id, status: 'hosting'));
     // Pre-place the host on slot 0 so the court diagram reflects the
     // actual occupied/open ratio from the moment the game is created.

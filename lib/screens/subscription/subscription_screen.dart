@@ -4,19 +4,49 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:in_app_purchase/in_app_purchase.dart' show ProductDetails;
+import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/models/friend.dart';
 import '../../core/legal_links.dart';
 import '../../core/services/billing_service.dart';
+import '../../core/services/plan_service.dart';
 import '../../app/controllers/app_controller.dart';
 
 String get _storeName =>
     defaultTargetPlatform == TargetPlatform.iOS ? 'App Store' : 'Google Play';
 
+bool _isAnnual(ProductDetails p) => p.id == BillingService.annualSku;
+
+String _period(ProductDetails p) => _isAnnual(p) ? 'year' : 'month';
+
+String _renewalTerms(ProductDetails p) =>
+    'Padel Partner Pro costs ${p.price} a ${_period(p)}, charged through '
+    '$_storeName. It renews automatically every ${_period(p)} at the same '
+    'price until you cancel in your $_storeName subscriptions, at least 24 '
+    'hours before it renews.';
+
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
-class SubscriptionScreen extends StatelessWidget {
+class SubscriptionScreen extends StatefulWidget {
   const SubscriptionScreen({super.key});
+
+  @override
+  State<SubscriptionScreen> createState() => _SubscriptionScreenState();
+}
+
+class _SubscriptionScreenState extends State<SubscriptionScreen> {
+  bool _annual = false;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    BillingService.instance.loadProducts().whenComplete(() {
+      if (mounted) setState(() => _loading = false);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -29,6 +59,11 @@ class SubscriptionScreen extends StatelessWidget {
       body: Obx(() {
         final sub = store.subscription.value;
         final isPro = sub.plan == 'pro';
+        final products = BillingService.instance.products;
+        final monthly = products[BillingService.monthlySku];
+        final annual = products[BillingService.annualSku];
+        final annualChosen = annual != null && (_annual || monthly == null);
+        final selected = annualChosen ? annual : monthly;
 
         return Stack(
           children: [
@@ -74,8 +109,8 @@ class SubscriptionScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(
                     isPro
-                        ? 'Thanks for supporting Padel Partner. Enjoy unlimited access.'
-                        : 'Unlimited games, full features, cancel anytime.',
+                        ? 'Thanks for supporting Padel Partner. Play as much as you like.'
+                        : 'Host, join and chat without monthly limits. Cancel anytime.',
                     style: AppFonts.body(14, color: Colors.white.withOpacity(0.60), height: 1.5),
                   ),
 
@@ -83,8 +118,15 @@ class SubscriptionScreen extends StatelessWidget {
 
                   // Plan card
                   isPro
-                      ? _ProActiveCard(sub: sub)
-                      : _PlanCard(sub: sub),
+                      ? const _ProActiveCard()
+                      : _PlanCard(
+                          sub: sub,
+                          monthly: monthly,
+                          annual: annual,
+                          annualChosen: annualChosen,
+                          loading: _loading,
+                          onChanged: (v) => setState(() => _annual = v),
+                        ),
 
                   const SizedBox(height: 28),
 
@@ -97,14 +139,13 @@ class SubscriptionScreen extends StatelessWidget {
                   _Faq(),
 
                   if (!isPro) ...[
-                    const SizedBox(height: 8),
-                    Center(
-                      child: Text(
-                        'Billed monthly · Cancel anytime · Secure via ${_storeName}',
-                        style: AppFonts.mono(9, color: Colors.white.withOpacity(0.30), letterSpacing: 0.2),
-                        textAlign: TextAlign.center,
+                    if (selected != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        _renewalTerms(selected),
+                        style: AppFonts.body(11, color: Colors.white.withOpacity(0.55), height: 1.5),
                       ),
-                    ),
+                    ],
                     const SizedBox(height: 12),
                     const Center(child: _RestorePurchasesLink()),
                     Row(
@@ -127,10 +168,10 @@ class SubscriptionScreen extends StatelessWidget {
             ),
 
             // Sticky CTA
-            if (!isPro)
+            if (!isPro && selected != null)
               Positioned(
                 left: 0, right: 0, bottom: 0,
-                child: _StickyUpgradeCta(store: store, bottom: bottom, sub: sub),
+                child: _StickyUpgradeCta(product: selected, bottom: bottom),
               ),
           ],
         );
@@ -141,51 +182,63 @@ class SubscriptionScreen extends StatelessWidget {
 
 // ─── Plan card (trial/free users) ────────────────────────────────────────────
 
-class _PlanCard extends StatefulWidget {
-  const _PlanCard({required this.sub});
+class _PlanCard extends StatelessWidget {
+  const _PlanCard({
+    required this.sub,
+    required this.monthly,
+    required this.annual,
+    required this.annualChosen,
+    required this.loading,
+    required this.onChanged,
+  });
   final Subscription sub;
+  final ProductDetails? monthly;
+  final ProductDetails? annual;
+  final bool annualChosen;
+  final bool loading;
+  final ValueChanged<bool> onChanged;
 
-  @override
-  State<_PlanCard> createState() => _PlanCardState();
-}
-
-class _PlanCardState extends State<_PlanCard> {
-  bool _annual = false;
+  /// Whole percent saved by paying yearly, or null if there is no saving.
+  int? get _saving {
+    final m = monthly?.rawPrice, a = annual?.rawPrice;
+    if (m == null || a == null || m <= 0) return null;
+    final pct = ((1 - a / (m * 12)) * 100).floor();
+    return pct > 0 ? pct : null;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final monthlyPrice = 100;
-    final annualPrice = 960; // Rs 80/mo × 12
+    final product = annualChosen ? annual : monthly;
+    final saving = _saving;
 
     return Column(
       children: [
-        // Billing toggle
-        Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.08),
-            borderRadius: BorderRadius.circular(12),
+        if (monthly != null && annual != null) ...[
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.08),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                _ToggleOption(
+                  label: 'Monthly',
+                  active: !annualChosen,
+                  onTap: () => onChanged(false),
+                ),
+                _ToggleOption(
+                  label: saving == null ? 'Yearly' : 'Yearly  (save $saving%)',
+                  active: annualChosen,
+                  onTap: () => onChanged(true),
+                ),
+              ],
+            ),
           ),
-          child: Row(
-            children: [
-              _ToggleOption(
-                label: 'Monthly',
-                active: !_annual,
-                onTap: () => setState(() => _annual = false),
-              ),
-              _ToggleOption(
-                label: 'Annual  (save 20%)',
-                active: _annual,
-                onTap: () => setState(() => _annual = true),
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 14),
-
-        // Price card
+          const SizedBox(height: 14),
+        ],
         Container(
+          width: double.infinity,
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             border: Border.all(color: AppColors.ball, width: 2),
@@ -195,60 +248,48 @@ class _PlanCardState extends State<_PlanCard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppColors.ball,
-                      borderRadius: BorderRadius.circular(kBorderRadiusPill),
-                    ),
-                    child: Text('PRO', style: AppFonts.mono(10, color: AppColors.ink, letterSpacing: 0.6)),
-                  ),
-                  if (_annual) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.hot.withOpacity(0.18),
-                        borderRadius: BorderRadius.circular(kBorderRadiusPill),
-                      ),
-                      child: Text('SAVE 20%', style: AppFonts.mono(9, color: AppColors.hot, letterSpacing: 0.4)),
-                    ),
-                  ],
-                ],
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.ball,
+                  borderRadius: BorderRadius.circular(kBorderRadiusPill),
+                ),
+                child: Text('PRO', style: AppFonts.mono(10, color: AppColors.ink, letterSpacing: 0.6)),
               ),
               const SizedBox(height: 16),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    'Rs ${_annual ? annualPrice : monthlyPrice}',
-                    style: AppFonts.display(36, color: AppColors.ball, letterSpacing: -0.8),
-                  ),
-                  const SizedBox(width: 6),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 5),
-                    child: Text(
-                      _annual ? '/ year' : '/ month',
-                      style: AppFonts.body(14, color: Colors.white.withOpacity(0.50)),
+              if (product != null)
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.end,
+                  spacing: 6,
+                  children: [
+                    Text(
+                      product.price,
+                      style: AppFonts.display(36, color: AppColors.ball, letterSpacing: -0.8),
                     ),
-                  ),
-                ],
-              ),
-              if (_annual) ...[
-                const SizedBox(height: 2),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 5),
+                      child: Text(
+                        '/ ${_period(product)}',
+                        style: AppFonts.body(14, color: Colors.white.withOpacity(0.50)),
+                      ),
+                    ),
+                  ],
+                )
+              else
                 Text(
-                  'Rs 80/month billed annually',
-                  style: AppFonts.mono(10, color: Colors.white.withOpacity(0.40)),
+                  loading
+                      ? 'Getting prices…'
+                      : 'Pro is not available right now. Please try again later.',
+                  style: AppFonts.body(14, color: Colors.white.withOpacity(0.70), height: 1.4),
                 ),
-              ],
-              const SizedBox(height: 6),
-              if (widget.sub.plan == 'trial')
+              if (sub.plan == 'trial') ...[
+                const SizedBox(height: 8),
                 Text(
-                  '${widget.sub.daysLeft} days of free trial remaining',
+                  'You have no limits for ${sub.daysLeft} more '
+                  '${sub.daysLeft == 1 ? 'day' : 'days'}, so you don\'t need Pro yet.',
                   style: AppFonts.body(12, color: AppColors.ball.withOpacity(0.75)),
                 ),
+              ],
             ],
           ),
         ),
@@ -293,8 +334,23 @@ class _ToggleOption extends StatelessWidget {
 // ─── Pro active card ─────────────────────────────────────────────────────────
 
 class _ProActiveCard extends StatelessWidget {
-  const _ProActiveCard({required this.sub});
-  final Subscription sub;
+  const _ProActiveCard();
+
+  static String _status() {
+    final e = PlanService.instance.entitlement.value;
+    final until = e.expiresAt;
+    if (until == null) return 'Active';
+    final date = DateFormat('d MMM yyyy').format(until.toLocal());
+    return e.autoRenews ? 'Renews on $date' : 'Ends on $date';
+  }
+
+  static Future<void> _manage() => launchUrl(
+        Uri.parse(defaultTargetPlatform == TargetPlatform.iOS
+            ? 'https://apps.apple.com/account/subscriptions'
+            : 'https://play.google.com/store/account/subscriptions'
+                '?package=pk.jointt.padelpartner'),
+        mode: LaunchMode.externalApplication,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -323,7 +379,16 @@ class _ProActiveCard extends StatelessWidget {
               children: [
                 Text('Padel Partner Pro', style: AppFonts.display(16, color: Colors.white, letterSpacing: -0.3)),
                 const SizedBox(height: 2),
-                Text('Active · Renews monthly', style: AppFonts.body(12, color: Colors.white.withOpacity(0.55))),
+                Obx(() => Text(_status(), style: AppFonts.body(12, color: Colors.white.withOpacity(0.55)))),
+                GestureDetector(
+                  onTap: _manage,
+                  behavior: HitTestBehavior.opaque,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text('Manage or cancel',
+                        style: AppFonts.body(12, color: AppColors.ball, weight: FontWeight.w600)),
+                  ),
+                ),
               ],
             ),
           ),
@@ -347,15 +412,14 @@ class _FeatureList extends StatelessWidget {
   const _FeatureList({required this.isPro});
   final bool isPro;
 
-  static const _features = [
-    (icon: '🎾', title: 'Unlimited game joins', sub: 'No monthly cap on games you can join', pro: true),
-    (icon: '🏟', title: 'Host unlimited games', sub: 'Create as many games as you like', pro: true),
-    (icon: '⚡', title: 'Priority matching', sub: 'Get matched with nearby games first', pro: true),
-    (icon: '📊', title: 'Full stats & history', sub: 'Complete performance breakdown', pro: true),
-    (icon: '💬', title: 'Unlimited DMs', sub: 'Chat with any player, no restrictions', pro: true),
-    (icon: '🏷', title: 'Pro badge', sub: 'Stand out on your profile', pro: true),
+  static final _features = [
+    (icon: '🏟', title: 'Host as many games as you like', sub: 'Free plan: ${LimitedAction.host.freePerMonth} a month', pro: true),
+    (icon: '🎾', title: 'Join as many games as you like', sub: 'Free plan: ${LimitedAction.join.freePerMonth} a month', pro: true),
+    (icon: '💬', title: 'Start as many chats as you like', sub: 'Free plan: ${LimitedAction.chat.freePerMonth} new chats a month', pro: true),
+    (icon: '🏷', title: 'Pro badge', sub: 'A gold tick next to your name', pro: true),
     (icon: '🔍', title: 'Browse games', sub: 'Always free', pro: false),
     (icon: '👥', title: 'Add friends', sub: 'Always free', pro: false),
+    (icon: '📨', title: 'Reply in your chats', sub: 'Always free', pro: false),
   ];
 
   @override
@@ -440,9 +504,9 @@ class _Faq extends StatelessWidget {
   const _Faq();
 
   static List<(String, String)> get _items => [
-    ('Can I cancel anytime?', 'Yes — cancel from your $_storeName subscriptions at any time. You keep access until the end of your billing period.'),
-    ('What happens after the trial?', 'You\'ll be moved to the free plan automatically. No charge without your explicit upgrade.'),
-    ('Is my payment secure?', 'Payments are processed entirely through $_storeName — we never store your card details.'),
+    ('Can I cancel anytime?', 'Yes. Cancel from your $_storeName subscriptions at any time. You keep access until the end of your billing period.'),
+    ('What do new players get?', 'No limits for your first ${kTrialLength.inDays} days. After that you\'re on the free plan. You\'re never charged unless you subscribe.'),
+    ('Is my payment secure?', 'Payments are processed entirely through $_storeName. We never store your card details.'),
   ];
 
   @override
@@ -510,17 +574,18 @@ class _FaqItemState extends State<_FaqItem> {
 
 // ─── Upgrade confirmation sheet ───────────────────────────────────────────────
 
-void _showUpgradeConfirm(BuildContext context, AppController store) {
+void _showUpgradeConfirm(BuildContext context, ProductDetails product) {
   showModalBottomSheet<void>(
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
-    builder: (ctx) => const _UpgradeConfirmSheet(),
-  ).then((_) {});
+    builder: (ctx) => _UpgradeConfirmSheet(product: product),
+  );
 }
 
 class _UpgradeConfirmSheet extends StatefulWidget {
-  const _UpgradeConfirmSheet();
+  const _UpgradeConfirmSheet({required this.product});
+  final ProductDetails product;
 
   @override
   State<_UpgradeConfirmSheet> createState() => _UpgradeConfirmSheetState();
@@ -541,29 +606,8 @@ class _UpgradeConfirmSheetState extends State<_UpgradeConfirmSheet> {
     setState(() => _processing = true);
     HapticFeedback.mediumImpact();
 
+    // The outcome arrives through the purchase stream, so listen first.
     final billing = BillingService.instance;
-    final iapAvailable = await billing.isAvailable();
-    if (!mounted) return;
-
-    // Dev fallback: when running without a configured store (web, emulator
-    // without a Play account, etc.) keep the simulated upgrade so the dev
-    // flow still works end-to-end.
-    if (!iapAvailable) {
-      if (kReleaseMode) {
-        setState(() => _processing = false);
-        _showError('In-app purchases are not available on this device.');
-        return;
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 1200));
-      if (!mounted) return;
-      AppController.to.subscription.value =
-          const Subscription(plan: 'pro', daysLeft: 0);
-      _onSuccess(simulated: true);
-      return;
-    }
-
-    // Real flow. The actual purchase outcome arrives asynchronously via the
-    // global purchase stream, so listen before initiating.
     _resultSub?.cancel();
     _resultSub = billing.results.listen((r) {
       if (!mounted) return;
@@ -574,6 +618,11 @@ class _UpgradeConfirmSheetState extends State<_UpgradeConfirmSheet> {
         case PurchaseResultKind.canceled:
           setState(() => _processing = false);
           break;
+        case PurchaseResultKind.pending:
+          setState(() => _processing = false);
+          _showMessage('Payment pending',
+              'Pro starts as soon as $_storeName confirms your payment.');
+          break;
         case PurchaseResultKind.error:
           setState(() => _processing = false);
           _showError(r.message ?? 'Purchase failed.');
@@ -581,16 +630,11 @@ class _UpgradeConfirmSheetState extends State<_UpgradeConfirmSheet> {
       }
     });
 
-    final started = await billing.buyPro();
-    if (!started && mounted) {
-      // buyPro emits its own error on `results`; just keep the spinner off
-      // if the listener hasn't fired yet (e.g. queryProductDetails failed
-      // before the stream).
-      setState(() => _processing = false);
-    }
+    final started = await billing.buy(widget.product.id);
+    if (!started && mounted) setState(() => _processing = false);
   }
 
-  void _onSuccess({bool simulated = false}) {
+  void _onSuccess() {
     _resultSub?.cancel();
     Navigator.of(context).pop();
     Get.back();
@@ -598,10 +642,10 @@ class _UpgradeConfirmSheetState extends State<_UpgradeConfirmSheet> {
       '',
       '',
       titleText: Text(
-        simulated ? "You're now on Pro! ⭐ (dev)" : "You're now on Pro! ⭐",
+        "You're now on Pro! ⭐",
         style: AppFonts.display(14, color: AppColors.ink),
       ),
-      messageText: Text('Enjoy unlimited access to Padel Partner.',
+      messageText: Text('Your monthly limits are gone.',
           style: AppFonts.body(12, color: AppColors.ink.withOpacity(0.65))),
       backgroundColor: AppColors.ball,
       borderRadius: 14,
@@ -610,11 +654,13 @@ class _UpgradeConfirmSheetState extends State<_UpgradeConfirmSheet> {
     );
   }
 
-  void _showError(String msg) {
+  void _showError(String msg) => _showMessage('Upgrade failed', msg);
+
+  void _showMessage(String title, String msg) {
     Get.snackbar(
       '',
       '',
-      titleText: Text('Upgrade failed',
+      titleText: Text(title,
           style: AppFonts.display(14, color: Colors.white)),
       messageText: Text(msg,
           style: AppFonts.body(12, color: Colors.white.withOpacity(0.85))),
@@ -628,6 +674,7 @@ class _UpgradeConfirmSheetState extends State<_UpgradeConfirmSheet> {
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.of(context).padding.bottom;
+    final p = widget.product;
     return Container(
       padding: EdgeInsets.fromLTRB(20, 16, 20, bottom + 20),
       decoration: const BoxDecoration(
@@ -653,7 +700,7 @@ class _UpgradeConfirmSheetState extends State<_UpgradeConfirmSheet> {
               style: AppFonts.display(22, color: Colors.white, letterSpacing: -0.4)),
           const SizedBox(height: 6),
           Text(
-            'You\'re subscribing to Padel Partner Pro. Payment is processed by Google Play.',
+            'You\'re subscribing to Padel Partner Pro. Payment is processed by $_storeName.',
             style: AppFonts.body(13, color: Colors.white.withOpacity(0.60), height: 1.5),
           ),
           const SizedBox(height: 18),
@@ -666,11 +713,11 @@ class _UpgradeConfirmSheetState extends State<_UpgradeConfirmSheet> {
             ),
             child: Column(
               children: [
-                _SummaryRow(label: 'Plan', value: 'Pro · Monthly'),
+                _SummaryRow(label: 'Plan', value: _isAnnual(p) ? 'Pro · Yearly' : 'Pro · Monthly'),
                 const SizedBox(height: 10),
-                _SummaryRow(label: 'Price', value: 'Rs 100 / month'),
+                _SummaryRow(label: 'Price', value: '${p.price} / ${_period(p)}'),
                 const SizedBox(height: 10),
-                _SummaryRow(label: 'Billed via', value: 'Google Play'),
+                _SummaryRow(label: 'Billed via', value: _storeName),
                 const SizedBox(height: 10),
                 _SummaryRow(label: 'Cancel', value: 'Anytime'),
               ],
@@ -678,7 +725,7 @@ class _UpgradeConfirmSheetState extends State<_UpgradeConfirmSheet> {
           ),
           const SizedBox(height: 14),
           Text(
-            'You\'ll be charged Rs 100 today and the same amount each month until you cancel. Manage your subscription in Google Play any time.',
+            _renewalTerms(p),
             style: AppFonts.body(11, color: Colors.white.withOpacity(0.45), height: 1.5),
           ),
           const SizedBox(height: 18),
@@ -727,7 +774,7 @@ class _UpgradeConfirmSheetState extends State<_UpgradeConfirmSheet> {
                                     AlwaysStoppedAnimation<Color>(AppColors.ink),
                               ),
                             )
-                          : Text('Pay Rs 100 & subscribe',
+                          : Text('Subscribe for ${p.price}',
                               style: AppFonts.body(15,
                                   color: AppColors.ink,
                                   weight: FontWeight.w700)),
@@ -766,10 +813,9 @@ class _SummaryRow extends StatelessWidget {
 // ─── Sticky upgrade CTA ───────────────────────────────────────────────────────
 
 class _StickyUpgradeCta extends StatelessWidget {
-  const _StickyUpgradeCta({required this.store, required this.bottom, required this.sub});
-  final AppController store;
+  const _StickyUpgradeCta({required this.product, required this.bottom});
+  final ProductDetails product;
   final double bottom;
-  final Subscription sub;
 
   @override
   Widget build(BuildContext context) {
@@ -789,7 +835,7 @@ class _StickyUpgradeCta extends StatelessWidget {
           GestureDetector(
             onTap: () {
               HapticFeedback.mediumImpact();
-              _showUpgradeConfirm(context, store);
+              _showUpgradeConfirm(context, product);
             },
             child: Container(
               width: double.infinity,
@@ -807,9 +853,7 @@ class _StickyUpgradeCta extends StatelessWidget {
               ),
               child: Center(
                 child: Text(
-                  sub.plan == 'trial'
-                      ? 'Upgrade now — Rs 100/month'
-                      : 'Get Pro — Rs 100/month',
+                  'Get Pro for ${product.price} a ${_period(product)}',
                   style: AppFonts.body(16, color: AppColors.ink, weight: FontWeight.w700),
                 ),
               ),
@@ -817,7 +861,7 @@ class _StickyUpgradeCta extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Secure payment via Google Play',
+            'Secure payment via $_storeName',
             style: AppFonts.mono(9, color: Colors.white.withOpacity(0.30), letterSpacing: 0.2),
           ),
         ],
@@ -828,9 +872,6 @@ class _StickyUpgradeCta extends StatelessWidget {
 
 // ─── Restore purchases link ──────────────────────────────────────────────────
 // Required by App Store review for any non-consumable / subscription product.
-// Calls into BillingService and waits a short window for results from the
-// global purchase stream. If nothing arrives within the window we treat that
-// as "no prior purchase to restore".
 
 class _RestorePurchasesLink extends StatefulWidget {
   const _RestorePurchasesLink();
@@ -846,26 +887,7 @@ class _RestorePurchasesLinkState extends State<_RestorePurchasesLink> {
     if (_busy) return;
     setState(() => _busy = true);
 
-    final billing = BillingService.instance;
-    if (!await billing.isAvailable()) {
-      if (mounted) setState(() => _busy = false);
-      _toast('In-app purchases are not available on this device.');
-      return;
-    }
-
-    // The plugin emits restored purchases through the same stream as buys.
-    // Listen for ~3s; if nothing arrives, assume there's nothing to restore.
-    StreamSubscription<PurchaseResult>? sub;
-    final completer = Completer<PurchaseResult?>();
-    sub = billing.results.listen((r) {
-      if (!completer.isCompleted) completer.complete(r);
-    });
-
-    await billing.restorePurchases();
-
-    final result = await completer.future
-        .timeout(const Duration(seconds: 3), onTimeout: () => null);
-    await sub.cancel();
+    final result = await BillingService.instance.restorePurchases();
 
     if (!mounted) return;
     setState(() => _busy = false);
@@ -878,6 +900,9 @@ class _RestorePurchasesLinkState extends State<_RestorePurchasesLink> {
       case PurchaseResultKind.success:
         _toast('Purchases restored. Welcome back to Pro!');
         Get.back();
+        break;
+      case PurchaseResultKind.pending:
+        _toast('Your payment is still being confirmed.');
         break;
       case PurchaseResultKind.canceled:
         _toast('No previous purchases found.');

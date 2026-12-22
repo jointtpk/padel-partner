@@ -12,7 +12,7 @@ class FriendEntry {
 
 class Subscription {
   const Subscription({required this.plan, required this.daysLeft});
-  final String plan; // 'trial' | 'free' | 'pro'
+  final String plan; // 'loading' | 'trial' | 'free' | 'pro'
   final int daysLeft;
   Subscription copyWith({String? plan, int? daysLeft}) =>
       Subscription(plan: plan ?? this.plan, daysLeft: daysLeft ?? this.daysLeft);

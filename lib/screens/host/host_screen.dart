@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import '../../core/services/plan_service.dart';
+import '../../core/widgets/plan_limit_sheet.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
 import '../../core/models/game.dart';
@@ -111,7 +113,21 @@ class HostController extends GetxController {
     super.onClose();
   }
 
+  @override
+  void onReady() {
+    super.onReady();
+    // Say so before the form is filled in, not after.
+    if (!PlanService.instance.allows(LimitedAction.host)) {
+      Get.back();
+      showPlanLimitSheet(LimitedAction.host);
+    }
+  }
+
   void publish() {
+    if (!PlanService.instance.allows(LimitedAction.host)) {
+      showPlanLimitSheet(LimitedAction.host);
+      return;
+    }
     final store = AppController.to;
     final whenLabel = whenOptions[selectedWhen.value];
     final h = selectedTime.value.hour;

@@ -1,54 +1,43 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:get/get.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 
-import '../../app/controllers/app_controller.dart';
-import '../models/friend.dart' show Subscription;
+import 'entitlement_service.dart';
+import 'identity_service.dart';
 
 /// Wraps the `in_app_purchase` plugin for the Pro subscription.
 ///
-/// Usage:
-///   1. Call [init] once at app launch (in `main.dart`).
-///   2. Call [buyPro] to initiate the purchase flow.
-///   3. Listen on [results] for the outcome (success / cancel / error).
+/// Buying never unlocks Pro by itself: every purchase goes to
+/// [EntitlementService.verifyPurchase], and the app follows the server's
+/// answer. A purchase is only marked complete once the server has checked it,
+/// so one that couldn't be checked is tried again later.
 ///
-/// Store-side prerequisites — neither store will fulfill purchases until
-/// these exist:
-///   - Google Play Console: create a subscription with product ID
-///     [proMonthlySku] at Rs 100/month, link it to a billing test account.
-///   - App Store Connect: create an auto-renewable subscription with the same
-///     product ID, agree to the Paid Apps agreement, set up sandbox testers.
-///
-/// In dev / web (no IAP backend reachable), [isAvailable] returns false and
-/// the UI should fall back to a simulated upgrade so the dev flow keeps
-/// working — see `_UpgradeConfirmSheetState._confirm`.
+/// Both products have to exist in App Store Connect and Play Console, see
+/// `store/listing/pro-subscription.md`.
 class BillingService {
   BillingService._();
   static final BillingService instance = BillingService._();
 
-  /// Must match the subscription SKU configured in both stores.
-  static const proMonthlySku = 'padel_pro_monthly';
+  static const monthlySku = 'padel_pro_monthly';
+  static const annualSku = 'padel_pro_annual';
 
   final _iap = InAppPurchase.instance;
   StreamSubscription<List<PurchaseDetails>>? _sub;
   final _resultsCtrl = StreamController<PurchaseResult>.broadcast();
-  ProductDetails? _proProduct;
+  int _verifying = 0;
 
-  /// Outcome stream. Emits one event per [buyPro] / [restorePurchases] cycle.
+  /// Products and prices from the store, by product id.
+  final products = <String, ProductDetails>{}.obs;
+
+  /// Outcome of each purchase the store reports.
   Stream<PurchaseResult> get results => _resultsCtrl.stream;
 
-  /// Subscribe to the global purchase stream once at app launch so pending
-  /// purchases (e.g. resumed after an app restart) are still acknowledged
-  /// and acted on, even if the upgrade sheet has been dismissed.
+  /// Listens for purchases from launch, so that ones finished outside the
+  /// Pro screen (for example after an app restart) are handled too.
   Future<void> init() async {
-    if (kIsWeb) return;
-    bool available;
-    try {
-      available = await _iap.isAvailable();
-    } catch (_) {
-      return;
-    }
-    if (!available) return;
+    if (kIsWeb || _sub != null) return;
     _sub = _iap.purchaseStream.listen(
       _onPurchaseUpdated,
       onError: (e) => debugPrint('BillingService stream error: $e'),
@@ -70,72 +59,155 @@ class BillingService {
     }
   }
 
-  /// Initiates the Pro purchase flow. Returns true if the native sheet was
-  /// shown; the actual outcome is delivered via [results]. Returns false (and
-  /// emits an error on [results]) if the product isn't configured server-side.
-  Future<bool> buyPro() async {
-    if (!await isAvailable()) {
-      _resultsCtrl.add(const PurchaseResult.error(
-        'In-app purchases are not available on this device.',
-      ));
-      return false;
-    }
-    if (_proProduct == null) {
-      final response = await _iap.queryProductDetails({proMonthlySku});
-      if (response.notFoundIDs.contains(proMonthlySku) ||
-          response.productDetails.isEmpty) {
-        _resultsCtrl.add(const PurchaseResult.error(
-          'Pro subscription is not configured in the store yet.',
-        ));
-        return false;
+  /// Fetches the Pro products. Returns false if the store has none.
+  Future<bool> loadProducts() async {
+    if (!await isAvailable()) return false;
+    try {
+      final response =
+          await _iap.queryProductDetails({monthlySku, annualSku});
+      final found = <String, ProductDetails>{};
+      for (final p in response.productDetails) {
+        // Google Play returns one entry per offer. Keep the full price.
+        final known = found[p.id];
+        if (known == null || p.rawPrice > known.rawPrice) found[p.id] = p;
       }
-      _proProduct = response.productDetails.first;
+      products.assignAll(found);
+    } catch (e) {
+      debugPrint('BillingService product query error: $e');
     }
-    return _iap.buyNonConsumable(
-      purchaseParam: PurchaseParam(productDetails: _proProduct!),
-    );
+    return products.isNotEmpty;
   }
 
-  /// For users who already paid on another device or after a reinstall.
-  Future<void> restorePurchases() async {
-    if (!await isAvailable()) return;
-    await _iap.restorePurchases();
+  /// Opens the store's payment sheet for [sku]. Returns true if it was
+  /// requested; the outcome arrives on [results].
+  Future<bool> buy(String sku) async {
+    final product = products[sku];
+    final uid = await IdentityService.instance.uid();
+    if (product == null || uid == null) {
+      _resultsCtrl.add(const PurchaseResult.error(
+          'Pro is not available right now. Please try again later.'));
+      return false;
+    }
+    try {
+      return await _iap.buyNonConsumable(
+        purchaseParam: PurchaseParam(
+          productDetails: product,
+          applicationUserName: _accountTokenFor(uid),
+        ),
+      );
+    } on PlatformException catch (e) {
+      // StoreKit 2 reports these two as exceptions, not on the stream.
+      _resultsCtrl.add(switch (e.code) {
+        'storekit2_purchase_cancelled' => const PurchaseResult.canceled(),
+        'storekit2_purchase_pending' => const PurchaseResult.pending(),
+        _ => PurchaseResult.error(e.message ?? 'Purchase failed.'),
+      });
+      return false;
+    } catch (e) {
+      debugPrint('BillingService buy error: $e');
+      _resultsCtrl.add(const PurchaseResult.error(
+          'The store could not start the payment. Please try again.'));
+      return false;
+    }
   }
+
+  static final _uuid = RegExp(
+      r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+      caseSensitive: false);
+
+  /// Ties the purchase to the account. Apple only accepts UUIDs here.
+  static String? _accountTokenFor(String uid) =>
+      defaultTargetPlatform == TargetPlatform.android || _uuid.hasMatch(uid)
+          ? uid
+          : null;
+
+  /// For players who already paid on another device or before a reinstall.
+  /// Returns null if the store has no purchase for them.
+  Future<PurchaseResult?> restorePurchases() async {
+    if (!await isAvailable()) {
+      return const PurchaseResult.error(
+          'In-app purchases are not available on this device.');
+    }
+    PurchaseResult? result;
+    final done = Completer<void>();
+    final sub = results.listen((r) {
+      result = r;
+      if (!done.isCompleted) done.complete();
+    });
+    try {
+      await _iap.restorePurchases();
+      await done.future.timeout(const Duration(seconds: 3), onTimeout: () {});
+      if (result == null && _verifying > 0) {
+        await done.future
+            .timeout(const Duration(seconds: 20), onTimeout: () {});
+        result ??= const PurchaseResult.error(_notConfirmed);
+      }
+      return result;
+    } catch (e) {
+      debugPrint('BillingService restore error: $e');
+      return const PurchaseResult.error(
+          'Could not check your purchases. Please try again.');
+    } finally {
+      await sub.cancel();
+    }
+  }
+
+  /// Quietly looks for purchases the server hasn't confirmed yet.
+  Future<void> recheckPurchases() async {
+    if (!await isAvailable()) return;
+    try {
+      await _iap.restorePurchases();
+    } catch (e) {
+      debugPrint('BillingService recheck error: $e');
+    }
+  }
+
+  static const _notConfirmed =
+      'We could not confirm your payment yet. You will not be charged twice. '
+      'Tap Restore purchases in a few minutes.';
 
   Future<void> _onPurchaseUpdated(List<PurchaseDetails> purchases) async {
     for (final p in purchases) {
-      if (p.productID != proMonthlySku) continue;
+      if (p.productID != monthlySku && p.productID != annualSku) continue;
       switch (p.status) {
         case PurchaseStatus.pending:
-          break;
+          _resultsCtrl.add(const PurchaseResult.pending());
+          continue;
         case PurchaseStatus.purchased:
         case PurchaseStatus.restored:
-          // TODO: server-side receipt verification before granting Pro in
-          // production. Without it, a user can fake purchase tokens.
-          AppController.to.subscription.value =
-              const Subscription(plan: 'pro', daysLeft: 0);
-          _resultsCtrl.add(const PurchaseResult.success());
-          break;
+          _verifying++;
+          try {
+            final e = await EntitlementService.instance.verifyPurchase(p);
+            _resultsCtrl.add(e.isPro
+                ? const PurchaseResult.success()
+                : const PurchaseResult.error(
+                    'This subscription is not active for this account.'));
+          } catch (e) {
+            // Not completed on purpose, so the store reports it again.
+            debugPrint('BillingService verify error: $e');
+            _resultsCtrl.add(const PurchaseResult.error(_notConfirmed));
+            continue;
+          } finally {
+            _verifying--;
+          }
         case PurchaseStatus.error:
-          _resultsCtrl.add(PurchaseResult.error(
-            p.error?.message ?? 'Purchase failed.',
-          ));
-          break;
+          _resultsCtrl
+              .add(PurchaseResult.error(p.error?.message ?? 'Purchase failed.'));
         case PurchaseStatus.canceled:
           _resultsCtrl.add(const PurchaseResult.canceled());
-          break;
       }
-      if (p.pendingCompletePurchase) {
-        await _iap.completePurchase(p);
-      }
+      if (p.pendingCompletePurchase) await _iap.completePurchase(p);
     }
   }
 }
 
-/// Discriminated union of purchase outcomes surfaced to the UI.
+/// Outcome of a purchase, for the UI.
 class PurchaseResult {
   const PurchaseResult.success()
       : kind = PurchaseResultKind.success,
+        message = null;
+  const PurchaseResult.pending()
+      : kind = PurchaseResultKind.pending,
         message = null;
   const PurchaseResult.canceled()
       : kind = PurchaseResultKind.canceled,
@@ -148,4 +220,4 @@ class PurchaseResult {
   final String? message;
 }
 
-enum PurchaseResultKind { success, canceled, error }
+enum PurchaseResultKind { success, pending, canceled, error }

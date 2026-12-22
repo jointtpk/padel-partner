@@ -126,11 +126,11 @@ class TrialBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '$daysLeft days of free trial left',
+                  '$daysLeft ${daysLeft == 1 ? 'day' : 'days'} left with no limits',
                   style: AppFonts.display(13, color: AppColors.ink),
                 ),
                 Text(
-                  'Then Rs 100/month. Cancel anytime.',
+                  'Then the free plan, or go Pro.',
                   style: AppFonts.body(11, color: AppColors.ink.withOpacity(0.70)),
                 ),
               ],
@@ -144,7 +144,7 @@ class TrialBanner extends StatelessWidget {
                 color: AppColors.ink,
                 borderRadius: BorderRadius.circular(999),
               ),
-              child: Text('UPGRADE', style: AppFonts.display(11, color: AppColors.ball, letterSpacing: 0.55)),
+              child: Text('SEE PRO', style: AppFonts.display(11, color: AppColors.ball, letterSpacing: 0.55)),
             ),
           ),
         ],
