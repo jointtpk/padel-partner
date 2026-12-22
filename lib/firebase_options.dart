@@ -1,6 +1,5 @@
 // Firebase project: padelpartner-74b7d
-// Configured platforms: Android, Web. iOS/macOS get an UnsupportedError until
-// those platforms are registered in Firebase and we run `flutterfire configure`.
+// Configured platforms: Android, iOS, Web. Other platforms get an UnsupportedError.
 
 import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
@@ -12,6 +11,7 @@ class DefaultFirebaseOptions {
       case TargetPlatform.android:
         return android;
       case TargetPlatform.iOS:
+        return ios;
       case TargetPlatform.macOS:
       case TargetPlatform.windows:
       case TargetPlatform.linux:
@@ -28,6 +28,15 @@ class DefaultFirebaseOptions {
     messagingSenderId: '97454348674',
     projectId: 'padelpartner-74b7d',
     storageBucket: 'padelpartner-74b7d.firebasestorage.app',
+  );
+
+  static const FirebaseOptions ios = FirebaseOptions(
+    apiKey: 'AIzaSyAMGpDAJhkrJ6a_dyRAEns-T5jbFUyYH3c',
+    appId: '1:97454348674:ios:0262267f0832579101979b',
+    messagingSenderId: '97454348674',
+    projectId: 'padelpartner-74b7d',
+    storageBucket: 'padelpartner-74b7d.firebasestorage.app',
+    iosBundleId: 'pk.jointt.padelpartner',
   );
 
   static const FirebaseOptions web = FirebaseOptions(
