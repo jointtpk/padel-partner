@@ -1,8 +1,9 @@
 {
   "hosting": {
-    "public": "public",
+    "public": "website",
     "ignore": [
       "firebase.json",
+      "README.md",
       "**/.*",
       "**/node_modules/**"
     ],
