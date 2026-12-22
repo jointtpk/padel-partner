@@ -33,7 +33,7 @@ Padel Partner doesn't book courts or handle court payments. Players arrange thos
 
 **Category:** Sports
 **Tags:** choose from Play Console's list when filling in the form
-**Contact email:** needed from the owner
+**Contact email:** padel@jointt.pk (saved in Play Console)
 **Website:** needed, after the website is hosted
 **Privacy policy URL:** needed, after the website is hosted
 
