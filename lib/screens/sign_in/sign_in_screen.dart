@@ -8,6 +8,7 @@ import '../../core/mock_data.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/email_otp_service.dart';
 import '../../core/services/identity_service.dart';
+import '../../core/services/otp_challenge.dart';
 import '../../core/services/user_storage.dart';
 import '../../core/theme/tokens.dart';
 
@@ -27,8 +28,7 @@ class _SignInScreenState extends State<SignInScreen> {
   int _step = 1; // 1 = enter email, 2 = enter code
   bool _loading = false;
   String _error = '';
-  String _expectedCode = '';
-  DateTime? _codeIssuedAt;
+  OtpChallenge? _challenge;
 
   @override
   void dispose() {
@@ -60,9 +60,9 @@ class _SignInScreenState extends State<SignInScreen> {
     });
 
     try {
-      _expectedCode = EmailOtpService.generateCode();
-      _codeIssuedAt = DateTime.now();
-      final ok = await EmailOtpService.sendCode(toEmail: email, code: _expectedCode);
+      final code = EmailOtpService.generateCode();
+      _challenge = OtpChallenge(code);
+      final ok = await EmailOtpService.sendCode(toEmail: email, code: code);
       if (!mounted) return;
       if (!ok) {
         setState(() => _error = "Couldn't send code. Try again.");
@@ -80,13 +80,9 @@ class _SignInScreenState extends State<SignInScreen> {
   void _verify() {
     final entered = _otpCtrl.text.trim();
     if (entered.length != 4) return;
-    if (_codeIssuedAt == null ||
-        DateTime.now().difference(_codeIssuedAt!) > const Duration(minutes: 10)) {
-      setState(() => _error = 'Code expired. Tap Resend.');
-      return;
-    }
-    if (entered != _expectedCode) {
-      setState(() => _error = 'Wrong code. Try again.');
+    final result = _challenge?.verify(entered) ?? OtpResult.expired;
+    if (result != OtpResult.accepted) {
+      setState(() => _error = result.message);
       return;
     }
     _restoreSession();
@@ -118,8 +114,7 @@ class _SignInScreenState extends State<SignInScreen> {
   }
 
   Future<String> _mintUidForEmail(String email) async {
-    final id = 'u_${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}'
-        '_${email.hashCode.toRadixString(36)}';
+    final id = IdentityService.generateUid();
     await UserStorage.setUidForEmail(email, id);
     return id;
   }

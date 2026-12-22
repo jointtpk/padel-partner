@@ -9,6 +9,7 @@ import '../../core/models/player.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/email_otp_service.dart';
 import '../../core/services/identity_service.dart';
+import '../../core/services/otp_challenge.dart';
 import '../../core/services/user_storage.dart';
 
 class SignUpController extends GetxController {
@@ -25,8 +26,7 @@ class SignUpController extends GetxController {
   // ── Step 2 OTP ────────────────────────────────────────────────────────────
   final otpController     = TextEditingController();
   final otpText           = ''.obs;
-  String _expectedCode    = '';
-  DateTime? _codeIssuedAt;
+  OtpChallenge? _challenge;
 
   // ── Step 3 profile ────────────────────────────────────────────────────────
   final usernameController = TextEditingController();
@@ -118,11 +118,11 @@ class SignUpController extends GetxController {
       _returningUser =
           await UserStorage.findByEmail(emailController.text.trim());
 
-      _expectedCode = EmailOtpService.generateCode();
-      _codeIssuedAt = DateTime.now();
+      final code = EmailOtpService.generateCode();
+      _challenge = OtpChallenge(code);
       final ok = await EmailOtpService.sendCode(
         toEmail: emailController.text.trim(),
-        code: _expectedCode,
+        code: code,
       );
       if (!ok) {
         errorMsg.value = "Couldn't send code. Check your email and try again.";
@@ -138,18 +138,10 @@ class SignUpController extends GetxController {
   }
 
   void _verifyCode() {
-    final entered = otpController.text.trim();
-    final expired = _codeIssuedAt == null ||
-        DateTime.now().difference(_codeIssuedAt!) > const Duration(minutes: 10);
-    if (expired) {
-      errorMsg.value = 'Code expired. Tap Resend.';
-      return;
-    }
-    if (entered != _expectedCode) {
-      errorMsg.value = 'Wrong code. Double-check and try again.';
-      return;
-    }
-    errorMsg.value = '';
+    final result =
+        _challenge?.verify(otpController.text.trim()) ?? OtpResult.expired;
+    errorMsg.value = result.message;
+    if (result != OtpResult.accepted) return;
 
     // Returning user: skip the profile/tags steps and restore the saved
     // identity. Same email = same person — never create a duplicate.
@@ -185,8 +177,7 @@ class SignUpController extends GetxController {
   }
 
   Future<String> _mintUidForEmail(String email) async {
-    final id = 'u_${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}'
-        '_${email.hashCode.toRadixString(36)}';
+    final id = IdentityService.generateUid();
     await UserStorage.setUidForEmail(email, id);
     return id;
   }

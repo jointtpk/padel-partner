@@ -63,7 +63,7 @@ class IdentityService {
       final sp = await SharedPreferences.getInstance();
       var v = sp.getString(_kKey);
       if (v == null || v.isEmpty) {
-        v = _generate();
+        v = generateUid();
         await sp.setString(_kKey, v);
       }
       _cachedUuid = v;
@@ -73,10 +73,10 @@ class IdentityService {
     }
   }
 
-  String _generate() {
+  /// A new, unguessable sync uid (about 124 bits). Uids key the private data
+  /// in Firestore, so they must never be derived from an email or the time.
+  static String generateUid() {
     final rnd = Random.secure();
-    final ts = DateTime.now().millisecondsSinceEpoch.toRadixString(36);
-    final suffix = List.generate(8, (_) => rnd.nextInt(36).toRadixString(36)).join();
-    return 'u_${ts}_$suffix';
+    return 'u_${List.generate(24, (_) => rnd.nextInt(36).toRadixString(36)).join()}';
   }
 }
