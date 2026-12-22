@@ -24,23 +24,25 @@ export async function applyPurchase({ db, now }, purchase, uid = null) {
   if (!PRODUCTS.includes(purchase.productId)) {
     fail('invalid-argument', 'Unknown product.');
   }
-  if (uid && purchase.accountUid && purchase.accountUid.toLowerCase() !== uid) {
-    fail('permission-denied', 'This purchase belongs to another account.',
-      { reason: 'other_account' });
-  }
   const key = sha256(`${purchase.platform}:${purchase.id}`);
   const ref = db.doc(`purchases/${key}`);
 
   return db.runTransaction(async (tx) => {
     const link = (await tx.get(ref)).data();
-    if (uid && link && link.uid !== uid) {
-      fail('permission-denied', 'This purchase is already used by another account.',
+    // The account that bought it, unless that account has been deleted: then
+    // whoever restores the purchase next may use what was paid for.
+    let buyer = link?.uid;
+    const boughtBy = purchase.accountUid?.toLowerCase();
+    if (!buyer && boughtBy && boughtBy !== uid
+      && (await tx.get(db.doc(`entitlements/${boughtBy}`))).exists) buyer = boughtBy;
+    if (uid && buyer && buyer !== uid) {
+      fail('permission-denied', 'This purchase belongs to another Padel Partner account.',
         { reason: 'other_account' });
     }
-    const owner = uid ?? link?.uid;
-    if (!owner) return null;
-    const entRef = db.doc(`entitlements/${owner}`);
-    const ent = (await tx.get(entRef)).data() ?? {};
+    const owner = uid ?? link?.uid ?? null;
+    if (!owner && !link) return null;
+    const entRef = owner && db.doc(`entitlements/${owner}`);
+    const ent = (owner && (await tx.get(entRef)).data()) || {};
 
     let expires = purchase.expiresAt?.getTime() ?? 0;
     const known = link?.expiresAt?.toMillis() ?? 0;
@@ -65,6 +67,8 @@ export async function applyPurchase({ db, now }, purchase, uid = null) {
       autoRenews,
       updatedAt: now,
     });
+
+    if (!owner) return null; // its account was deleted; dates kept up to date
 
     // Another, longer-running subscription on the same account wins.
     const currentPro = ent.proExpiresAt?.toMillis() ?? 0;

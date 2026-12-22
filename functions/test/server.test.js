@@ -248,6 +248,25 @@ describe('purchases', () => {
     await applyPurchase(ctx, play, uid);
     assert.equal((await applyPurchase(ctx, { ...play, expiresAt: null })).plan, 'free');
   });
+  test('a running subscription moves to a new account after deleting the old one', async () => {
+    const old = await player('payer');
+    const proof = buy({ accountUid: old });
+    await applyPurchase(ctx, proof, old);
+    await deleteAccount(ctx, old);
+    const [again, other] = [await player('payer'), await player('other')];
+    assert.equal((await applyPurchase(ctx, proof, again)).plan, 'pro');
+    await assert.rejects(applyPurchase(ctx, proof, other), reason('other_account'));
+  });
+  test('deleting an account does not make a refunded purchase usable', async () => {
+    const uid = await player('payer');
+    const proof = buy({ accountUid: uid });
+    await applyPurchase(ctx, proof, uid);
+    await deleteAccount(ctx, uid);
+    await applyPurchase(ctx, { ...proof, revoked: true }); // refunded afterwards
+    const again = await player('payer');
+    await endTrial(again);
+    assert.equal((await applyPurchase(ctx, proof, again)).plan, 'free');
+  });
   test('expired and unknown purchases give nothing', async () => {
     const uid = await player('a');
     await endTrial(uid);
@@ -280,10 +299,11 @@ test('deleting an account removes its data, and the trial does not restart', asy
   assert.equal(await count('games/mine/messages'), 0);
   const g = (await db.doc('games/theirs').get()).data();
   assert.deepEqual([g.playerIds, g.spots, g.playerSnapshots], [['me'], 3, {}]);
-  for (const path of ['games/theirs/requests', 'games/theirs/messages', 'purchases', `users/${friend}/friends`, `users/${uid}/usage`]) {
+  for (const path of ['games/theirs/requests', 'games/theirs/messages', `users/${friend}/friends`, `users/${uid}/usage`]) {
     assert.equal(await count(path), 0, path);
   }
   assert.equal(await count(dm), 1);
+  assert.equal((await db.collection('purchases').get()).docs[0].data().uid, null);
   for (const path of [`users/${uid}`, `entitlements/${uid}`, `accounts/${sha256('gone@example.com')}`]) {
     assert.equal((await db.doc(path).get()).exists, false, path);
   }

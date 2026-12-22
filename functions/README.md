@@ -1,0 +1,66 @@
+# Padel Partner server
+
+Cloud Functions that do what the app can't be trusted to do itself: check sign-in codes, check purchases with Apple and Google, and apply the free-plan limits. `firestore.rules` accepts only sign-ins issued here.
+
+**Nothing here is live yet.** Going live needs the owner's go-ahead.
+
+| Function | What it does |
+|---|---|
+| `requestSignInCode` | Emails a 6-digit code. Limits: 10 a day per email, 40 an hour per address, 500 an hour in total |
+| `verifySignInCode` | Checks it (5 tries, 10 minutes, one use) and signs in |
+| `createGame`, `requestToJoin`, `startChat` | Apply the free limits: host 2, join 4, start 5 chats per calendar month, Pakistan time |
+| `verifyPurchase` | Checks a purchase with the store and links it to one account |
+| `appStoreNotifications`, `playNotifications` | Renewals, cancellations and refunds |
+| `deleteAccount` | Deletes the account's data |
+
+How the limits count: cancelling a hosted game doesn't give it back. A join request counts when it is sent and is given back if the host declines or cancels. Replying in a chat someone else opened never counts. New accounts have no limits for 23 days.
+
+## Test locally
+
+Needs Node 22 and Java 17 or newer. Nothing touches the live project.
+
+```bash
+(cd functions && npm ci) && (cd test/firestore_rules && npm ci && npm test)
+```
+
+```bash
+(cd functions && npm test && npm run test:emulator)
+```
+
+To use the app against the local copy, start it, then run a debug build. Codes are printed in the emulator's log instead of being emailed.
+
+```bash
+(cd functions && node test/local-secrets.js && ../test/firestore_rules/node_modules/.bin/firebase emulators:start --config ../firebase.server.json --only auth,firestore,functions --project demo-padel-partner)
+```
+
+```bash
+flutter run --dart-define=FIREBASE_EMULATORS=true
+```
+
+## Going live
+
+The order matters: the current app stops working once the new rules are published, and the new app needs the server.
+
+1. **Billing.** Turn on the pay-as-you-go (Blaze) plan for `padelpartner-74b7d` and set a budget alert.
+2. **EmailJS.** In Account → Security, allow non-browser use and require the private key. Change the template's text from 4-digit to 6-digit if it says so. Old app versions can't send codes after this.
+3. **Secrets.** Each command asks for the value. Never put them in this repository, which is public.
+   - `CODE_SECRET`: a long random text
+   - `EMAILJS_PRIVATE_KEY`: from EmailJS
+   - `REVIEWER_EMAIL` and `REVIEWER_CODE`: the login for the stores' reviewers. The code must be 6 random digits. Set either to `off` to disable the login, then redeploy.
+   ```bash
+   firebase functions:secrets:set CODE_SECRET --config firebase.server.json
+   ```
+4. **Sign-in permission.** Give the functions' service account the role "Service Account Token Creator" on itself. Without it, correct codes fail.
+5. **Google Play.** Enable the Google Play Android Developer API, invite the same service account in Play Console with permission to view financial data and manage orders, and point real-time developer notifications at the `play-billing` topic. Let `google-play-developer-notifications@system.gserviceaccount.com` publish to it.
+6. **App Store.** In App Store Connect, set the version 2 server notification address, for production and sandbox, to the `appStoreNotifications` URL.
+7. **Deploy the server.**
+   ```bash
+   firebase deploy --config firebase.server.json --only functions,firestore:indexes
+   ```
+8. **Release the new app** to testers, then publish the rules. From here old versions stop working, and testers sign in again. Games and chats from before stay under the old ids, so they no longer belong to anyone: delete them after a backup.
+   ```bash
+   firebase deploy --config firebase.server.json --only firestore:rules
+   ```
+9. **Turn off anonymous sign-in** in Firebase Authentication.
+10. **Check with real purchases:** buy, renew, cancel and refund with a sandbox tester on iPhone and a licence tester on Android.
+11. Turn the reviewer login off when it's no longer needed.

@@ -1,6 +1,7 @@
 /**
- * Deletes everything stored about `uid`. Kept on purpose: abuse reports, and
- * a hash of the email with its trial end date so a trial can't be repeated.
+ * Deletes everything stored about `uid`. Kept on purpose: abuse reports, a
+ * hash of the email with its trial end date so a trial can't be repeated, and
+ * the dates of purchases under a hash of the store's purchase id.
  */
 export async function deleteAccount({ db, auth }, uid) {
   const removeAll = async (query) => {
@@ -25,7 +26,10 @@ export async function deleteAccount({ db, auth }, uid) {
   await removeAll(db.collectionGroup('requests').where('userId', '==', uid));
   await removeAll(db.collectionGroup('messages').where('fromUid', '==', uid));
   await removeAll(db.collectionGroup('friends').where('otherUid', '==', uid));
-  await removeAll(db.collection('purchases').where('uid', '==', uid));
+  // Unlinked, not deleted, so that a running subscription can move to a new
+  // account but a refunded one can't be used again.
+  const purchases = await db.collection('purchases').where('uid', '==', uid).get();
+  await Promise.all(purchases.docs.map((d) => d.ref.update({ uid: null })));
   await db.recursiveDelete(db.doc(`users/${uid}`));
   await db.doc(`entitlements/${uid}`).delete();
 

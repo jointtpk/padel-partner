@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 
+import 'backend_service.dart';
 import 'entitlement_service.dart';
 import 'identity_service.dart';
 
@@ -185,7 +186,10 @@ class BillingService {
           } catch (e) {
             // Not completed on purpose, so the store reports it again.
             debugPrint('BillingService verify error: $e');
-            _resultsCtrl.add(const PurchaseResult.error(_notConfirmed));
+            _resultsCtrl.add(PurchaseResult.error(
+                e is BackendException && e.reason == 'other_account'
+                    ? e.message
+                    : _notConfirmed));
             continue;
           } finally {
             _verifying--;

@@ -2,40 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:padel_partner/core/services/deep_link_service.dart';
-import 'package:padel_partner/core/services/identity_service.dart';
-import 'package:padel_partner/core/services/otp_challenge.dart';
 
 void main() {
-  group('email code', () {
-    test('works once', () {
-      final c = OtpChallenge('1234');
-      expect(c.verify('1234'), OtpResult.accepted);
-      expect(c.verify('1234'), OtpResult.expired);
-    });
-
-    test('locks after five wrong guesses, even for the right code', () {
-      final c = OtpChallenge('1234');
-      for (var i = 0; i < OtpChallenge.maxAttempts - 1; i++) {
-        expect(c.verify('0000'), OtpResult.wrong);
-      }
-      expect(c.verify('0000'), OtpResult.locked);
-      expect(c.verify('1234'), OtpResult.locked);
-    });
-
-    test('expires', () {
-      var now = DateTime(2026);
-      final c = OtpChallenge('1234', clock: () => now);
-      now = now.add(OtpChallenge.lifetime + const Duration(seconds: 1));
-      expect(c.verify('1234'), OtpResult.expired);
-    });
-  });
-
-  test('sync uids are long, unique and safe to use in a DM id', () {
-    final uids = {for (var i = 0; i < 1000; i++) IdentityService.generateUid()};
-    expect(uids, hasLength(1000));
-    expect(uids, everyElement(matches(r'^u_[0-9a-z]{24}$')));
-  });
-
   group('deep links', () {
     String encode(Object? json) =>
         base64Url.encode(utf8.encode(jsonEncode(json))).replaceAll('=', '');

@@ -113,6 +113,10 @@ class Player {
     ..remove('email')
     ..remove('photoPath'); // a local file path, meaningless elsewhere
 
+  /// The profile saved with the account. The email is held separately and Pro
+  /// is decided by the server, so neither belongs here.
+  Map<String, dynamic> toProfileMap() => toPublicMap()..remove('isPro');
+
   factory Player.fromMap(Map<String, dynamic> m) => Player(
         id: m['id'] as String,
         name: m['name'] as String,

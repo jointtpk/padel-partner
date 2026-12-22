@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import '../../app/routes.dart';
 import '../models/game.dart';
 import 'game_sync_service.dart';
+import 'identity_service.dart';
 
 /// Listens for incoming `padelpartner://join?…` deep links and routes the
 /// user into the matching game's detail screen.
@@ -92,12 +93,25 @@ class DeepLinkService {
 
   Future<void> _handleByIdLookup(String gameId) async {
     if (!isValidGameId(gameId)) return;
+    if (IdentityService.instance.cached == null) {
+      _pendingGameId = gameId; // games are only visible once signed in
+      return;
+    }
     final game = await GameSyncService.instance.fetchGame(gameId);
     if (game == null) {
       debugPrint('DeepLinkService: no Firestore game for id=$gameId');
       return;
     }
     _navigate(game);
+  }
+
+  String? _pendingGameId;
+
+  /// Opens a link that arrived before the player had signed in.
+  void openPending() {
+    final id = _pendingGameId;
+    _pendingGameId = null;
+    if (id != null) _handleByIdLookup(id);
   }
 
   void _handleEmbedded(String encoded) {
@@ -137,7 +151,7 @@ class DeepLinkService {
   ///   2. Custom-scheme link with embedded payload (`padelpartner://…?d=…`)
   ///      as a fallback when Firestore is unavailable.
   static Future<String> buildShareUrl(Game game) async {
-    final published = await GameSyncService.instance.publishGame(game);
+    final published = await GameSyncService.instance.fetchGame(game.id) != null;
     if (published) {
       return 'https://$_hostingDomain/g/${Uri.encodeComponent(game.id)}';
     }

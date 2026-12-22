@@ -66,7 +66,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _store.updateCurrentUser(
       name: _nameCtrl.text.trim(),
       handle: h.isEmpty ? null : '@$h',
-      email: _emailCtrl.text.trim().isEmpty ? null : _emailCtrl.text.trim(),
       bio: _bioCtrl.text.trim().isEmpty ? null : _bioCtrl.text.trim(),
       city: _cityCtrl.text.trim().isEmpty ? null : _cityCtrl.text.trim(),
       photoPath: _photoPath,
@@ -190,7 +189,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     const SizedBox(height: 16),
 
                     _Label('EMAIL'),
-                    _Field(controller: _emailCtrl, hint: 'you@email.com', keyboardType: TextInputType.emailAddress),
+                    _Field(controller: _emailCtrl, hint: 'you@email.com', enabled: false),
                     const SizedBox(height: 16),
 
                     _Label('CITY'),
@@ -310,16 +309,17 @@ class _Field extends StatelessWidget {
   const _Field({
     required this.controller,
     required this.hint,
-    this.keyboardType,
     this.maxLines = 1,
     this.maxLength,
     this.prefix,
     this.formatters,
+    this.enabled = true,
   });
+
+  final bool enabled;
 
   final TextEditingController controller;
   final String hint;
-  final TextInputType? keyboardType;
   final int maxLines;
   final int? maxLength;
   final String? prefix;
@@ -345,7 +345,7 @@ class _Field extends StatelessWidget {
           Expanded(
             child: TextField(
               controller: controller,
-              keyboardType: keyboardType,
+              enabled: enabled,
               maxLines: maxLines,
               maxLength: maxLength,
               inputFormatters: formatters,

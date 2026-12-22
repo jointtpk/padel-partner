@@ -12,8 +12,9 @@ import 'core/mock_data.dart';
 import 'core/services/auth_service.dart';
 import 'core/services/billing_service.dart';
 import 'core/services/deep_link_service.dart';
-import 'core/services/identity_service.dart';
+import 'core/services/local_emulators.dart';
 import 'core/services/safety_service.dart';
+import 'core/services/state_storage.dart';
 import 'core/services/user_storage.dart';
 import 'core/theme/tokens.dart';
 import 'firebase_options.dart';
@@ -26,6 +27,7 @@ void main() async {
   // today; iOS/macOS still throw `UnsupportedError`).
   try {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    await useLocalEmulatorsIfAsked();
   } catch (e) {
     debugPrint('Firebase init error: $e');
   }
@@ -39,40 +41,23 @@ void main() async {
   );
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
-  // ── Seed the two demo accounts the team uses for sign-in testing ─────────
-  // Idempotent — won't overwrite real edits made to those profiles after
-  // the first launch.
-  // Kept out of release builds: these are real people's email addresses.
-  if (!kReleaseMode) await UserStorage.ensureSeedUsers();
   await SafetyService.instance.load();
 
-  // ── Load persisted user (if any) before deciding initial route ────────────
-  final saved = await UserStorage.load();
-  if (saved != null) kMe = saved;
-
-  // ── Cross-device sync identity ────────────────────────────────────────────
-  // Pin the IdentityService UID to the saved user's email so the same
-  // login resolves to the same Firestore identity across devices /
-  // sessions. Without this, anonymous Firebase auth would mint a fresh
-  // uid on every sign-in and friend requests / hosted games would
-  // dangle off the previous identity.
-  if (saved?.email != null) {
-    final pinned = await UserStorage.getUidForEmail(saved!.email!);
-    if (pinned != null) IdentityService.instance.setOverrideUid(pinned);
+  // ── Restore the session ───────────────────────────────────────────────────
+  // A saved profile only counts with a sign-in the server has verified.
+  // Without one (signed out, reinstalled, or updated from a version that
+  // didn't verify emails) the player enters a new code. Their profile stays
+  // in UserStorage's registry and is picked up again after that.
+  var saved = await UserStorage.load();
+  final needsSignIn = saved != null;
+  if (Firebase.apps.isNotEmpty &&
+      (saved == null || AuthService.instance.uid == null)) {
+    await AuthService.instance.signOut();
+    await StateStorage.clearAll();
+    await UserStorage.clear();
+    saved = null;
   }
-  await IdentityService.instance.uid();
-
-  // ── Firebase Auth (anonymous) for verifiable sync identity ────────────────
-  // Sign in BEFORE wiring AppController so its Firestore listeners
-  // (games feed, friend list) carry an auth.uid from the very first
-  // request. With our security rules requiring `request.auth != null`,
-  // a fire-and-forget sign-in races the listeners and silently drops
-  // their initial reads. Best-effort — failure here means the app
-  // degrades to in-memory only, which is acceptable.
-  await AuthService.instance.ensureSignedIn().timeout(
-        const Duration(seconds: 4),
-        onTimeout: () => null,
-      );
+  if (saved != null) kMe = saved;
 
   // ── GetX global controllers ───────────────────────────────────────────────
   Get.put(AppController(), permanent: true);
@@ -92,7 +77,13 @@ void main() async {
   // been dismissed.
   BillingService.instance.init();
 
-  runApp(PadelPartnerApp(initialRoute: saved != null ? Routes.home : Routes.signUp));
+  runApp(PadelPartnerApp(
+    initialRoute: saved != null
+        ? Routes.home
+        : needsSignIn
+            ? Routes.signIn
+            : Routes.signUp,
+  ));
 }
 
 class PadelPartnerApp extends StatelessWidget {

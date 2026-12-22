@@ -21,8 +21,8 @@ flutter run
 1. Go to https://console.firebase.google.com → Add project → link your Google Cloud project
 2. **Android**: Add app → package `pk.jointt.padelpartner` → download `google-services.json` → place in `android/app/`
 3. **iOS**: Add app → bundle ID `pk.jointt.padelpartner` → download `GoogleService-Info.plist` → place in `ios/Runner/`
-4. Enable **Authentication → Phone** in Firebase console
-5. Enable **Firestore Database** (start in test mode)
+4. Set up sign-in, purchases and the database rules: see [functions/README.md](functions/README.md)
+5. Enable **Firestore Database** (start in production mode)
 6. Enable **Storage**
 7. Install FlutterFire CLI and regenerate options:
    ```bash

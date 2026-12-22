@@ -64,6 +64,8 @@ class MonthlyUsage {
 
   void add(LimitedAction a, String id) => (_ids[a] ??= {}).add(id);
 
+  void remove(LimitedAction a, String id) => _ids[a]?.remove(id);
+
   Map<String, dynamic> toMap() => {
         'month': month,
         for (final a in LimitedAction.values) a.name: [...?_ids[a]],
@@ -164,6 +166,15 @@ class PlanService {
     final uid = _uid;
     if (uid == null) return;
     final usage = _thisMonth..add(action, id);
+    final sp = await SharedPreferences.getInstance();
+    await sp.setString(_usageKey(uid), jsonEncode(usage.toMap()));
+  }
+
+  /// Gives a join back when the host declines it, as the server does.
+  Future<void> forgetJoin(String gameId) async {
+    final uid = _uid;
+    if (uid == null) return;
+    final usage = _thisMonth..remove(LimitedAction.join, gameId);
     final sp = await SharedPreferences.getInstance();
     await sp.setString(_usageKey(uid), jsonEncode(usage.toMap()));
   }
