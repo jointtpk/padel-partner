@@ -479,11 +479,11 @@ class _FeatureRow extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: AppFonts.body(13, color: unlocked ? Colors.white : Colors.white.withOpacity(0.35), weight: FontWeight.w600),
+                  style: AppFonts.body(13, color: Colors.white, weight: FontWeight.w600),
                 ),
                 Text(
                   sub,
-                  style: AppFonts.body(11, color: Colors.white.withOpacity(unlocked ? 0.45 : 0.22)),
+                  style: AppFonts.body(11, color: Colors.white.withOpacity(0.60)),
                 ),
               ],
             ),
@@ -491,7 +491,7 @@ class _FeatureRow extends StatelessWidget {
           const SizedBox(width: 10),
           unlocked
               ? Icon(Icons.check_circle_rounded, color: isPro ? AppColors.ball : Colors.white.withOpacity(0.30), size: 20)
-              : Icon(Icons.lock_outline_rounded, color: Colors.white.withOpacity(0.20), size: 18),
+              : const Icon(Icons.lock_outline_rounded, color: AppColors.ball, size: 18),
         ],
       ),
     );
