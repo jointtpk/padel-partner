@@ -28,7 +28,7 @@ concurrency:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
-  FLUTTER_VERSION: '3.35.x'
+  FLUTTER_VERSION: '3.38.x'
   PACKAGE_NAME: pk.jointt.padelpartner
 
 jobs:
