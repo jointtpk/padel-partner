@@ -34,7 +34,6 @@ flutter run
    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
    Get.put(AuthController(), permanent: true);
    ```
-AdrTqXF8-CYYskrob-aM71_aHCoLs_Vgez4NYHhDBXuTsFoYIGXAHlDVPVFDNLNoKvCZM_IJmsBzJt_z_bz_Z3f4hqTscETEktkgnZWr39qo5eE0yQvNQpAcP3LxsOkX5-nhhTW3lyN-LRq8sQ7-aWkf
 ---
 
 ## Google Maps setup (host pin picker)
