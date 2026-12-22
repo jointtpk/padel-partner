@@ -201,7 +201,7 @@ class GameSyncService {
           .doc(uid)
           .set({
         'userId': uid,
-        'playerSnapshot': joiner.toMap(),
+        'playerSnapshot': joiner.toPublicMap(),
         'note': note,
         'status': 'pending',
         'createdAt': FieldValue.serverTimestamp(),
@@ -440,13 +440,13 @@ class GameSyncService {
       batch.set(mineRef, {
         'status': 'pending_out',
         'otherUid': theirUid,
-        'otherSnapshot': theirSnapshot?.toMap(),
+        'otherSnapshot': theirSnapshot?.toPublicMap(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
       batch.set(theirsRef, {
         'status': 'pending_in',
         'otherUid': myUid,
-        'otherSnapshot': mySnapshot.toMap(),
+        'otherSnapshot': mySnapshot.toPublicMap(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
       await batch.commit();
@@ -479,7 +479,7 @@ class GameSyncService {
       batch.set(theirsRef, {
         'status': 'friends',
         'otherUid': myUid,
-        'otherSnapshot': mySnapshot.toMap(),
+        'otherSnapshot': mySnapshot.toPublicMap(),
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
       await batch.commit();
@@ -532,6 +532,92 @@ class GameSyncService {
       debugPrint('GameSyncService.streamMyFriends setup error: $e');
       return const Stream.empty();
     }
+  }
+
+  // ─── Safety ──────────────────────────────────────────────────────────────
+
+  /// Files a report about [reportedUid] for the team to review.
+  Future<bool> reportUser({
+    required String myUid,
+    required String reportedUid,
+    required String reason,
+    String? content,
+  }) async {
+    if (!_enabled) return false;
+    try {
+      await _firestore!.collection('reports').add({
+        'reporterUid': myUid,
+        'reportedUid': reportedUid,
+        'reason': reason,
+        'content': content,
+        'createdAt': FieldValue.serverTimestamp(),
+      }).timeout(const Duration(seconds: 15));
+      return true;
+    } catch (e) {
+      debugPrint('GameSyncService.reportUser error: $e');
+      return false;
+    }
+  }
+
+  /// Deletes everything [myUid] has stored in Firestore: hosted games, join
+  /// requests, line-up entries, chat messages and friendships.
+  ///
+  /// Unlike the rest of this service it throws on failure, because telling
+  /// someone their data is gone when it isn't would be wrong.
+  Future<void> deleteAllUserData({
+    required String myUid,
+    required Set<String> dmUids,
+  }) async {
+    final db = _firestore;
+    if (db == null) throw StateError('Firestore unavailable');
+
+    Future<void> deleteMessages(CollectionReference<Map<String, dynamic>> c,
+        {bool mineOnly = true}) async {
+      final snap = await (mineOnly ? c.where('fromUid', isEqualTo: myUid) : c)
+          .get(const GetOptions(source: Source.server));
+      await Future.wait(snap.docs.map((d) => d.reference.delete()));
+    }
+
+    final games = await db
+        .collection('games')
+        .get(const GetOptions(source: Source.server));
+    for (final game in games.docs) {
+      final ref = game.reference;
+      final data = game.data();
+      if (data['hostUid'] == myUid) {
+        await deleteMessages(ref.collection('messages'), mineOnly: false);
+        final requests = await ref.collection('requests').get();
+        await Future.wait(requests.docs.map((d) => d.reference.delete()));
+        await ref.delete();
+        continue;
+      }
+      await deleteMessages(ref.collection('messages'));
+      await ref.collection('requests').doc(myUid).delete();
+      final players = List<String>.from(data['playerIds'] ?? const []);
+      if (players.contains(myUid)) {
+        await ref.update({
+          'playerIds': FieldValue.arrayRemove([myUid]),
+          'spots': FieldValue.increment(1),
+          FieldPath(['playerSnapshots', myUid]): FieldValue.delete(),
+        });
+      }
+    }
+
+    final friends = await db
+        .collection('users').doc(myUid)
+        .collection('friends')
+        .get(const GetOptions(source: Source.server));
+    for (final uid in {...dmUids, ...friends.docs.map((d) => d.id)}) {
+      await deleteMessages(db
+          .collection('dms')
+          .doc(dmConversationId(myUid, uid))
+          .collection('messages'));
+      await db
+          .collection('users').doc(uid)
+          .collection('friends').doc(myUid)
+          .delete();
+    }
+    await Future.wait(friends.docs.map((d) => d.reference.delete()));
   }
 
   /// Firestore allows nested Maps but Dart's `Map<String, dynamic>` may

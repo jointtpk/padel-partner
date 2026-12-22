@@ -8,6 +8,7 @@ import '../../core/models/booking.dart';
 import '../../core/models/player.dart';
 import '../../core/widgets/avatar_widget.dart';
 import '../../core/widgets/chip_widget.dart';
+import '../../core/widgets/safety_menu.dart';
 import '../../app/controllers/app_controller.dart';
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
@@ -382,6 +383,8 @@ class _CardContent extends StatelessWidget {
                     ),
                   ],
                 ),
+              SafetyMenuButton(
+                  uid: request.userId, name: player?.name ?? 'this player'),
             ],
           ),
 

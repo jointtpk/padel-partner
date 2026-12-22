@@ -47,6 +47,15 @@ class AuthService {
     }
   }
 
+  /// Deletes the anonymous Firebase user behind this account.
+  Future<void> deleteUser() async {
+    try {
+      await _auth?.currentUser?.delete();
+    } catch (e) {
+      debugPrint('AuthService.deleteUser error: $e');
+    }
+  }
+
   /// Signs out the current Firebase user. Used by [AppController.signOut].
   Future<void> signOut() async {
     try {

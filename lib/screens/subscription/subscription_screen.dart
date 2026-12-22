@@ -1,12 +1,17 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/models/friend.dart';
+import '../../core/legal_links.dart';
 import '../../core/services/billing_service.dart';
 import '../../app/controllers/app_controller.dart';
+
+String get _storeName =>
+    defaultTargetPlatform == TargetPlatform.iOS ? 'App Store' : 'Google Play';
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
@@ -95,13 +100,27 @@ class SubscriptionScreen extends StatelessWidget {
                     const SizedBox(height: 8),
                     Center(
                       child: Text(
-                        'Billed monthly · Cancel anytime · Secure via Google Play',
+                        'Billed monthly · Cancel anytime · Secure via ${_storeName}',
                         style: AppFonts.mono(9, color: Colors.white.withOpacity(0.30), letterSpacing: 0.2),
                         textAlign: TextAlign.center,
                       ),
                     ),
                     const SizedBox(height: 12),
                     const Center(child: _RestorePurchasesLink()),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (final (label, open) in [
+                          ('Terms', LegalLinks.openTerms),
+                          ('Privacy', LegalLinks.openPrivacy),
+                        ])
+                          TextButton(
+                            onPressed: open,
+                            child: Text(label,
+                                style: AppFonts.body(12, color: Colors.white.withOpacity(0.70))),
+                          ),
+                      ],
+                    ),
                   ],
                 ],
               ),
@@ -420,10 +439,10 @@ class _FeatureRow extends StatelessWidget {
 class _Faq extends StatelessWidget {
   const _Faq();
 
-  static const _items = [
-    ('Can I cancel anytime?', 'Yes — cancel from Google Play subscriptions at any time. You keep access until the end of your billing period.'),
+  static List<(String, String)> get _items => [
+    ('Can I cancel anytime?', 'Yes — cancel from your $_storeName subscriptions at any time. You keep access until the end of your billing period.'),
     ('What happens after the trial?', 'You\'ll be moved to the free plan automatically. No charge without your explicit upgrade.'),
-    ('Is my payment secure?', 'Payments are processed entirely through Google Play Billing — we never store your card details.'),
+    ('Is my payment secure?', 'Payments are processed entirely through $_storeName — we never store your card details.'),
   ];
 
   @override
@@ -524,11 +543,17 @@ class _UpgradeConfirmSheetState extends State<_UpgradeConfirmSheet> {
 
     final billing = BillingService.instance;
     final iapAvailable = await billing.isAvailable();
+    if (!mounted) return;
 
     // Dev fallback: when running without a configured store (web, emulator
     // without a Play account, etc.) keep the simulated upgrade so the dev
     // flow still works end-to-end.
     if (!iapAvailable) {
+      if (kReleaseMode) {
+        setState(() => _processing = false);
+        _showError('In-app purchases are not available on this device.');
+        return;
+      }
       await Future<void>.delayed(const Duration(milliseconds: 1200));
       if (!mounted) return;
       AppController.to.subscription.value =

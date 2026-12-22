@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/legal_links.dart';
 import '../../core/mock_data.dart';
 import '../../core/models/player.dart';
 import '../../core/widgets/avatar_widget.dart';
 import '../../core/widgets/chip_widget.dart';
 import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/game_card.dart';
+import '../../core/widgets/safety_menu.dart';
 import '../../core/widgets/verified_tick.dart';
 import '../../app/controllers/app_controller.dart';
 import '../../app/routes.dart' show Routes;
@@ -361,7 +363,7 @@ class _SettingsMenu extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(
             20, 16, 20, 24 + MediaQuery.of(context).padding.bottom,
           ),
-          child: Column(
+          child: SingleChildScrollView(child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -411,6 +413,22 @@ class _SettingsMenu extends StatelessWidget {
                   Get.toNamed(Routes.subscription);
                 },
               ),
+              _SettingsTile(
+                icon: Icons.block_rounded,
+                label: 'Blocked players',
+                sub: 'See and unblock players',
+                onTap: () {
+                  Get.back();
+                  showBlockedUsers((uid) => playerById(uid)?.name ?? 'Player');
+                },
+              ),
+              Row(
+                children: [
+                  TextButton(
+                      onPressed: LegalLinks.openPrivacy, child: const Text('Privacy policy')),
+                  TextButton(onPressed: LegalLinks.openTerms, child: const Text('Terms')),
+                ],
+              ),
               const SizedBox(height: 8),
               Divider(color: AppColors.line, height: 1),
               const SizedBox(height: 8),
@@ -424,12 +442,57 @@ class _SettingsMenu extends StatelessWidget {
                   _confirmSignOut(context);
                 },
               ),
+              _SettingsTile(
+                icon: Icons.delete_outline_rounded,
+                label: 'Delete account',
+                sub: 'Permanently erase your account and data',
+                danger: true,
+                onTap: () {
+                  Get.back();
+                  _confirmDelete();
+                },
+              ),
             ],
-          ),
+          )),
         );
       }),
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
+    );
+  }
+
+  void _confirmDelete() {
+    Get.dialog(
+      AlertDialog(
+        backgroundColor: Colors.white,
+        title: const Text('Delete account?'),
+        content: const Text(
+          'This permanently deletes your profile, games you host, join requests, '
+          "messages and friends. It can't be undone.\n\n"
+          'An active Pro subscription is not cancelled by this. Cancel it in '
+          'your App Store or Google Play subscriptions.',
+        ),
+        actions: [
+          TextButton(onPressed: Get.back, child: const Text('Cancel')),
+          TextButton(
+            onPressed: () async {
+              Get.back();
+              Get.dialog(
+                const Center(child: CircularProgressIndicator()),
+                barrierDismissible: false,
+              );
+              final deleted = await store.deleteAccount();
+              if (deleted) return; // navigation to sign-up replaced everything
+              Get.back();
+              Get.rawSnackbar(
+                message: "Couldn't finish deleting your account. "
+                    'Check your connection and try again.',
+              );
+            },
+            child: const Text('Delete', style: TextStyle(color: AppColors.hot)),
+          ),
+        ],
+      ),
     );
   }
 

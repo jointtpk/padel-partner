@@ -1,4 +1,5 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +13,7 @@ import 'core/services/auth_service.dart';
 import 'core/services/billing_service.dart';
 import 'core/services/deep_link_service.dart';
 import 'core/services/identity_service.dart';
+import 'core/services/safety_service.dart';
 import 'core/services/user_storage.dart';
 import 'core/theme/tokens.dart';
 import 'firebase_options.dart';
@@ -40,7 +42,9 @@ void main() async {
   // ── Seed the two demo accounts the team uses for sign-in testing ─────────
   // Idempotent — won't overwrite real edits made to those profiles after
   // the first launch.
-  await UserStorage.ensureSeedUsers();
+  // Kept out of release builds: these are real people's email addresses.
+  if (!kReleaseMode) await UserStorage.ensureSeedUsers();
+  await SafetyService.instance.load();
 
   // ── Load persisted user (if any) before deciding initial route ────────────
   final saved = await UserStorage.load();

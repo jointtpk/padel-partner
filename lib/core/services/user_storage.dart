@@ -53,6 +53,21 @@ class UserStorage {
     await sp.remove(_kUserKey);
   }
 
+  /// Permanently forgets [email] on this device: active session, registry
+  /// entry and sync uid. Used by account deletion.
+  static Future<void> forget(String email) async {
+    final key = email.trim().toLowerCase();
+    await clear();
+    final reg = await _loadRegistry();
+    reg.remove(key);
+    await _saveRegistry(reg);
+    final sp = await SharedPreferences.getInstance();
+    final raw = sp.getString(_kEmailUidsKey);
+    if (raw == null || raw.isEmpty) return;
+    final uids = Map<String, dynamic>.from(jsonDecode(raw) as Map)..remove(key);
+    await sp.setString(_kEmailUidsKey, jsonEncode(uids));
+  }
+
   // ── Email registry ────────────────────────────────────────────────────────
 
   static Future<Player?> findByEmail(String email) async {

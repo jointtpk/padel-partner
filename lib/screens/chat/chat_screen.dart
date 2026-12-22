@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
+import '../../core/widgets/safety_menu.dart';
 import '../../app/controllers/app_controller.dart';
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
@@ -155,6 +156,9 @@ class _ChatHeader extends StatelessWidget {
               ],
             ),
           ),
+          if (type == 'friend')
+            SafetyMenuButton(
+              uid: id, name: title, color: Colors.white, onBlocked: Get.back),
         ],
       ),
     );
@@ -287,7 +291,12 @@ class _MessageBubble extends StatelessWidget {
                       style: AppFonts.mono(9, color: AppColors.ink.withOpacity(0.40), letterSpacing: 0.3),
                     ),
                   ),
-                Container(
+                GestureDetector(
+                  onLongPress: isMe
+                      ? null
+                      : () => showSafetyMenu(
+                          uid: from, name: player?.name ?? 'this player', content: text),
+                  child: Container(
                   constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.70),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
@@ -304,7 +313,7 @@ class _MessageBubble extends StatelessWidget {
                     text,
                     style: AppFonts.body(14, color: isMe ? Colors.white : AppColors.ink, height: 1.35),
                   ),
-                ),
+                )),
                 Padding(
                   padding: const EdgeInsets.only(top: 3, left: 4, right: 4),
                   child: Text(
@@ -343,7 +352,7 @@ class _EmptyChat extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               type == 'game'
-                  ? 'Coordinate with your team before the game.'
+                  ? 'Coordinate with your team before the game. Press and hold a message to report it.'
                   : 'Start the conversation.',
               style: AppFonts.body(13, color: AppColors.ink.withOpacity(0.50), height: 1.5),
               textAlign: TextAlign.center,

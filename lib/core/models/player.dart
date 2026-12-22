@@ -107,6 +107,12 @@ class Player {
         'isPro': isPro,
       };
 
+  /// Profile fields other users may see. Everything published to Firestore or
+  /// put in a share link uses this, so email addresses stay on the device.
+  Map<String, dynamic> toPublicMap() => toMap()
+    ..remove('email')
+    ..remove('photoPath'); // a local file path, meaningless elsewhere
+
   factory Player.fromMap(Map<String, dynamic> m) => Player(
         id: m['id'] as String,
         name: m['name'] as String,

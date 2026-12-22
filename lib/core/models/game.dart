@@ -120,9 +120,9 @@ class Game {
         'pinLat': pinLat, 'pinLng': pinLng,
         'mapLink': mapLink, 'autoApprove': autoApprove,
         'hostUid': hostUid,
-        'hostSnapshot': hostSnapshot?.toMap(),
+        'hostSnapshot': hostSnapshot?.toPublicMap(),
         'playerSnapshots':
-            playerSnapshots.map((k, v) => MapEntry(k, v.toMap())),
+            playerSnapshots.map((k, v) => MapEntry(k, v.toPublicMap())),
       };
 
   factory Game.fromMap(Map<String, dynamic> m) => Game(

@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:pinput/pinput.dart';
 
 import '../../app/routes.dart';
+import '../../core/legal_links.dart';
 import '../../core/theme/tokens.dart';
 import 'sign_up_controller.dart';
 
@@ -329,6 +330,26 @@ class _StepInfo extends StatelessWidget {
           onChanged: (_) => ctrl.step.refresh(),
         ),
 
+        const SizedBox(height: 16),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text('By continuing you agree to our ',
+                style: AppFonts.body(12, color: Colors.white.withOpacity(0.55))),
+            for (final (label, open, after) in [
+              ('Terms', LegalLinks.openTerms, ' and '),
+              ('Privacy Policy', LegalLinks.openPrivacy, '.'),
+            ]) ...[
+              GestureDetector(
+                onTap: open,
+                child: Text(label,
+                    style: AppFonts.body(12, color: AppColors.ball)
+                        .copyWith(decoration: TextDecoration.underline)),
+              ),
+              Text(after, style: AppFonts.body(12, color: Colors.white.withOpacity(0.55))),
+            ],
+          ],
+        ),
         const SizedBox(height: 24),
         Center(
           child: GestureDetector(

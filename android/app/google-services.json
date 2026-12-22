@@ -7,9 +7,9 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:97454348674:android:6f8276b122bb6c2901979b",
+        "mobilesdk_app_id": "1:97454348674:android:5bf31b87868bf71301979b",
         "android_client_info": {
-          "package_name": "com.padelpartner.app"
+          "package_name": "pk.jointt.padelpartner"
         }
       },
       "oauth_client": [],

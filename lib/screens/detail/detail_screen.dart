@@ -10,6 +10,7 @@ import '../../core/services/identity_service.dart';
 import '../../core/widgets/avatar_widget.dart';
 import '../../core/widgets/chip_widget.dart';
 import '../../core/widgets/court_diagram.dart';
+import '../../core/widgets/safety_menu.dart';
 import '../../core/widgets/verified_tick.dart';
 import '../../app/controllers/app_controller.dart';
 import '../../app/routes.dart' show Routes;
@@ -510,7 +511,7 @@ class _PlayersSection extends StatelessWidget {
     // List of (player, isHost, isMe) records so the row can correctly
     // tag the HOST badge using the *source* id, not the resolved player's
     // own id (which is `'me'` for both host-slot and self-slot rendering).
-    final rows = <({Player player, bool isHost, bool isMe})>[];
+    final rows = <({String? uid, Player player, bool isHost, bool isMe})>[];
     for (final id in game.playerIds) {
       final isHostSlot = id == game.hostId;
       final isMeSlot = id == myUid;
@@ -523,7 +524,7 @@ class _PlayersSection extends StatelessWidget {
         p = playerById(id);
       }
       if (p != null) {
-        rows.add((player: p, isHost: isHostSlot, isMe: isMeSlot || (isHostSlot && amLocalHost)));
+        rows.add((uid: isHostSlot ? game.hostUid : id, player: p, isHost: isHostSlot, isMe: isMeSlot || (isHostSlot && amLocalHost)));
       }
     }
     final emptyCount = game.total - rows.length;
@@ -538,6 +539,7 @@ class _PlayersSection extends StatelessWidget {
           ...rows.map((r) => Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: _PlayerRow(
+              uid: r.uid,
               player: r.player,
               isHost: r.isHost,
               isMeOverride: r.isMe,
@@ -559,8 +561,11 @@ class _PlayerRow extends StatelessWidget {
     required this.player,
     required this.isHost,
     required this.store,
+    this.uid,
     this.isMeOverride = false,
   });
+  /// Cross-device uid, or null for legacy games without a host uid.
+  final String? uid;
   final Player player;
   final bool isHost;
   final AppController store;
@@ -631,6 +636,7 @@ class _PlayerRow extends StatelessWidget {
               final status = store.getFriendStatus(player.id);
               return _FriendBtn(uid: player.id, status: status, store: store);
             }),
+          if (!isMe && uid != null) SafetyMenuButton(uid: uid!, name: player.name),
         ],
       ),
     );

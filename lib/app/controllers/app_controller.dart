@@ -11,6 +11,7 @@ import '../../core/mock_data.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/game_sync_service.dart';
 import '../../core/services/identity_service.dart';
+import '../../core/services/safety_service.dart';
 import '../../core/services/state_storage.dart';
 import '../../core/services/user_storage.dart';
 import '../../core/theme/tokens.dart';
@@ -230,7 +231,7 @@ class AppController extends GetxController {
           registerRemotePlayer(g.hostSnapshot!.copyWith(id: g.hostUid!));
         }
       }
-      remoteGames.assignAll(games);
+      remoteGames.assignAll(_withoutBlockedHosts(games));
     });
   }
 
@@ -364,7 +365,10 @@ class AppController extends GetxController {
   /// Merge Firestore-side join requests into the local `requests` map.
   /// Existing local-only entries (other test users) are preserved by keying
   /// on userId.
-  void _onRemoteRequestsChanged(String gameId, List<RemoteJoinRequest> remote) {
+  void _onRemoteRequestsChanged(String gameId, List<RemoteJoinRequest> all) {
+    final remote = all
+        .where((r) => !SafetyService.instance.isBlocked(r.userId))
+        .toList();
     // Cache requester profiles keyed by their cross-device userId so
     // `playerById(uid)` resolves them. The snapshot's own `id` is `'me'`
     // (the joiner's local kMe.id) and would collide with the host's own
@@ -384,6 +388,69 @@ class AppController extends GetxController {
     ];
     requests[gameId] = next;
     requests.refresh();
+  }
+
+  // ─── Safety ────────────────────────────────────────────────────────────────
+
+  List<Game> _withoutBlockedHosts(List<Game> games) => games
+      .where((g) => !SafetyService.instance.isBlocked(g.hostUid))
+      .toList();
+
+  /// Blocks [uid]: ends any friendship and hides their games, messages and
+  /// requests on this device.
+  Future<void> blockUser(String uid) async {
+    await SafetyService.instance.block(uid);
+    removeFriend(uid);
+    _dmChatSubs.remove(uid)?.cancel();
+    friendChats.remove(uid);
+    remoteGames.removeWhere((g) => g.hostUid == uid);
+    for (final id in gameChats.keys.toList()) {
+      gameChats[id] = gameChats[id]!.where((m) => m.from != uid).toList();
+    }
+    for (final id in requests.keys.toList()) {
+      requests[id] = requests[id]!.where((r) => r.userId != uid).toList();
+    }
+  }
+
+  Future<void> unblockUser(String uid) async {
+    await SafetyService.instance.unblock(uid);
+    // Re-subscribe so messages hidden while they were blocked come back.
+    for (final s in _gameChatSubs.values) {
+      s.cancel();
+    }
+    _gameChatSubs.clear();
+    bootstrapPerAccountStreams();
+    await refreshAll();
+  }
+
+  Future<bool> reportUser(String uid, String reason, {String? content}) async {
+    final myUid = await IdentityService.instance.uid();
+    if (myUid == null) return false;
+    return GameSyncService.instance.reportUser(
+      myUid: myUid, reportedUid: uid, reason: reason, content: content);
+  }
+
+  /// Permanently deletes the account's cloud data, then everything on this
+  /// device. Returns false, leaving the account signed in, if the cloud
+  /// deletion could not be completed.
+  Future<bool> deleteAccount() async {
+    final myUid = await IdentityService.instance.uid();
+    if (myUid == null) return false;
+    try {
+      await GameSyncService.instance.deleteAllUserData(
+        myUid: myUid,
+        dmUids: friendChats.keys.toSet(),
+      ).timeout(const Duration(minutes: 1));
+    } catch (e) {
+      debugPrint('AppController.deleteAccount error: $e');
+      return false;
+    }
+    final email = currentUser.value.email;
+    await SafetyService.instance.clear();
+    await AuthService.instance.deleteUser();
+    await signOut();
+    if (email != null) await UserStorage.forget(email);
+    return true;
   }
 
   // ─── Friends ───────────────────────────────────────────────────────────────
@@ -465,7 +532,7 @@ class AppController extends GetxController {
               registerRemotePlayer(g.hostSnapshot!.copyWith(id: g.hostUid!));
             }
           }
-          remoteGames.assignAll(games);
+          remoteGames.assignAll(_withoutBlockedHosts(games));
         }
       }),
       // Friend list one-shot — the override UID may have just been
@@ -512,7 +579,10 @@ class AppController extends GetxController {
             onError: (e) => debugPrint('AppController friends sub error: $e'));
   }
 
-  void _mergeRemoteFriends(List<RemoteFriendEntry> remote) {
+  void _mergeRemoteFriends(List<RemoteFriendEntry> entries) {
+    final remote = entries
+        .where((r) => !SafetyService.instance.isBlocked(r.otherUid))
+        .toList();
     // Stash any embedded profile snapshots so `playerById(theirUid)`
     // resolves them in the friends UI.
     for (final r in remote) {
@@ -653,7 +723,8 @@ class AppController extends GetxController {
     _gameChatSubs[gameId] = GameSyncService.instance
         .streamGameMessages(gameId: gameId, myUid: myUid)
         .listen((msgs) {
-      gameChats[gameId] = msgs;
+      gameChats[gameId] =
+          msgs.where((m) => !SafetyService.instance.isBlocked(m.from)).toList();
       gameChats.refresh();
     }, onError: (e) => debugPrint('AppController game chat sub error: $e'));
   }
@@ -666,6 +737,7 @@ class AppController extends GetxController {
     _dmChatSubs[friendUid] = GameSyncService.instance
         .streamDmMessages(conversationId: convoId, myUid: myUid)
         .listen((msgs) {
+      if (SafetyService.instance.isBlocked(friendUid)) return;
       friendChats[friendUid] = msgs;
       friendChats.refresh();
     }, onError: (e) => debugPrint('AppController dm chat sub error: $e'));
