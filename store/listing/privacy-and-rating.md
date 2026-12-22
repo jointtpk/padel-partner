@@ -67,6 +67,9 @@ The sign-up date picker only allows people aged 13 or over, matching the terms.
 ## Google Play: App content
 
 - **Ads:** No. The unused sample ad banners in the code are never shown.
-- **App access:** Sign-in needed. "Any email address can sign up. The app emails a 4-digit code."
+- **Sign-in details:** Google's reviewers can't create accounts, so they need a ready-made review account with a code that always works. The app has no such account yet. This also blocks the target audience form.
+- **Content rating:** needs the support email address first.
+- **Data safety:** needs the live delete-account page address. The first answers are saved as a draft.
+- **Saved in Play Console on 23 December 2026:** ads, advertising ID (No), government, financial and health.
 - **Target audience:** 13 and over (owner to confirm)
 - **Government app, financial features, health features, news app:** No

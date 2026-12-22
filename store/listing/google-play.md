@@ -25,7 +25,7 @@ SORT IT OUT IN THE CHAT
 Each match has its own group chat. Add the good ones as friends and message them for the next game.
 
 STAY IN CONTROL
-Report or block any player, and delete your account and its data from inside the app.
+Report or block any player, and delete your account from inside the app.
 
 Areas are listed for Karachi, Lahore, Islamabad, Rawalpindi, Faisalabad, Multan, Peshawar and Quetta. How many games you see depends on how many players near you are hosting.
 
@@ -43,6 +43,6 @@ Padel Partner doesn't book courts or handle court payments. Players arrange thos
 |---|---|
 | Icon, 512 x 512 | `store/play-icon-512.png` |
 | Feature graphic, 1024 x 500 | `store/listing/feature-graphic.png` |
-| Phone screenshots, 1320 x 2706, iPhone status bar cropped off | `store/listing/screenshots/google-play/` |
+| Phone screenshots, 1440 x 2560 (9:16), iPhone status bar cropped off | `store/listing/screenshots/google-play/` |
 
 The players, clubs and messages in the screenshots are made up.
