@@ -1,0 +1,72 @@
+# Privacy, age rating and app content answers (draft)
+
+Based on the app's code on 23 December 2026. Check again if the security fixes change what is stored.
+
+## What leaves the phone
+
+| Data | Where it goes | Why |
+|---|---|---|
+| Email address | EmailJS, to send the sign-in code | Sign-in |
+| Name, username, age, gender, city, level, bio, play preferences | Firebase, visible to other players | Profile |
+| Match chat and direct messages, notes on join requests | Firebase | Chat |
+| Games hosted and joined, including the court address or map pin | Firebase, visible to other players | Finding games |
+| Friend list | Firebase | Friends |
+| Reports about players | Firebase | Safety |
+| Account ID | Firebase | Linking the above to a player |
+
+These stay on the phone: profile photo, date of birth and blocked players. The phone number is checked for length at sign-up, then discarded. The app never reads the phone's location. The map in the host screen goes to Google Maps, which can receive technical data such as an IP address.
+
+The app has no advertising or analytics SDK.
+
+## Google Play: Data safety
+
+- Does the app collect or share user data? **Yes**
+- Encrypted in transit? **Yes**
+- Can users ask for deletion? **Yes**, in the app and at the website's delete-account page (needs hosting)
+
+| Data type | Collected | Shared | Required | Purpose |
+|---|---|---|---|---|
+| Name | Yes | No | Yes | App functionality, account management |
+| Email address | Yes | No | Yes | Account management |
+| User IDs | Yes | No | Yes | App functionality, account management |
+| Other personal info (age, gender, city, bio) | Yes | No | Yes, except bio | App functionality, account management |
+| Other in-app messages | Yes | No | No | App functionality |
+| Other user-generated content (games, notes, reports) | Yes | No | No | App functionality, safety |
+
+"Shared" is No because Firebase and EmailJS work as service providers, and players choose to publish their own profile and games.
+
+If Pro launches, also declare purchase history.
+
+## App Store: App Privacy
+
+All linked to the user, none used for tracking, all for app functionality:
+
+- Contact info: name, email address
+- User content: emails or text messages (in-app chat), other user content
+- Identifiers: user ID
+- Other data: age, gender, city
+
+If Pro launches, also declare purchases.
+
+## Age rating
+
+| Question | Answer |
+|---|---|
+| Violence, sexual content, drugs, gambling, horror, medical | None |
+| User-generated content | Yes (profiles, games, chat) |
+| Messaging or chat | Yes |
+| Report and block tools | Yes |
+| Social media features | Yes: players discover and respond to other players' game posts in a public feed. Apple then sets the rating to at least 13+ |
+| Dating and relationships | No |
+| Shared location | No: hosts share a court's location, not their own |
+| Unrestricted web access | No |
+| Advertising | No |
+
+The sign-up date picker only allows people aged 13 or over, matching the terms.
+
+## Google Play: App content
+
+- **Ads:** No. The unused sample ad banners in the code are never shown.
+- **App access:** Sign-in needed. "Any email address can sign up. The app emails a 4-digit code."
+- **Target audience:** 13 and over (owner to confirm)
+- **Government app, financial features, health features, news app:** No

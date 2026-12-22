@@ -109,6 +109,14 @@ class PadelPartnerApp extends StatelessWidget {
       getPages: AppPages.routes,
       defaultTransition: Transition.cupertino,
       transitionDuration: const Duration(milliseconds: 300),
+      // Light clock and battery on the dark headers. MaterialApp would
+      // otherwise pick dark ones to match the light theme.
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light.copyWith(
+          statusBarColor: Colors.transparent,
+        ),
+        child: child!,
+      ),
     );
   }
 
