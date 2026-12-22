@@ -20,7 +20,7 @@ padel,tennis,match,court,host,game,racket,sports,doubles,karachi,lahore,islamaba
 **Support URL and privacy policy URL:** needed, after the website is hosted
 
 **iPhone screenshots, 1320 x 2868:** `store/listing/screenshots/app-store/`. The players, clubs and messages are made up.
-**iPad screenshots:** required only if the app supports iPad. It currently does.
+**iPad screenshots:** not needed, the app is iPhone-only.
 
 ## Notes for the reviewer
 
