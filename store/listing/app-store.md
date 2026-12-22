@@ -26,4 +26,4 @@ padel,tennis,match,court,host,game,racket,sports,doubles,karachi,lahore,islamaba
 
 > Sign-in uses a 4-digit code sent by email, so there is no password. Please sign up with any email address you can open. To see hosting, tap Host, complete the four steps and publish. To report or block a player, open their profile, or press and hold a chat message. To delete an account, open Profile, then the settings icon, then Delete account.
 
-Add a contact name, phone number and email for the reviewer. These must come from the owner.
+Reviewer contact email: padel@jointt.pk. Use the phone number the owner gave for this. A contact name is still needed.

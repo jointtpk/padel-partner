@@ -16,22 +16,25 @@ Based on the app's code on 23 December 2026. Check again if the security fixes c
 
 These stay on the phone: profile photo, date of birth and blocked players. The phone number is checked for length at sign-up, then discarded. The app never reads the phone's location. The map in the host screen goes to Google Maps, which can receive technical data such as an IP address.
 
-The app has no advertising or analytics SDK.
+The app has no advertising or analytics SDK, but the Google Maps SDK collects its own crash reports, device details, map interactions and a pseudonymous ID ([Google's disclosure](https://developers.google.com/maps/documentation/android-sdk/play-data-disclosure)). Firebase also receives an app ID and IP address ([Firebase's disclosure](https://firebase.google.com/docs/android/play-data-disclosure)).
 
 ## Google Play: Data safety
 
 - Does the app collect or share user data? **Yes**
 - Encrypted in transit? **Yes**
-- Can users ask for deletion? **Yes**, in the app and at the website's delete-account page (needs hosting)
+- Can users ask for deletion? **Yes**, in the app and at https://padelpartner-74b7d.web.app/delete-account.html
 
 | Data type | Collected | Shared | Required | Purpose |
 |---|---|---|---|---|
 | Name | Yes | No | Yes | App functionality, account management |
-| Email address | Yes | No | Yes | Account management |
+| Email address | Yes | No | Yes | App functionality, account management |
 | User IDs | Yes | No | Yes | App functionality, account management |
 | Other personal info (age, gender, city, bio) | Yes | No | Yes, except bio | App functionality, account management |
-| Other in-app messages | Yes | No | No | App functionality |
+| Other in-app messages | Yes | No | No | App functionality, safety |
 | Other user-generated content (games, notes, reports) | Yes | No | No | App functionality, safety |
+| App interactions (Google Maps) | Yes | No | Yes | Analytics |
+| Crash logs, diagnostics (Google Maps) | Yes | No | Yes | Analytics |
+| Device or other IDs (Google Maps, Firebase) | Yes | No | Yes | App functionality, analytics |
 
 "Shared" is No because Firebase and EmailJS work as service providers, and players choose to publish their own profile and games.
 
@@ -45,6 +48,8 @@ All linked to the user, none used for tracking, all for app functionality:
 - User content: emails or text messages (in-app chat), other user content
 - Identifiers: user ID
 - Other data: age, gender, city
+
+Also check Google's Maps and Firebase disclosures for iOS before saving this form: the Maps SDK probably adds diagnostics, usage data and a device ID here too.
 
 If Pro launches, also declare purchases.
 
@@ -67,6 +72,10 @@ The sign-up date picker only allows people aged 13 or over, matching the terms.
 ## Google Play: App content
 
 - **Ads:** No. The unused sample ad banners in the code are never shown.
-- **App access:** Sign-in needed. "Any email address can sign up. The app emails a 4-digit code."
+- **Sign-in details:** Google's reviewers can't create accounts, so they need a ready-made review account with a code that always works. The app has no such account yet. This also blocks the target audience form.
+- **Content rating:** use padel@jointt.pk. Completing it means agreeing to IARC's Terms of Service, so the owner has to approve that first.
+- **Data safety:** every question is answered and saved as a draft. Play only allows the final save after the target audience form is done.
+- **Privacy policy:** https://padelpartner-74b7d.web.app/privacy.html, saved.
+- **Saved in Play Console on 23 December 2026:** ads, advertising ID (No), government, financial and health.
 - **Target audience:** 13 and over (owner to confirm)
 - **Government app, financial features, health features, news app:** No
