@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Padel Partner: find a padel game near you</title>
+<meta name="description" content="Find open padel games in Pakistan or host your own match. Filter by level, vibe and area, approve players and chat before you play.">
+<meta name="claude:search" content="Find open padel games in Pakistan or host your own match. Filter by level, vibe and area, approve players and chat before you play. Part of the Padel Partner app website, in the app's blue and lime.">
+<meta name="theme-color" content="#06175c">
+<meta property="og:title" content="Padel Partner: find a padel game near you">
+<meta property="og:description" content="Find open padel games in Pakistan or host your own match. Filter by level, vibe and area, approve players and chat before you play.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://padelpartner-74b7d.web.app/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/favicon.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="preload" href="fonts/archivo-black.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-head on-blue">
+  <div class="wrap">
+    <a class="logo" href="#top"><img src="img/icon-192.png" width="34" height="34" alt="">padel partner</a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" aria-label="Open menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <nav class="site-nav" id="nav" aria-label="Main">
+      <a href="#browse">Find a game</a>
+      <a href="#host">Host</a>
+      <a href="#levels">Levels</a>
+      <a href="support.html">Support</a>
+      <a class="btn btn-ball" href="#get">Get the app</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+<section class="rally on-blue" id="top" aria-label="Introduction">
+  <div class="stage">
+    <div class="opening">
+      <picture class="poster"><source media="(max-width: 899px) and (min-height: 521px)" srcset="img/rally-start-tall.webp"><img src="img/rally-start.webp" width="1920" height="1080" alt="A white and lime padel racket and a ball above a blue court at night" fetchpriority="high"></picture>
+      <canvas id="court" aria-hidden="true"></canvas>
+      <div class="shade"></div>
+      <div class="intro">
+        <h1>Find a padel game near you</h1>
+        <p class="lead">Join a match that needs a player, or host your own and fill the court. Made for padel players across Pakistan.</p>
+        <div class="row"><a class="btn btn-ball" href="#get">Get the app</a><a class="btn btn-line" href="#browse">See how it works</a></div>
+      </div>
+    </div>
+    <p class="cue" aria-hidden="true">Scroll to play the point <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M6 14l6 6 6-6"/></svg></p>
+    <ol class="beats">
+      <li><img src="img/rally-serve.webp" width="1200" height="900" loading="lazy" alt="The racket serves the ball"><h2>You serve. Host a match.</h2><p>Add the club, the time and the cost. Your game goes live for other players to find.</p><div class="ticket" aria-hidden="true"><b>Seaview Padel</b>DHA Phase 8, Karachi. Today, 8:00 PM<div class="foot"><span class="faces"><i style="--c:#dfff3a">ZK</i><i class="open"></i><i class="open"></i><i class="open"></i></span><span class="pill">3 left</span></div></div></li>
+      <li><img src="img/rally-return.webp" width="1200" height="900" loading="lazy" alt="A second racket hits the ball back off the glass"><h2>They return. Players ask to join.</h2><p>See each player’s level and games played, then approve or decline.</p><div class="ticket" aria-hidden="true"><b>Seaview Padel</b>DHA Phase 8, Karachi. Today, 8:00 PM<div class="foot"><span class="faces"><i style="--c:#dfff3a">ZK</i><i style="--c:#b9e6ff">AR</i><i style="--c:#ffb020">SM</i><i class="open"></i></span><span class="pill dark">Approve</span></div></div></li>
+      <li><img src="img/rally-smash.webp" width="1200" height="900" loading="lazy" alt="The first racket smashes the ball towards the viewer"><h2>Smash. Your court is full.</h2><p>Four players, one match chat, and all that is left is to turn up and play.</p><div class="ticket" aria-hidden="true"><b>Seaview Padel</b>DHA Phase 8, Karachi. Today, 8:00 PM<div class="foot"><span class="faces"><i style="--c:#dfff3a">ZK</i><i style="--c:#b9e6ff">AR</i><i style="--c:#ffb020">SM</i><i style="--c:#c6ff9c">HB</i></span><span class="pill">Full</span></div></div></li>
+    </ol>
+    <div class="meter" role="group" aria-label="Jump to a shot"><button type="button" data-at="0.29">Serve</button><button type="button" data-at="0.55">Return</button><button type="button" data-at="0.815">Smash</button></div>
+    <div class="wipe"></div>
+  </div>
+</section>
+
+<section class="band browse" id="browse">
+  <div class="wrap split">
+    <div>
+      <h2>Pick a game that suits how you play</h2>
+      <p class="lead">Filter open courts by level, vibe, day and area. Try two of the filters here.</p>
+      <fieldset><legend>Level</legend><div class="opts"><label><input type="radio" name="level" id="level-any" value="Any" checked><span>Any</span></label><label><input type="radio" name="level" id="level-rookie" value="Rookie"><span>Rookie</span></label><label><input type="radio" name="level" id="level-amateur" value="Amateur"><span>Amateur</span></label><label><input type="radio" name="level" id="level-regular" value="Regular"><span>Regular</span></label><label><input type="radio" name="level" id="level-pro" value="Pro"><span>Pro</span></label><label><input type="radio" name="level" id="level-elite" value="Elite"><span>Elite</span></label></div></fieldset>
+      <fieldset><legend>Vibe</legend><div class="opts"><label><input type="radio" name="vibe" id="vibe-any" value="Any" checked><span>Any</span></label><label><input type="radio" name="vibe" id="vibe-social" value="Social"><span>Social</span></label><label><input type="radio" name="vibe" id="vibe-competitive" value="Competitive"><span>Competitive</span></label><label><input type="radio" name="vibe" id="vibe-practice" value="Practice"><span>Practice</span></label><label><input type="radio" name="vibe" id="vibe-beginner-friendly" value="Beginner-friendly"><span>Beginner-friendly</span></label></div></fieldset>
+      <p class="note" style="margin-top:28px">The games shown are samples.</p>
+    </div>
+    <div class="phone"><div class="screen">
+      <div class="bar"><div class="time" aria-hidden="true"></div><b>Find a game</b><div class="search" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Club, area, or vibe…</div></div>
+      <div class="list"><p class="count" id="count" role="status"></p><div id="games"></div></div>
+    </div></div>
+  </div>
+</section>
+
+<section class="band" id="host">
+  <div class="wrap">
+    <h2>Host a match in four steps</h2>
+    <ol class="steps"><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><h3>Court details</h3><p>Club, area, court number, indoor or outdoor. Drop a map pin if you like.</p></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><h3>Date and time</h3><p>Pick the day, the start time and how long you have the court.</p></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg><h3>Vibe and cost</h3><p>Competitive, social, practice or beginner-friendly. The app works out the price per player.</p></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12 20 4l-5 16-3.5-6.5z"/></svg><h3>Review and publish</h3><p>Check it once, publish, then share the link to fill your spots.</p></li></ol>
+    <div class="planner on-blue">
+      <div class="court"><svg viewBox="0 0 600 310" role="img" aria-label="A padel court from above with three players placed and one open spot">
+<rect x="5" y="5" width="590" height="300" rx="16" fill="#1e46e0" stroke="#dfff3a" stroke-width="4"/>
+<g stroke="#fff" stroke-width="3" opacity=".75"><path d="M95 7v296M505 7v296M95 155h410"/></g><path d="M300 0v310" stroke="#dfff3a" stroke-width="5"/>
+<g><circle cx="180" cy="82" r="27" fill="#dfff3a" stroke="#fff" stroke-width="3"/><text x="180" y="88" text-anchor="middle" font-family="Inter,sans-serif" font-weight="700" font-size="17" fill="#0a1238">ZK</text></g><g><circle cx="180" cy="228" r="27" fill="#b9e6ff" stroke="#fff" stroke-width="3"/><text x="180" y="234" text-anchor="middle" font-family="Inter,sans-serif" font-weight="700" font-size="17" fill="#0a1238">AR</text></g><g><circle cx="420" cy="82" r="27" fill="#ffb020" stroke="#fff" stroke-width="3"/><text x="420" y="88" text-anchor="middle" font-family="Inter,sans-serif" font-weight="700" font-size="17" fill="#0a1238">SM</text></g>
+<circle cx="420" cy="228" r="27" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="7 6"/><path d="M420 218v20M410 228h20" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg></div>
+      <div class="cost">
+        <h3>What does each player pay?</h3>
+        <output id="each" for="total">Rs 1,500</output>
+        <p>per player, with four on court</p>
+        <label for="total"><span>Total court cost</span><span id="total-now">Rs 6,000</span></label>
+        <input type="range" id="total" min="2000" max="16000" step="400" value="6000">
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band levels on-blue" id="levels">
+  <div class="wrap"><h2>Five levels, so the rally lasts</h2><p class="lead" style="margin-top:20px">Every player and every game carries a level, so you know what you are walking into.</p></div>
+  <ol class="stairs"><li style="--c:#b9e6ff;--i:0"><strong>Rookie</strong><small>0 to 1.5</small><p>Brand new. Learning paddle grip and serve basics.</p></li><li style="--c:#c6ff9c;--i:1"><strong>Amateur</strong><small>1.5 to 2.5</small><p>Rallies for a few shots. Working on consistency.</p></li><li style="--c:#dfff3a;--i:2"><strong>Regular</strong><small>2.5 to 3.5</small><p>Solid play. Reads the court and chooses shots.</p></li><li style="--c:#ffb020;--i:3"><strong>Pro</strong><small>3.5 to 4.5</small><p>Strategic, sharp footwork, controls the net.</p></li><li style="--c:#ff7a5f;--i:4"><strong>Elite</strong><small>4.5 and up</small><p>Tournament grade. Smashes, víboras, bandejas.</p></li></ol>
+</section>
+
+<section class="band together on-blue" id="together">
+  <div class="wrap split">
+    <div>
+      <h2>Sort it out in the match chat</h2>
+      <p class="lead">Every game has its own chat for the people playing. Add the good ones as friends and message them next time.</p>
+      <ul class="facts">
+        <li><h3>Report a player or a message</h3><p>We review reports within 24 hours.</p></li>
+        <li><h3>Block anyone</h3><p>Do it from their profile, and undo it later if you change your mind.</p></li>
+        <li><h3>Leave whenever you want</h3><p>Delete your account and its data from inside the app.</p></li>
+      </ul>
+    </div>
+    <ul class="chat" aria-label="Sample match chat">
+      <li class="sys">Seaview Padel, today at 8:00 PM</li>
+      <li><small>Zara</small>Court 2 is ours from 8. I have spare balls.</li>
+      <li class="me">Coming from Clifton, there by 7:45</li>
+      <li><small>Ali</small>Can someone lend me a racket?</li>
+      <li class="me">I have two, one is yours</li>
+      <li><small>Sana</small>Great. Losers buy the chai</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" id="plans">
+  <div class="wrap">
+    <h2>Start free. Go Pro if you play a lot.</h2>
+    <div class="plans">
+      <div class="plan"><h3>Free</h3><p class="price">Rs 0</p><p>Always free</p><ul class="ticks"><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6.5"/></svg>Browse open games</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6.5"/></svg>Add friends</li></ul></div>
+      <div class="plan pro on-blue"><h3>Padel Partner Pro</h3><p class="price">Rs 100</p><p>a month</p><ul class="ticks"><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6.5"/></svg>Unlimited game joins</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6.5"/></svg>Host unlimited games</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6.5"/></svg>Unlimited direct messages</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6.5"/></svg>Full stats and history</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6.5"/></svg>Gold tick next to your name</li></ul><p class="note">Billed through the App Store or Google Play and renews each month until you cancel. The store shows the final price before you pay.</p></div>
+    </div>
+    <div class="faq" id="questions">
+      <h2>Questions players ask</h2>
+      <div><details open><summary>Which cities does it cover?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>You can pick Karachi, Lahore, Islamabad, Rawalpindi, Faisalabad, Multan, Peshawar, Quetta, Sialkot, Hyderabad or Gujranwala. How many games you see depends on how many players near you are hosting.</p></details><details><summary>Do I need three friends to play?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>No. Join a game that has an open spot, or host your own and let other players ask to join.</p></details><details><summary>How do I sign in?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>With your email. We send you a short code, so there is no password to remember.</p></details><details><summary>Who books and pays for the court?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>The host arranges the court with the club. The app shows the price per player, and you settle it between yourselves. Padel Partner does not handle court payments.</p></details><details><summary>What if someone behaves badly?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Report or block them in the app. You can also press and hold a chat message to report it. See the <a href="guidelines.html">community guidelines</a>.</p></details></div>
+    </div>
+  </div>
+</section>
+
+<section class="band get on-blue" id="get">
+  <div class="wrap split">
+    <div>
+      <h2>Your next match is one tap away</h2>
+      <p class="lead">Padel Partner is made for iPhone and Android.</p>
+      <div class="stores">
+        <span class="store" data-store="appStoreUrl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10.5 5h3" stroke-linecap="round"/></svg><span><small>Coming soon to the</small><b>App Store</b></span></span>
+        <span class="store" data-store="playStoreUrl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5v17L20 12z"/></svg><span><small>Coming soon to</small><b>Google Play</b></span></span>
+      </div>
+      <p class="note" data-until-live>The app is in private testing. The store links go live here at launch.</p>
+    </div>
+    <img src="img/pair.webp" width="1200" height="1200" loading="lazy" alt="Two crossed padel rackets with a ball above them">
+  </div>
+</section>
+</main>
+<footer class="site-foot on-blue">
+  <div class="wrap">
+    <div class="cols">
+      <div><a class="logo" href="#top"><img src="img/icon-192.png" width="34" height="34" alt="" loading="lazy">padel partner</a><p style="margin-top:12px;max-width:26em">Find a padel game, or host one and fill the court.</p></div>
+      <nav aria-label="App"><h2>App</h2><ul><li><a href="#browse">Find a game</a></li><li><a href="#host">Host a match</a></li><li><a href="#plans">Pro</a></li></ul></nav>
+      <nav aria-label="Help"><h2>Help</h2><ul><li><a href="support.html">Support</a></li><li><a href="mailto:padel@jointt.pk">padel@jointt.pk</a></li><li><a href="tel:+923367381484">+92 336 7381484</a></li><li><a href="guidelines.html">Community guidelines</a></li><li><a href="delete-account.html">Delete your account</a></li></ul></nav>
+      <nav aria-label="Legal"><h2>Legal</h2><ul><li><a href="privacy.html">Privacy policy</a></li><li><a href="terms.html">Terms of use</a></li></ul></nav>
+    </div>
+    <p class="legal">© 2026 JOINTT (PRIVATE) LIMITED, Pakistan</p>
+  </div>
+</footer>
+<script src="js/config.js"></script>
+<script src="js/site.js"></script>
+</body>
+</html>
