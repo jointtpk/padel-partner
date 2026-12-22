@@ -241,7 +241,7 @@ class _StepInfo extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'A few basics. Email is optional.',
+          "We'll email you a code to confirm it's you.",
           style: AppFonts.body(13, color: Colors.white.withOpacity(0.60)),
         ),
         const SizedBox(height: 24),

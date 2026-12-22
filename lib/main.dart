@@ -17,7 +17,6 @@ import 'core/services/safety_service.dart';
 import 'core/services/state_storage.dart';
 import 'core/services/user_storage.dart';
 import 'core/theme/tokens.dart';
-import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,7 +25,7 @@ void main() async {
   // Initialise on every platform that has options configured (Android + Web
   // today; iOS/macOS still throw `UnsupportedError`).
   try {
-    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    await Firebase.initializeApp(options: firebaseOptions());
     await useLocalEmulatorsIfAsked();
   } catch (e) {
     debugPrint('Firebase init error: $e');
