@@ -2,43 +2,120 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ─── MVP-TESTING RULES ────────────────────────────────────────────────
-    // These rules are intentionally permissive: any authenticated user can
-    // read/write under our known collections. We need this because the
-    // app pins a *deterministic* sync UID per email (so the same login
-    // resolves to the same identity across devices) which doesn't match
-    // the anonymous Firebase auth.uid. Strict rules of the form
-    // `hostUid == auth.uid` were rejecting every cross-device write.
+    // ─── NOT SAFE FOR PUBLIC LAUNCH ───────────────────────────────────────
+    // Users are identified by a sync uid that the app picks for itself, not
+    // by request.auth.uid, so these rules CANNOT tell who is calling. Any
+    // signed-in caller (sign-in is anonymous) can still read every document
+    // here, delete documents, and write under someone else's uid.
     //
-    // BEFORE PRODUCTION: tighten these. Either move to Firebase email-link
-    // / phone auth (so auth.uid == sync UID by construction), or store
-    // the auth.uid → email mapping server-side and validate writes via a
-    // Cloud Function. See TODO.md → P0 → "Firestore security rules".
+    // What the rules do enforce is integrity: messages can't be rewritten,
+    // a game's host can't be swapped, DMs only accept their two
+    // participants' uids, and documents have a bounded shape and size.
+    //
+    // Closing the rest needs server-verified sign-in, so that
+    // request.auth.uid is the user's real identity. See TODO.md → P0.
+    // Tests: test/firestore_rules
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isText(value, max) {
+      return value is string && value.size() <= max;
+    }
+
+    function isId(value) {
+      return value is string && value.size() > 0 && value.size() <= 128;
+    }
+
+    function validMessage() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['fromUid', 'text', 't', 'createdAt'])
+        && isId(d.fromUid)
+        && isText(d.text, 4000) && d.text.size() > 0
+        && isText(d.t, 20)
+        && d.createdAt == request.time;
+    }
+
+    function validGame(gameId) {
+      let d = request.resource.data;
+      return d.id == gameId
+        && isId(d.hostUid)
+        && d.keys().size() <= 40
+        && isText(d.club, 200)
+        && isText(d.area, 200)
+        && d.playerIds is list && d.playerIds.size() <= 8;
+    }
 
     match /games/{gameId} {
-      allow read, write: if request.auth != null;
+      allow read, delete: if signedIn();
+      allow create: if signedIn() && validGame(gameId);
+      // The host can never be reassigned. Games from before hostUid existed
+      // may have it filled in once.
+      allow update: if signedIn() && validGame(gameId)
+        && request.resource.data.hostUid
+           == resource.data.get('hostUid', request.resource.data.hostUid);
 
-      match /{document=**} {
-        allow read, write: if request.auth != null;
+      match /requests/{requesterUid} {
+        allow read, delete: if signedIn();
+        // A request always starts, or restarts, as pending.
+        allow create: if signedIn() && validRequest();
+        allow update: if signedIn() && (validRequest() || isDecision());
+
+        function validRequest() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(
+              ['userId', 'playerSnapshot', 'note', 'status', 'createdAt'])
+            && d.userId == requesterUid
+            && d.status == 'pending'
+            && isText(d.note, 1000)
+            && d.playerSnapshot is map && d.playerSnapshot.size() <= 40
+            && d.createdAt == request.time;
+        }
+
+        function isDecision() {
+          return request.resource.data.diff(resource.data)
+              .affectedKeys().hasOnly(['status'])
+            && request.resource.data.status in ['approved', 'declined'];
+        }
+      }
+
+      match /messages/{messageId} {
+        allow read, delete: if signedIn();
+        allow create: if signedIn() && validMessage();
       }
     }
 
-    match /dms/{conversationId}/{document=**} {
-      allow read, write: if request.auth != null;
+    // conversationId is the two participants' uids, sorted, joined by '__'.
+    match /dms/{conversationId}/messages/{messageId} {
+      allow read, delete: if signedIn();
+      allow create: if signedIn() && validMessage()
+        && request.resource.data.fromUid in conversationId.split('__');
     }
 
-    match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null;
+    match /users/{uid}/friends/{otherUid} {
+      allow read, delete: if signedIn();
+      allow create, update: if signedIn() && uid != otherUid
+        && request.resource.data.keys().hasOnly(
+             ['status', 'otherUid', 'otherSnapshot', 'updatedAt'])
+        && request.resource.data.otherUid == otherUid
+        && request.resource.data.status in ['pending_in', 'pending_out', 'friends']
+        && request.resource.data.updatedAt == request.time;
     }
 
     // Abuse reports: write-only from the app, read by the team in the console.
     match /reports/{reportId} {
-      allow create: if request.auth != null;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(
+             ['reporterUid', 'reportedUid', 'reason', 'content', 'createdAt'])
+        && isId(request.resource.data.reporterUid)
+        && isId(request.resource.data.reportedUid)
+        && isText(request.resource.data.reason, 200)
+        && (request.resource.data.content == null
+            || isText(request.resource.data.content, 4000))
+        && request.resource.data.createdAt == request.time;
     }
 
-    // Default-deny anything else.
-    match /{document=**} {
-      allow read, write: if false;
-    }
+    // Everything else is denied by default.
   }
 }

@@ -8,9 +8,8 @@ Items are loosely ordered by impact. Anything blocking real users sits at the to
 
 ## P0 — Blocking real-world use
 
-- [ ] **DEPLOY THE NEW `firestore.rules`** — the file in this repo has been relaxed (any authenticated user can read/write everywhere we use). Until you push it to Firebase, cross-device sync is broken. Either:
-   1. **Firebase Console** (no CLI needed): https://console.firebase.google.com/project/padelpartner-74b7d/firestore/rules → paste the contents of `firestore.rules` → **Publish**, OR
-   2. **CLI**: `firebase deploy --only firestore:rules --project padelpartner-74b7d`
+- [ ] **Publish `firestore.rules`** — this version blocks tampering and still works with the current app builds, but it does not stop signed-in strangers reading or deleting data (see the next item). To publish it:
+   1. **Firebase Console** (no CLI needed): https://console.firebase.google.com/project/padelpartner-74b7d/firestore/rules → paste the contents of `firestore.rules` → **Publish**.
 - [ ] **Tighten Firestore rules before production** — current rules are permissive (any authenticated user can read/write anywhere we use). The strict version (host == auth.uid, etc.) was rejecting everything because we pin a deterministic per-email sync UID that doesn't equal the anonymous Firebase auth.uid. Real fix: switch to email-link / phone auth so auth.uid == sync UID by construction, OR validate writes via a Cloud Function that maps auth.uid → email → sync UID.
 - [ ] **Real authentication** — anonymous Firebase Auth + email-OTP via custom service is fine for testing but doesn't survive cross-device sign-in by default. Replace with Firebase email-link auth or phone auth so the same email always resolves to the same Firebase UID without our `email_uids_v1` workaround.
 - [ ] **Production OTP delivery** — `email_otp_service.dart` needs a real SMTP / SendGrid / Firebase Functions endpoint configured. Currently relies on dev keys.
