@@ -97,6 +97,12 @@ describe('app flows keep working', () => {
     await assertSucceeds(updateDoc(doc(host, 'games/g_1'), { club: 'New club', mapLink: 'https://maps.google.com' }));
     await assertSucceeds(deleteDoc(doc(host, 'games/g_1')));
   });
+  test('sharing by link: a player who is not the host opens the game by its id, but cannot publish over it', async () => {
+    const shared = await assertSucceeds(getDoc(doc(other, 'games/g_1')));
+    await assertFails(setDoc(doc(other, 'games/g_1'), { ...shared.data(), hostUid: OTHER }));
+    await assertFails(setDoc(doc(other, 'games/g_shared'), { ...shared.data(), id: 'g_shared', hostUid: OTHER }));
+    await assertSucceeds(getDoc(doc(other, 'games/g_missing')));
+  });
   test('host reviews and approves a request in one step', async () => {
     await assertSucceeds(getDocs(query(collection(host, 'games/g_1/requests'), where('status', '==', 'pending'))));
     const b = writeBatch(host);
