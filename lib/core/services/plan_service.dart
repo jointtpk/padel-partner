@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -25,7 +25,7 @@ const kTrialLength = Duration(days: 23);
 
 /// Works out the plan from what the server says and the trial end date.
 Subscription planFor(Entitlement e, DateTime trialEndsAt, DateTime now) {
-  if (e.isPro) return const Subscription(plan: 'pro', daysLeft: 0);
+  if (e.isProAt(now)) return const Subscription(plan: 'pro', daysLeft: 0);
   final left = trialEndsAt.difference(now);
   if (left <= Duration.zero) {
     return const Subscription(plan: 'free', daysLeft: 0);
@@ -89,6 +89,8 @@ class PlanService {
   MonthlyUsage _usage = MonthlyUsage('');
   StreamSubscription<Entitlement>? _sub;
   bool _rechecked = false;
+  Timer? _proEnd;
+  AppLifecycleListener? _lifecycle;
 
   /// Follows [uid]'s plan. Safe to call again for the same account.
   Future<void> start(String uid) async {
@@ -114,6 +116,8 @@ class PlanService {
     }
     if (_uid != uid) return;
 
+    // Timers don't run reliably while the app is in the background.
+    _lifecycle = AppLifecycleListener(onResume: refreshPlan);
     _sub = EntitlementService.instance.watch().listen((e) {
       entitlement.value = e;
       refreshPlan();
@@ -131,6 +135,9 @@ class PlanService {
     _localTrialEnd = null;
     _usage = MonthlyUsage('');
     _rechecked = false;
+    _proEnd?.cancel();
+    _lifecycle?.dispose();
+    _lifecycle = null;
     await _sub?.cancel();
     _sub = null;
     entitlement.value = const Entitlement(isPro: false);
@@ -141,7 +148,15 @@ class PlanService {
   void refreshPlan() {
     final end = entitlement.value.trialEndsAt ?? _localTrialEnd;
     if (end == null) return;
-    plan.value = planFor(entitlement.value, end, DateTime.now());
+    final now = DateTime.now();
+    plan.value = planFor(entitlement.value, end, now);
+
+    // Turns Pro off on time while the app is open.
+    _proEnd?.cancel();
+    final proEnd = entitlement.value.expiresAt;
+    if (entitlement.value.isProAt(now) && proEnd != null) {
+      _proEnd = Timer(proEnd.difference(now), refreshPlan);
+    }
   }
 
   bool get _limited {

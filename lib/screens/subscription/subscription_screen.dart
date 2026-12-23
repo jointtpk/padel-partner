@@ -11,7 +11,9 @@ import '../../core/theme/tokens.dart';
 import '../../core/models/friend.dart';
 import '../../core/legal_links.dart';
 import '../../core/services/billing_service.dart';
+import '../../core/services/coupon_service.dart';
 import '../../core/services/plan_service.dart';
+import '../../core/widgets/claim_coupon_sheet.dart';
 import '../../app/controllers/app_controller.dart';
 
 String get _storeName =>
@@ -127,6 +129,13 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                           loading: _loading,
                           onChanged: (v) => setState(() => _annual = v),
                         ),
+
+                  // Apple's codes only work once Pro is on sale in the App Store.
+                  if (!isPro &&
+                      (!CouponService.usesAppStoreCodes || products.isNotEmpty)) ...[
+                    const SizedBox(height: 12),
+                    const Center(child: _ClaimCouponLink()),
+                  ],
 
                   const SizedBox(height: 28),
 
@@ -341,6 +350,7 @@ class _ProActiveCard extends StatelessWidget {
     final until = e.expiresAt;
     if (until == null) return 'Active';
     final date = DateFormat('d MMM yyyy').format(until.toLocal());
+    if (e.isFromCoupon) return 'From a coupon. Ends on $date';
     return e.autoRenews ? 'Renews on $date' : 'Ends on $date';
   }
 
@@ -380,15 +390,17 @@ class _ProActiveCard extends StatelessWidget {
                 Text('Padel Partner Pro', style: AppFonts.display(16, color: Colors.white, letterSpacing: -0.3)),
                 const SizedBox(height: 2),
                 Obx(() => Text(_status(), style: AppFonts.body(12, color: Colors.white.withOpacity(0.55)))),
-                GestureDetector(
-                  onTap: _manage,
-                  behavior: HitTestBehavior.opaque,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text('Manage or cancel',
-                        style: AppFonts.body(12, color: AppColors.ball, weight: FontWeight.w600)),
-                  ),
-                ),
+                Obx(() => PlanService.instance.entitlement.value.isFromCoupon
+                    ? const SizedBox.shrink() // nothing to manage or cancel
+                    : GestureDetector(
+                        onTap: _manage,
+                        behavior: HitTestBehavior.opaque,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text('Manage or cancel',
+                              style: AppFonts.body(12, color: AppColors.ball, weight: FontWeight.w600)),
+                        ),
+                      )),
               ],
             ),
           ),
@@ -868,6 +880,36 @@ class _StickyUpgradeCta extends StatelessWidget {
       ),
     );
   }
+}
+
+// ─── Claim coupon link ───────────────────────────────────────────────────────
+
+class _ClaimCouponLink extends StatelessWidget {
+  const _ClaimCouponLink();
+
+  static Future<void> _open() async {
+    if (!CouponService.usesAppStoreCodes) return showClaimCouponSheet();
+    try {
+      // Pro then turns on like any purchase, through BillingService.
+      await CouponService.instance.openAppStoreRedemption();
+    } catch (e) {
+      debugPrint('Offer code sheet error: $e');
+      Get.rawSnackbar(message: "Couldn't open the App Store. Please try again.");
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+        onPressed: _open,
+        icon: const Icon(Icons.confirmation_number_outlined,
+            size: 18, color: AppColors.ball),
+        label: Text(
+          CouponService.usesAppStoreCodes
+              ? 'Redeem App Store code'
+              : 'Claim coupon',
+          style: AppFonts.body(14, color: AppColors.ball, weight: FontWeight.w600),
+        ),
+      );
 }
 
 // ─── Restore purchases link ──────────────────────────────────────────────────

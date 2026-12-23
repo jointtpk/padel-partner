@@ -18,6 +18,17 @@ void main() {
     expect(planFor(const Entitlement(isPro: true), DateTime(2020), now).plan, 'pro');
   });
 
+  test('Pro from a coupon ends on time, without news from the server', () {
+    final end = now.add(const Duration(days: 14));
+    final e = Entitlement(isPro: true, expiresAt: end, couponEndsAt: end);
+    expect(e.isFromCoupon, isTrue);
+    expect(planFor(e, now, now).plan, 'pro');
+    expect(planFor(e, now, end).plan, 'free');
+    final paid = Entitlement(
+        isPro: true, expiresAt: end.add(const Duration(days: 9)), couponEndsAt: end);
+    expect(paid.isFromCoupon, isFalse);
+  });
+
   test('free limits are 2 hosted, 4 joined and 5 new chats', () {
     final u = MonthlyUsage('2026-12');
     for (final (action, limit) in [

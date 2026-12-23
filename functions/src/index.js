@@ -9,6 +9,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { deleteAccount as removeAccount } from './account.js';
 import { appleVerifier } from './apple.js';
 import { requestCode, verifyCode } from './auth.js';
+import * as coupons from './coupons.js';
 import { sendCodeEmail } from './email.js';
 import * as games from './games.js';
 import { fetchSubscription } from './google.js';
@@ -106,6 +107,15 @@ export const verifyPurchase = signedIn(async (uid, { platform, proof }) => {
   else fail('invalid-argument', 'Invalid platform.');
   return applyPurchase(context(), purchase, uid);
 });
+
+/** data: { code } */
+export const claimCoupon = signedIn((uid, data) => coupons.claimCoupon(context(), uid, data));
+
+// For the owner only; coupons.js checks.
+/** data: { maxClaims, expiresAt: milliseconds since 1970, note? } */
+export const createCoupon = signedIn((uid, data) => coupons.createCoupon(context(), uid, data));
+export const listCoupons = signedIn((uid) => coupons.listCoupons(context(), uid));
+export const stopCoupon = signedIn((uid, data) => coupons.stopCoupon(context(), uid, data));
 
 /** Public: what a shared game link shows in a browser. */
 export const gameInvite = onRequest((req, res) => serveInvite(db, req, res));

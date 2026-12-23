@@ -13,6 +13,8 @@ class Entitlement {
     this.productId,
     this.autoRenews = false,
     this.trialEndsAt,
+    this.couponEndsAt,
+    this.isOwner = false,
   });
 
   /// From `entitlements/{uid}`, which only the server can write.
@@ -24,6 +26,8 @@ class Entitlement {
       productId: d['productId'] as String?,
       autoRenews: d['autoRenews'] as bool? ?? false,
       trialEndsAt: (d['trialEndsAt'] as Timestamp?)?.toDate(),
+      couponEndsAt: (d['couponEndsAt'] as Timestamp?)?.toDate(),
+      isOwner: d['owner'] == true,
     );
   }
 
@@ -38,6 +42,7 @@ class Entitlement {
       productId: m['productId'] as String?,
       autoRenews: m['autoRenews'] as bool? ?? false,
       trialEndsAt: at('trialEndsAt'),
+      couponEndsAt: at('couponEndsAt'),
     );
   }
 
@@ -49,6 +54,18 @@ class Entitlement {
   /// End of the new-account period without limits. Kept by the server per
   /// email, so neither reinstalling nor a new account restarts it.
   final DateTime? trialEndsAt;
+
+  /// End of the last coupon claimed. [expiresAt] already includes it.
+  final DateTime? couponEndsAt;
+
+  /// Runs Padel Partner, so may make coupons. The server checks this itself.
+  final bool isOwner;
+
+  bool isProAt(DateTime now) =>
+      isPro && (expiresAt == null || expiresAt!.isAfter(now));
+
+  /// Pro lasts this long because of a coupon, not a subscription.
+  bool get isFromCoupon => couponEndsAt != null && couponEndsAt == expiresAt;
 }
 
 class EntitlementService {
