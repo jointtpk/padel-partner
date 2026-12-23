@@ -74,12 +74,16 @@ class ScoreLines extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: AppFonts.display(large ? 18 : 12)),
             ),
-          if (won) ...[
-            const SizedBox(width: 6),
-            Icon(Icons.check_circle_rounded,
-                semanticLabel: 'Winner',
-                size: large ? 22 : 16, color: large ? AppColors.ball : AppColors.success),
-          ],
+          if (match.result != null)
+            // The same width on both lines, so that the sets stay in columns.
+            SizedBox(
+              width: large ? 30 : 24,
+              child: won
+                  ? Icon(Icons.check_circle_rounded,
+                      semanticLabel: 'Winner',
+                      size: large ? 22 : 16, color: large ? AppColors.ball : AppColors.success)
+                  : null,
+            ),
         ]),
       );
     }
@@ -267,7 +271,7 @@ class BracketTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = schedule;
     // Grows with the phone's own text size.
-    final height = MediaQuery.textScalerOf(context).scale(96) + 16;
+    final height = MediaQuery.textScalerOf(context).scale(98) + 34;
     final firstRound = 1 << (s.rounds - 1);
     double middle(int round, int index) =>
         _title + (index + 0.5) * (1 << (round - 1)) * height;

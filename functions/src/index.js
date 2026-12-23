@@ -87,6 +87,7 @@ export const startChat = signedIn(async (uid, data) => {
 
 /** data: { action, ... }, see tournaments.js */
 export const tournament = signedIn((uid, data) => runTournament(context(), uid, data));
+
 /** data: { input, session, lat?, lng? } */
 export const searchPlaces = signedIn((uid, data) => places.searchPlaces(context(), uid, data));
 

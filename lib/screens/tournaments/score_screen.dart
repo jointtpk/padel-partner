@@ -395,6 +395,15 @@ class _FinalScoreFormState extends State<_FinalScoreForm> {
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            for (var i = 0; i < widget.rules.bestOf; i++)
+              Container(
+                width: 54,
+                margin: const EdgeInsets.only(left: 8, bottom: 6),
+                child: Text('Set ${i + 1}',
+                    textAlign: TextAlign.center, style: AppFonts.mono(11)),
+              ),
+          ]),
           for (var side = 0; side < 2; side++)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -404,7 +413,9 @@ class _FinalScoreFormState extends State<_FinalScoreForm> {
                   Container(
                     width: 54,
                     margin: const EdgeInsets.only(left: 8),
-                    child: TextField(
+                    child: Semantics(
+                      label: '${widget.teams[side]}, set ${i + 1}',
+                      child: TextField(
                       controller: _fields[side][i],
                       keyboardType: TextInputType.number,
                       textAlign: TextAlign.center,
@@ -412,12 +423,10 @@ class _FinalScoreFormState extends State<_FinalScoreForm> {
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       style: AppFonts.display(16),
                       decoration: InputDecoration(
-                        labelText: 'Set ${i + 1}',
-                        floatingLabelBehavior: FloatingLabelBehavior.always,
                         counterText: '',
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                       ),
-                    ),
+                    )),
                   ),
               ]),
             ),

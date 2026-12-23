@@ -79,6 +79,8 @@ lib/
     │                                menu (Friends, Requests, Sign out)
     ├── edit_profile/                Photo, name, handle, email, city, bio
     ├── subscription/                Pro paywall + IAP entry
+    ├── tournaments/                 List, form, tournament (matches, table, bracket)
+    │                                and the live score screen
     └── match_finished/              Post-game summary
 ```
 
@@ -152,8 +154,14 @@ users/{uid}                                 Full profile, readable only by its o
    │                                       status ∈ {pending_in, pending_out, friends}
    └─ usage/{yyyy-MM}                      Free-plan allowance used (server only)
 
+tournaments/{id}                            Details, teams, standings, champion (server only)
+   ├─ matches/{matchId}                    Teams, court, time, result, and `points`: who won
+   │                                       each point, e.g. 'aabab'. The organiser's app
+   │                                       writes points itself, so scoring is instant
+   └─ private/organiser                    Invite code, readable by the organiser
+
 entitlements/{uid}                          Pro and trial dates (server only)
-accounts, signInCodes, trials, purchases,
+tournamentCodes, accounts, signInCodes, trials, purchases,
 rateLimits                                  Server only, never readable by the app
 ```
 

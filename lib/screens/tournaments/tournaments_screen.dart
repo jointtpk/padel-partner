@@ -160,10 +160,9 @@ class TournamentTile extends StatelessWidget {
         Text('${t.details.dates} · ${t.details.format.label}',
             style: AppFonts.body(13, color: grey)),
         const SizedBox(height: 8),
-        Row(children: [
+        Wrap(spacing: 12, children: [
           Text('${t.teams.length} of ${t.details.maxTeams} teams',
               style: AppFonts.mono(11, weight: FontWeight.w700)),
-          const Spacer(),
           if (role != null)
             Text(role,
                 style: AppFonts.mono(11, color: AppColors.blue800, weight: FontWeight.w700)),

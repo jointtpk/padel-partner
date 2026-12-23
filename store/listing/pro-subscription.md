@@ -5,7 +5,7 @@ Checked against the code on 23 December 2026.
 ## What the owner decided
 
 - Free plan: host 2 games, join 4 games and start 5 new chats per calendar month.
-- Pro removes those limits and adds the gold tick.
+- Pro removes those limits, adds the gold tick and lets a player create tournaments. Entering and following tournaments is free. The 23 days without limits don't include creating tournaments.
 - Introductory prices: Rs 100 a month or Rs 960 a year.
 - New accounts have no limits for their first 23 days.
 
