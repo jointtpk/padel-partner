@@ -190,6 +190,11 @@ service cloud.firestore {
       }
     }
 
+    // Switches the owner sets in the Firebase console.
+    match /config/app {
+      allow get: if signedIn();
+    }
+
     // Everything about a tournament is decided by the server, except scoring:
     // the organiser's app writes each point itself so that it is instant.
     // Whoever has the link may watch; only open ones can be found by others.

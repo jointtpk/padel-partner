@@ -51,6 +51,13 @@ class TournamentService {
       .snapshots()
       .map(_read);
 
+  /// Whether creating one needs Pro. The owner sets this on the server, so it
+  /// can change without an app update. Until then anyone can create.
+  Stream<bool> watchNeedsPro() => FirebaseFirestore.instance
+      .doc('config/app')
+      .snapshots()
+      .map((s) => s.data()?['tournamentsNeedPro'] == true);
+
   /// Null if it no longer exists.
   Stream<Tournament?> watch(String id) => _all.doc(id).snapshots().map(
       (s) => s.exists ? Tournament.fromMap(s.id, s.data()!) : null);

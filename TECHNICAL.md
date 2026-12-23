@@ -161,6 +161,7 @@ tournaments/{id}                            Details, teams, standings, champion 
    └─ private/organiser                    Invite code, readable by the organiser
 
 entitlements/{uid}                          Pro and trial dates (server only)
+config/app                                  tournamentsNeedPro, set by the owner in the Firebase console
 tournamentCodes, accounts, signInCodes, trials, purchases,
 rateLimits                                  Server only, never readable by the app
 ```

@@ -102,6 +102,14 @@ class FakeTournaments extends TournamentService {
   Stream<List<Tournament>> watchMine() => _live(() => [_all['signup']!, _all['cup']!]);
   @override
   Stream<List<Tournament>> watchOpen() => _live(() => [_all['groups']!, _all['cup']!]);
+  bool _needsPro = false;
+  void setNeedsPro(bool value) {
+    _needsPro = value;
+    _changed.add(null);
+  }
+
+  @override
+  Stream<bool> watchNeedsPro() => _live(() => _needsPro);
   @override
   Stream<Tournament?> watch(String id) => _live(() => _all[id]);
   @override
