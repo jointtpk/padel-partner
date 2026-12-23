@@ -49,6 +49,8 @@ flutter run
    GMSServices.provideAPIKey("YOUR_KEY")
    ```
 
+5. **Court search**: enable **Places API (New)**. The server calls it (`functions/src/places.js`), so the app's key doesn't need it.
+
 ---
 
 ## Android `build.gradle` requirements

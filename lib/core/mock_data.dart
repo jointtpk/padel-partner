@@ -66,6 +66,21 @@ const kPkCities = [
   'Multan', 'Peshawar', 'Quetta', 'Sialkot', 'Hyderabad', 'Gujranwala',
 ];
 
+/// Roughly the middle of each city (latitude, longitude), for opening the map.
+const kPkCityCenters = <String, (double, double)>{
+  'Karachi': (24.8607, 67.0011),
+  'Lahore': (31.5204, 74.3587),
+  'Islamabad': (33.6844, 73.0479),
+  'Rawalpindi': (33.5651, 73.0169),
+  'Faisalabad': (31.4504, 73.1350),
+  'Multan': (30.1575, 71.5249),
+  'Peshawar': (34.0151, 71.5249),
+  'Quetta': (30.1798, 66.9750),
+  'Sialkot': (32.4945, 74.5229),
+  'Hyderabad': (25.3960, 68.3578),
+  'Gujranwala': (32.1877, 74.1945),
+};
+
 const kPkAreas = <String, List<String>>{
   'Karachi': [
     'DHA Phase 1', 'DHA Phase 2', 'DHA Phase 3', 'DHA Phase 4', 'DHA Phase 5',
