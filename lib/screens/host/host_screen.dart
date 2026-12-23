@@ -6,6 +6,7 @@ import '../../core/widgets/circle_icon_button.dart';
 import '../../core/services/plan_service.dart';
 import '../../core/widgets/share_game_sheet.dart';
 import '../../core/widgets/plan_limit_sheet.dart';
+import '../../core/proper_case.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
 import '../../core/models/game.dart';
@@ -325,7 +326,7 @@ class _Step1Court extends StatelessWidget {
         children: [
           _SectionLabel('Club name'),
           const SizedBox(height: 8),
-          _TextInput(controller: ctrl.clubCtrl, hint: 'e.g. Padel Up Karachi', onChanged: (_) => ctrl.club.value = ctrl.clubCtrl.text),
+          _TextInput(controller: ctrl.clubCtrl, hint: 'e.g. Padel Up Karachi', properCase: true, onChanged: (_) => ctrl.club.value = ctrl.clubCtrl.text),
 
           const SizedBox(height: 20),
           _SectionLabel('City'),
@@ -357,7 +358,7 @@ class _Step1Court extends StatelessWidget {
           const SizedBox(height: 20),
           _SectionLabel('Court name / number'),
           const SizedBox(height: 8),
-          _TextInput(controller: ctrl.courtCtrl, hint: 'e.g. Court 2', onChanged: (_) => ctrl.court.value = ctrl.courtCtrl.text),
+          _TextInput(controller: ctrl.courtCtrl, hint: 'e.g. Court 2', properCase: true, onChanged: (_) => ctrl.court.value = ctrl.courtCtrl.text),
 
           const SizedBox(height: 20),
           _SectionLabel('Court type'),
@@ -955,6 +956,7 @@ class _TextInput extends StatelessWidget {
     required this.onChanged,
     this.keyboardType,
     this.inputFormatters,
+    this.properCase = false,
   });
 
   final TextEditingController controller;
@@ -962,6 +964,7 @@ class _TextInput extends StatelessWidget {
   final ValueChanged<String> onChanged;
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
+  final bool properCase;
 
   @override
   Widget build(BuildContext context) {
@@ -975,7 +978,8 @@ class _TextInput extends StatelessWidget {
         controller: controller,
         onChanged: onChanged,
         keyboardType: keyboardType,
-        inputFormatters: inputFormatters,
+        textCapitalization: properCase ? TextCapitalization.words : TextCapitalization.none,
+        inputFormatters: [...?inputFormatters, if (properCase) const ProperCaseFormatter()],
         style: AppFonts.body(15, color: Colors.white),
         cursorColor: AppColors.ball,
         decoration: InputDecoration(

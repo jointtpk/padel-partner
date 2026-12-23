@@ -15,6 +15,7 @@ import '../screens/friends/friends_screen.dart';
 import '../screens/profile/profile_screen.dart';
 import '../screens/edit_profile/edit_profile_screen.dart';
 import '../screens/subscription/subscription_screen.dart';
+import '../screens/coupons/coupons_screen.dart';
 import '../screens/match_finished/match_finished_screen.dart';
 import '../screens/tournaments/score_screen.dart';
 import '../screens/tournaments/tournament_form_screen.dart';
@@ -39,6 +40,7 @@ class AppPages {
     GetPage(name: Routes.profile,      page: () => const ProfileScreen()),
     GetPage(name: Routes.editProfile,  page: () => const EditProfileScreen()),
     GetPage(name: Routes.subscription, page: () => const SubscriptionScreen()),
+    GetPage(name: Routes.coupons,      page: () => const CouponsScreen()),
     GetPage(name: Routes.matchFinished,page: () => const MatchFinishedScreen()),
     GetPage(name: Routes.tournaments,  page: () => const TournamentsScreen()),
     GetPage(name: Routes.tournament,   page: () => TournamentScreen(id: Get.arguments as String)),
