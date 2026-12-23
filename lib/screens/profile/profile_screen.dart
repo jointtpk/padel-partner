@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../core/services/billing_service.dart';
+import '../../core/services/coupon_service.dart';
 import '../../core/services/plan_service.dart';
+import '../../core/widgets/claim_coupon_sheet.dart';
 import '../../core/widgets/circle_icon_button.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/legal_links.dart';
@@ -105,6 +108,10 @@ class _ProfileScreenState extends State<ProfileScreen>
   }
 }
 
+/// Pro is only shown to players who have it, or can buy it.
+bool _showsPlan(String plan) =>
+    BillingService.instance.isProOnSale || plan == 'pro';
+
 // ─── Profile header sliver ────────────────────────────────────────────────────
 
 class _ProfileHeaderSliver extends StatelessWidget {
@@ -143,29 +150,32 @@ class _ProfileHeaderSliver extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   _SettingsMenu(store: store),
-                  const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: () => Get.toNamed(Routes.subscription),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: AppColors.ball.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(kBorderRadiusPill),
-                        border: Border.all(color: AppColors.ball.withOpacity(0.30)),
+                  Obx(() {
+                    final sub = store.subscription.value;
+                    if (!_showsPlan(sub.plan)) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: GestureDetector(
+                        onTap: () => Get.toNamed(Routes.subscription),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: AppColors.ball.withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(kBorderRadiusPill),
+                            border: Border.all(color: AppColors.ball.withOpacity(0.30)),
+                          ),
+                          child: Text(
+                            switch (sub.plan) {
+                              'pro' => '⭐ Pro',
+                              'trial' => '${sub.daysLeft}d left',
+                              _ => 'Free',
+                            },
+                            style: AppFonts.mono(10, color: AppColors.ball, letterSpacing: 0.3),
+                          ),
+                        ),
                       ),
-                      child: Obx(() {
-                        final sub = store.subscription.value;
-                        return Text(
-                          switch (sub.plan) {
-                            'pro' => '⭐ Pro',
-                            'trial' => '${sub.daysLeft}d left',
-                            _ => 'Free',
-                          },
-                          style: AppFonts.mono(10, color: AppColors.ball, letterSpacing: 0.3),
-                        );
-                      }),
-                    ),
-                  ),
+                    );
+                  }),
                 ] else
                   Obx(() {
                     final status = store.getFriendStatus(player.id);
@@ -345,15 +355,29 @@ class _SettingsMenu extends StatelessWidget {
                   Get.toNamed(Routes.requests);
                 },
               ),
-              _SettingsTile(
-                icon: Icons.workspace_premium_outlined,
-                label: 'Subscription',
-                sub: 'Manage your plan',
-                onTap: () {
-                  Get.back();
-                  Get.toNamed(Routes.subscription);
-                },
-              ),
+              if (_showsPlan(store.subscription.value.plan))
+                _SettingsTile(
+                  icon: Icons.workspace_premium_outlined,
+                  label: 'Subscription',
+                  sub: 'Manage your plan',
+                  onTap: () {
+                    Get.back();
+                    Get.toNamed(Routes.subscription);
+                  },
+                ),
+              // Not on iPhone, where Apple only allows its own codes. Those are
+              // on the Pro screen, once Pro is on sale.
+              if (!CouponService.usesAppStoreCodes &&
+                  store.subscription.value.plan != 'pro')
+                _SettingsTile(
+                  icon: Icons.confirmation_number_outlined,
+                  label: 'Claim coupon',
+                  sub: 'Enter a code you were given',
+                  onTap: () {
+                    Get.back();
+                    showClaimCouponSheet();
+                  },
+                ),
               if (PlanService.instance.entitlement.value.isOwner)
                 _SettingsTile(
                   icon: Icons.confirmation_number_outlined,

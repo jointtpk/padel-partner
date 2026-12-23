@@ -106,7 +106,9 @@ class TrialBanner extends StatelessWidget {
   const TrialBanner({super.key, required this.daysLeft, required this.onUpgrade});
 
   final int daysLeft;
-  final VoidCallback onUpgrade;
+
+  /// Opens Pro. Null while Pro isn't on sale.
+  final VoidCallback? onUpgrade;
 
   @override
   Widget build(BuildContext context) {
@@ -130,13 +132,15 @@ class TrialBanner extends StatelessWidget {
                   style: AppFonts.display(13, color: AppColors.ink),
                 ),
                 Text(
-                  'Then the free plan, or go Pro.',
+                  onUpgrade == null
+                      ? 'Then a set number of games and chats a month.'
+                      : 'Then the free plan, or go Pro.',
                   style: AppFonts.body(11, color: AppColors.ink.withOpacity(0.70)),
                 ),
               ],
             ),
           ),
-          GestureDetector(
+          if (onUpgrade != null) GestureDetector(
             onTap: onUpgrade,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),

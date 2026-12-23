@@ -69,17 +69,19 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
-        Row(children: [
-          Expanded(
-            child: ActionButton('Create',
-                icon: Icons.add_rounded, onPressed: () async => createTournament()),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: ActionButton('Enter a code',
-                icon: Icons.key_rounded, primary: false, onPressed: _enterCode),
-          ),
-        ]),
+        Obx(() => Row(children: [
+              if (canOfferCreating) ...[
+                Expanded(
+                  child: ActionButton('Create',
+                      icon: Icons.add_rounded, onPressed: () async => createTournament()),
+                ),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: ActionButton('Enter a code',
+                    icon: Icons.key_rounded, primary: false, onPressed: _enterCode),
+              ),
+            ])),
         if (failed)
           const StatusMessage("Couldn't load tournaments. Check your connection and open this page again.")
         else if (loading && empty)
@@ -88,7 +90,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
             child: Center(child: CircularProgressIndicator()),
           )
         else if (empty)
-          const StatusMessage('No tournaments yet. Create one, or use the code an organiser gave you.'),
+          const StatusMessage('No tournaments yet. If an organiser gave you a code, enter it above.'),
         for (final MapEntry(key: title, value: list) in sections.entries)
           if (list.isNotEmpty) ...[
             SectionTitle(title),

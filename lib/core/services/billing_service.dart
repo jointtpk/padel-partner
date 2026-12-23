@@ -32,6 +32,10 @@ class BillingService {
   /// Products and prices from the store, by product id.
   final products = <String, ProductDetails>{}.obs;
 
+  /// Whether the store sells Pro. Until it does, the app doesn't offer Pro
+  /// anywhere: App Review rejects an upgrade that can't be bought.
+  bool get isProOnSale => products.isNotEmpty;
+
   /// Outcome of each purchase the store reports.
   Stream<PurchaseResult> get results => _resultsCtrl.stream;
 
@@ -43,6 +47,7 @@ class BillingService {
       _onPurchaseUpdated,
       onError: (e) => debugPrint('BillingService stream error: $e'),
     );
+    await loadProducts();
   }
 
   void dispose() {

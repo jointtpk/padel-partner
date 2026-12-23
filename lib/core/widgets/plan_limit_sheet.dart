@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../app/routes.dart';
+import '../services/billing_service.dart';
 import '../services/plan_service.dart';
 import '../theme/tokens.dart';
 
@@ -16,12 +17,15 @@ void showPlanLimitSheet(LimitedAction action) {
   showProSheet(
     used,
     "That's the limit on the free plan. It resets on the 1st, or you "
-    'can go Pro and play without limits.',
+        'can go Pro and play without limits.',
+    notOnSale: "That's the limit for now. It resets on the 1st.",
   );
 }
 
-/// Explains something that Pro is needed for.
-void showProSheet(String title, String body) {
+/// Explains something that Pro is needed for. While Pro isn't on sale it only
+/// says [notOnSale], without offering Pro.
+void showProSheet(String title, String body, {required String notOnSale}) {
+  final onSale = BillingService.instance.isProOnSale;
   Get.bottomSheet<void>(
     SafeArea(
       child: Padding(
@@ -34,7 +38,7 @@ void showProSheet(String title, String body) {
                 style: AppFonts.display(20, color: AppColors.ink, letterSpacing: -0.4)),
             const SizedBox(height: 8),
             Text(
-              body,
+              onSale ? body : notOnSale,
               style: AppFonts.body(14, color: AppColors.ink.withOpacity(0.65), height: 1.4),
             ),
             const SizedBox(height: 20),
@@ -47,16 +51,17 @@ void showProSheet(String title, String body) {
               ),
               onPressed: () {
                 Get.back();
-                Get.toNamed(Routes.subscription);
+                if (onSale) Get.toNamed(Routes.subscription);
               },
-              child: Text('See Pro',
+              child: Text(onSale ? 'See Pro' : 'OK',
                   style: AppFonts.body(15, color: Colors.white, weight: FontWeight.w700)),
             ),
-            TextButton(
-              onPressed: Get.back,
-              child: Text('Not now',
-                  style: AppFonts.body(14, color: AppColors.ink.withOpacity(0.65))),
-            ),
+            if (onSale)
+              TextButton(
+                onPressed: Get.back,
+                child: Text('Not now',
+                    style: AppFonts.body(14, color: AppColors.ink.withOpacity(0.65))),
+              ),
           ],
         ),
       ),
