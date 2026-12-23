@@ -36,13 +36,20 @@ service cloud.firestore {
              .data.proExpiresAt > request.time;
     }
 
+    // Games played are counted by the server. Showing fewer is only out of date.
+    function honestGames(snapshot) {
+      return snapshot.get('games', 0) == 0
+        || get(/databases/$(database)/documents/stats/$(request.auth.uid))
+             .data.games >= snapshot.games;
+    }
+
     function validSnapshot(s) {
       return s is map && s.size() <= 20
         && isText(s.name, 100)
         && isText(s.handle, 60)
         && isOptionalText(s.get('bio', null), 1000)
         && !('email' in s) && !('photoPath' in s)
-        && honestTick(s);
+        && honestTick(s) && honestGames(s);
     }
 
     function validMessage() {
@@ -64,7 +71,9 @@ service cloud.firestore {
 
       allow read: if signedIn();
       allow delete: if isMe(resource.data.hostUid);
-      allow update: if isMe(resource.data.hostUid) && validUpdate();
+      allow update: if isMe(resource.data.hostUid) && validUpdate()
+        // A game that has been played and counted is closed.
+        && resource.data.get('counted', false) == false;
 
       function validUpdate() {
         let d = request.resource.data;
@@ -72,7 +81,8 @@ service cloud.firestore {
             'club', 'area', 'when', 'time', 'duration', 'level', 'levelKey',
             'price', 'spots', 'total', 'playerIds', 'vibe', 'court', 'weather',
             'hot', 'totalCost', 'address', 'pinLat', 'pinLng', 'mapLink',
-            'autoApprove', 'hostSnapshot', 'playerSnapshots'])
+            'autoApprove', 'hostSnapshot', 'playerSnapshots', 'startsAt'])
+          && validStart(d)
           && isText(d.club, 200) && isText(d.area, 200) && isText(d.court, 200)
           && isText(d.when, 200) && isText(d.time, 200) && isText(d.vibe, 200)
           && isOptionalText(d.address, 500) && isOptionalText(d.mapLink, 1000)
@@ -81,6 +91,13 @@ service cloud.firestore {
           && d.playerIds is list && d.playerIds.size() <= 4
           && d.playerSnapshots is map && d.playerSnapshots.size() <= 4
           && validSnapshot(d.hostSnapshot);
+      }
+
+      // A game can be moved, but not into the past to be counted early.
+      function validStart(d) {
+        return d.get('startsAt', null) == resource.data.get('startsAt', null)
+          || (d.startsAt is int && d.startsAt >= request.time.toMillis() - 600000
+              && d.startsAt <= request.time.toMillis() + 2592000000);
       }
 
       match /requests/{requesterUid} {
@@ -171,6 +188,54 @@ service cloud.firestore {
             && d.updatedAt == request.time;
         }
       }
+    }
+
+    // Everything about a tournament is decided by the server, except scoring:
+    // the organiser's app writes each point itself so that it is instant.
+    // Whoever has the link may watch; only open ones can be found by others.
+    match /tournaments/{tournamentId} {
+      function tournament() {
+        return get(/databases/$(database)/documents/tournaments/$(tournamentId)).data;
+      }
+
+      allow get: if signedIn();
+      allow list: if signedIn() && (resource.data.registration == 'open'
+        || request.auth.uid in resource.data.memberUids);
+
+      match /matches/{matchId} {
+        allow read: if signedIn();
+        allow update: if signedIn()
+          && tournament().organiserUid == request.auth.uid
+          && tournament().status == 'live'
+          && validScoring(resource.data, request.resource.data);
+      }
+
+      // The invite code.
+      match /private/organiser {
+        allow get: if isMe(tournament().organiserUid);
+      }
+
+      // Points are added or undone one at a time, so a second phone with an
+      // old score can't overwrite a newer one.
+      function validScoring(old, new) {
+        return new.diff(old).affectedKeys().hasOnly(['points', 'live', 'court', 'startsAt'])
+          && old.result == null && old.a != null && old.b != null
+          && new.live is bool
+          && new.court is int && new.court >= 1 && new.court <= 50
+          && new.startsAt is timestamp
+          && new.points is string && new.points.size() <= 2000
+          && new.points.matches('[ab]*')
+          && (new.points == old.points
+            || (new.points.size() == old.points.size() + 1
+              && new.points[0:old.points.size()] == old.points)
+            || (new.points.size() == old.points.size() - 1
+              && old.points[0:new.points.size()] == new.points));
+      }
+    }
+
+    // Games played. Written only by the server.
+    match /stats/{uid} {
+      allow get: if isMe(uid);
     }
 
     // Pro and trial status. Written only by the server.

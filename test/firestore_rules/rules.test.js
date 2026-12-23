@@ -253,6 +253,23 @@ describe('attacks are rejected', () => {
     await assertFails(setDoc(doc(other, `users/${HOST}/friends/${OTHER}`), entry('friends', OTHER)));
     await assertFails(setDoc(doc(other, `users/${HOST}/friends/${PRO}`), entry('pending_in', PRO)));
   });
+  test('raising my own count of games played, or counting a game early', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), `stats/${HOST}`), { games: 2 });
+      await setDoc(doc(ctx.firestore(), 'games/g_done'), game({ id: 'g_done', counted: true }));
+    });
+    const mine = doc(host, 'games/g_1');
+    await assertSucceeds(getDoc(doc(host, `stats/${HOST}`)));
+    await assertFails(getDoc(doc(other, `stats/${HOST}`)));
+    await assertFails(setDoc(doc(host, `stats/${HOST}`), { games: 99 }));
+    const { hostSnapshot } = game();
+    await assertSucceeds(updateDoc(mine, { hostSnapshot: { ...hostSnapshot, games: 2 } }));
+    await assertFails(updateDoc(mine, { hostSnapshot: { ...hostSnapshot, games: 3 } }));
+    await assertSucceeds(updateDoc(mine, { startsAt: Date.now() + 1e7 }));
+    await assertFails(updateDoc(mine, { startsAt: Date.now() - 1e7 }));
+    await assertFails(updateDoc(mine, { counted: true }));
+    await assertFails(updateDoc(doc(host, 'games/g_done'), { club: 'A new game' }));
+  });
   test('filing reports as someone else, or reading them', async () => {
     await assertFails(addDoc(collection(other, 'reports'), report()));
     await assertFails(getDocs(collection(host, 'reports')));
@@ -266,5 +283,73 @@ describe('attacks are rejected', () => {
       await assertFails(deleteDoc(doc(host, path)));
     }
     await assertFails(setDoc(doc(host, 'games/g_1/other/x'), { a: 1 }));
+  });
+});
+
+describe('tournaments', () => {
+  const tournament = (over = {}) => ({
+    organiserUid: HOST, status: 'live', registration: 'open', startsOn: '2027-01-02',
+    memberUids: [HOST, JOINER], teams: [], ...over,
+  });
+  const match = (over = {}) => ({
+    id: 'k1_0', a: 't1', b: 't2', court: 1, startsAt: new Date(), points: 'ab', live: true, result: null, ...over,
+  });
+  const M = 'tournaments/open/matches/k1_0';
+  const seed = (path, data) => env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), path), data));
+  beforeEach(async () => {
+    await seed('tournaments/open', tournament());
+    await seed('tournaments/invite', tournament({ registration: 'invite' }));
+    await seed(M, match());
+    await seed('tournaments/open/private/organiser', { code: 'ABCD2345', removedUids: [] });
+    await seed('tournamentCodes/ABCD2345', { tournamentId: 'open' });
+  });
+
+  test('anyone signed in can watch; invite-only ones are not listed to others', async () => {
+    const all = collection(other, 'tournaments');
+    await assertSucceeds(getDocs(query(all, where('registration', '==', 'open'), orderBy('startsOn', 'desc'))));
+    await assertSucceeds(getDocs(query(collection(joiner, 'tournaments'), where('memberUids', 'array-contains', JOINER))));
+    await assertSucceeds(getDoc(doc(other, 'tournaments/invite')));
+    await assertSucceeds(getDocs(collection(other, 'tournaments/open/matches')));
+    await assertFails(getDocs(all));
+    await assertFails(getDocs(query(all, where('registration', '==', 'invite'))));
+    await assertFails(getDocs(query(all, where('memberUids', 'array-contains', JOINER))));
+    for (const db of [anon, guest]) {
+      await assertFails(getDoc(doc(db, 'tournaments/open')));
+      await assertFails(getDoc(doc(db, M)));
+    }
+  });
+  test('the invite code is only for the organiser', async () => {
+    await assertSucceeds(getDoc(doc(host, 'tournaments/open/private/organiser')));
+    await assertFails(getDoc(doc(joiner, 'tournaments/open/private/organiser')));
+    await assertFails(getDoc(doc(host, 'tournamentCodes/ABCD2345')));
+  });
+  test('nobody writes a tournament directly', async () => {
+    await assertFails(setDoc(doc(pro, 'tournaments/mine'), tournament({ organiserUid: PRO })));
+    await assertFails(updateDoc(doc(host, 'tournaments/open'), { champion: 't1' }));
+    await assertFails(updateDoc(doc(joiner, 'tournaments/open'), { memberUids: [] }));
+    await assertFails(deleteDoc(doc(host, 'tournaments/open')));
+    await assertFails(setDoc(doc(host, 'tournaments/open/matches/new'), match()));
+    await assertFails(deleteDoc(doc(host, M)));
+  });
+  test('the organiser adds and undoes one point at a time', async () => {
+    const m = doc(host, M);
+    await assertSucceeds(updateDoc(m, { points: 'aba' }));
+    await assertSucceeds(updateDoc(m, { points: 'ab' }));
+    await assertSucceeds(updateDoc(m, { court: 2, startsAt: new Date() }));
+    for (const points of ['abab', 'bb', 'bba', 'b', '', 'abc', 5]) await assertFails(updateDoc(m, { points }));
+    await assertFails(updateDoc(m, { result: { winner: 'a' } }));
+    await assertFails(updateDoc(m, { a: 't9' }));
+    await assertFails(updateDoc(m, { court: 0 }));
+    await assertFails(updateDoc(doc(joiner, M), { points: 'aba' }));
+  });
+  test('no scoring before the teams are known, after the result, or outside play', async () => {
+    const add = () => updateDoc(doc(host, M), { points: 'aba' });
+    await seed(M, match({ a: null }));
+    await assertFails(add());
+    await seed(M, match({ result: { winner: 'a' } }));
+    await assertFails(add());
+    await seed(M, match());
+    await seed('tournaments/open', tournament({ status: 'cancelled' }));
+    await assertFails(add());
   });
 });

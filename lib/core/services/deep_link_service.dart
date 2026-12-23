@@ -2,12 +2,16 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../app/routes.dart';
 import '../models/game.dart';
+import 'backend_service.dart';
+import '../theme/tokens.dart';
 import 'game_sync_service.dart';
 import 'identity_service.dart';
+import 'tournament_service.dart';
 
 /// Listens for incoming `padelpartner://join?…` deep links and routes the
 /// user into the matching game's detail screen.
@@ -70,6 +74,11 @@ class DeepLinkService {
   static const _maxEmbeddedLength = 32 * 1024;
 
   void _handle(Uri uri) {
+    final tournament = tournamentLink(uri);
+    if (tournament != null) {
+      _openTournament(tournament);
+      return;
+    }
     // Custom scheme: padelpartner://join?id=… or ?d=…
     if (uri.scheme == _scheme && uri.host == _joinHost) {
       final id = uri.queryParameters['id'];
@@ -100,10 +109,60 @@ class DeepLinkService {
     final game = await GameSyncService.instance.fetchGame(gameId);
     if (game == null) {
       debugPrint('DeepLinkService: no Firestore game for id=$gameId');
+      Get.snackbar(
+        "Couldn't open that game",
+        'The host may have cancelled it. Check your connection and try the link again.',
+        backgroundColor: AppColors.ink,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(16),
+        duration: const Duration(seconds: 5),
+      );
       return;
     }
     _navigate(game);
   }
+
+  /// The tournament a link points at, with the invite code if it carries one:
+  /// `padelpartner://tournament?id=…&code=…` or `https://<hosting>/t/<id>?code=…`.
+  @visibleForTesting
+  static ({String id, String? code})? tournamentLink(Uri uri) {
+    final String? id;
+    if (uri.scheme == _scheme && uri.host == 'tournament') {
+      id = uri.queryParameters['id'];
+    } else if (uri.scheme == 'https' &&
+        uri.host == _hostingDomain &&
+        uri.pathSegments.length >= 2 &&
+        uri.pathSegments.first == 't') {
+      id = uri.pathSegments[1];
+    } else {
+      return null;
+    }
+    if (id == null || !isValidGameId(id)) return null;
+    return (id: id, code: uri.queryParameters['code']);
+  }
+
+  /// With [code], whoever opens the link counts as invited.
+  static String tournamentUrl(String id, {String? code}) =>
+      'https://$_hostingDomain/t/$id${code == null ? '' : '?code=$code'}';
+
+  Future<void> _openTournament(({String id, String? code}) link) async {
+    if (IdentityService.instance.cached == null) {
+      _pendingTournament = link;
+      return;
+    }
+    if (link.code != null) {
+      try {
+        await TournamentService.instance.useCode(link.code!);
+      } on BackendException catch (e) {
+        // Still worth opening: anyone with the link may watch.
+        debugPrint('DeepLinkService: invite code refused: ${e.message}');
+      }
+    }
+    Future.microtask(() => Get.toNamed(Routes.tournament,
+        arguments: link.id, preventDuplicates: false));
+  }
+
+  ({String id, String? code})? _pendingTournament;
 
   String? _pendingGameId;
 
@@ -112,6 +171,9 @@ class DeepLinkService {
     final id = _pendingGameId;
     _pendingGameId = null;
     if (id != null) _handleByIdLookup(id);
+    final tournament = _pendingTournament;
+    _pendingTournament = null;
+    if (tournament != null) _openTournament(tournament);
   }
 
   void _handleEmbedded(String encoded) {

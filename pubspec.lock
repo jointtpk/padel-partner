@@ -441,7 +441,7 @@ packages:
     source: hosted
     version: "2.16.0"
   google_maps_flutter_platform_interface:
-    dependency: transitive
+    dependency: "direct dev"
     description:
       name: google_maps_flutter_platform_interface
       sha256: e8b1232419fcdd35c1fdafff96843f5a40238480365599d8ca661dde96d283dd
@@ -577,7 +577,7 @@ packages:
     source: hosted
     version: "1.4.0"
   in_app_purchase_storekit:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: in_app_purchase_storekit
       sha256: aedbeea5beae10af3e5c380b65049842715b2bb014983e2a48b9006473f33cd9

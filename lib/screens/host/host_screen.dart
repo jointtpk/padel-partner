@@ -6,11 +6,14 @@ import '../../core/widgets/circle_icon_button.dart';
 import '../../core/services/plan_service.dart';
 import '../../core/widgets/share_game_sheet.dart';
 import '../../core/widgets/plan_limit_sheet.dart';
+import '../../core/proper_case.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
 import '../../core/models/game.dart';
+import '../../core/models/game_time.dart';
 import '../../app/controllers/app_controller.dart';
 import '../../app/routes.dart' show Routes;
+import 'court_location_picker.dart';
 
 // ─── Controller ───────────────────────────────────────────────────────────────
 
@@ -29,7 +32,9 @@ class HostController extends GetxController {
   final pin        = Rx<LatLng?>(null);
 
   // Step 2 – Time
-  final selectedWhen = 0.obs; // index into _whenOptions
+  // Index into whenOptions. Late at night the first free slot is tomorrow.
+  final selectedWhen =
+      (_nextHalfHourSlot().hour < TimeOfDay.now().hour ? 1 : 0).obs;
   final selectedTime = _nextHalfHourSlot().obs;
   final duration     = 90.obs; // minutes: 60 | 90 | 120
 
@@ -64,13 +69,25 @@ class HostController extends GetxController {
     return (t / heads).ceil();
   }
 
+  void pickLocation(PickedLocation picked) {
+    pin.value = picked.position;
+    // Saves typing it again, but never replaces what the host wrote.
+    if (picked.name != null && clubCtrl.text.trim().isEmpty) {
+      clubCtrl.text = picked.name!;
+      club.value = picked.name!;
+    }
+  }
+
   // Validation
   bool get step1Valid =>
       club.value.trim().isNotEmpty &&
       area.value.isNotEmpty &&
       court.value.trim().isNotEmpty;
 
-  bool get step2Valid => true; // always valid — defaults set
+  int get startsAt => GameTime.startOf(whenOptions[selectedWhen.value],
+      selectedTime.value.hour, selectedTime.value.minute, DateTime.now())!;
+
+  bool get step2Valid => startsAt > DateTime.now().millisecondsSinceEpoch;
 
   bool get step3Valid {
     final t = int.tryParse(totalCost.value) ?? 0;
@@ -88,6 +105,8 @@ class HostController extends GetxController {
         if (court.value.trim().isEmpty) missing.add('court name');
         if (missing.isEmpty) return null;
         return 'Please add ${missing.join(', ')}.';
+      case 2:
+        return step2Valid ? null : 'That time has already passed.';
       case 3:
         final t = int.tryParse(totalCost.value) ?? 0;
         if (t <= 0) return 'Enter the total court cost.';
@@ -148,6 +167,7 @@ class HostController extends GetxController {
       when: whenLabel,
       time: timeStr,
       duration: '${duration.value} min',
+      startsAt: startsAt,
       level: levelByKey(kMe.tier).label,
       levelKey: kMe.tier,
       price: pricePerHead,
@@ -306,7 +326,7 @@ class _Step1Court extends StatelessWidget {
         children: [
           _SectionLabel('Club name'),
           const SizedBox(height: 8),
-          _TextInput(controller: ctrl.clubCtrl, hint: 'e.g. Padel Up Karachi', onChanged: (_) => ctrl.club.value = ctrl.clubCtrl.text),
+          _TextInput(controller: ctrl.clubCtrl, hint: 'e.g. Padel Up Karachi', properCase: true, onChanged: (_) => ctrl.club.value = ctrl.clubCtrl.text),
 
           const SizedBox(height: 20),
           _SectionLabel('City'),
@@ -338,7 +358,7 @@ class _Step1Court extends StatelessWidget {
           const SizedBox(height: 20),
           _SectionLabel('Court name / number'),
           const SizedBox(height: 8),
-          _TextInput(controller: ctrl.courtCtrl, hint: 'e.g. Court 2', onChanged: (_) => ctrl.court.value = ctrl.courtCtrl.text),
+          _TextInput(controller: ctrl.courtCtrl, hint: 'e.g. Court 2', properCase: true, onChanged: (_) => ctrl.court.value = ctrl.courtCtrl.text),
 
           const SizedBox(height: 20),
           _SectionLabel('Court type'),
@@ -373,44 +393,12 @@ class _Step1Court extends StatelessWidget {
           const SizedBox(height: 20),
           _SectionLabel('Pin location (optional)'),
           const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: SizedBox(
-              height: 200,
-              child: Obx(() {
-                final p = ctrl.pin.value;
-                return GoogleMap(
-                  initialCameraPosition: const CameraPosition(
-                    target: LatLng(24.8607, 67.0011), // Karachi
-                    zoom: 11,
-                  ),
-                  onTap: (latLng) => ctrl.pin.value = latLng,
-                  markers: p == null
-                      ? const {}
-                      : {
-                          Marker(
-                            markerId: const MarkerId('host-pin'),
-                            position: p,
-                          ),
-                        },
-                  myLocationButtonEnabled: false,
-                  zoomControlsEnabled: false,
-                  mapToolbarEnabled: false,
-                  compassEnabled: false,
-                );
-              }),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Obx(() {
-            final p = ctrl.pin.value;
-            return Text(
-              p == null
-                  ? 'Tap on the map to drop a pin (optional)'
-                  : 'Pinned at ${p.latitude.toStringAsFixed(5)}, ${p.longitude.toStringAsFixed(5)}',
-              style: AppFonts.mono(10, color: Colors.white.withOpacity(0.45), letterSpacing: 0.2),
-            );
-          }),
+          Obx(() => CourtLocationField(
+            city: ctrl.city.value,
+            pin: ctrl.pin.value,
+            onPicked: ctrl.pickLocation,
+            onCleared: () => ctrl.pin.value = null,
+          )),
 
           const SizedBox(height: 14),
           _SectionLabel('Or paste a Google Maps link (optional)'),
@@ -968,6 +956,7 @@ class _TextInput extends StatelessWidget {
     required this.onChanged,
     this.keyboardType,
     this.inputFormatters,
+    this.properCase = false,
   });
 
   final TextEditingController controller;
@@ -975,6 +964,7 @@ class _TextInput extends StatelessWidget {
   final ValueChanged<String> onChanged;
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
+  final bool properCase;
 
   @override
   Widget build(BuildContext context) {
@@ -988,7 +978,8 @@ class _TextInput extends StatelessWidget {
         controller: controller,
         onChanged: onChanged,
         keyboardType: keyboardType,
-        inputFormatters: inputFormatters,
+        textCapitalization: properCase ? TextCapitalization.words : TextCapitalization.none,
+        inputFormatters: [...?inputFormatters, if (properCase) const ProperCaseFormatter()],
         style: AppFonts.body(15, color: Colors.white),
         cursorColor: AppColors.ball,
         decoration: InputDecoration(

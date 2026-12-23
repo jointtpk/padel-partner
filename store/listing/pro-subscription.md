@@ -5,7 +5,7 @@ Checked against the code on 23 December 2026.
 ## What the owner decided
 
 - Free plan: host 2 games, join 4 games and start 5 new chats per calendar month.
-- Pro removes those limits and adds the gold tick.
+- Pro removes those limits, adds the gold tick and lets a player create tournaments. Entering and following tournaments is free. The 23 days without limits don't include creating tournaments.
 - Introductory prices: Rs 100 a month or Rs 960 a year.
 - New accounts have no limits for their first 23 days.
 
@@ -34,3 +34,28 @@ Apple only offers fixed free-trial lengths (3 days, 1 or 2 weeks, 1, 2, 3 or 6 m
 | App Store subscription group | Padel Partner Pro | Padel Partner Pro |
 
 The app shows whatever price the store returns.
+
+## 14-day coupons
+
+Rules checked on 23 December 2026.
+
+| | Android | iPhone |
+|---|---|---|
+| Who makes the code | The owner, in the app: Profile, Settings, Coupons | The owner, in App Store Connect |
+| Where players enter it | Profile, Settings, Subscription, Claim coupon | Same place, on Apple's own sheet ("Redeem App Store code") |
+| Works from | When the server and the new app are live | When the app and the Pro subscription are approved and on sale |
+
+Why they differ: Apple's [App Review Guideline 3.1.1](https://developer.apple.com/app-store/review/guidelines/#in-app-purchase) says apps may not use their own mechanisms, such as license keys, to unlock features. Google's [Payments policy](https://support.google.com/googleplay/android-developer/answer/9858738) covers charging for features, and these coupons are free. **Never sell them**, or Google Play billing is required. Google's own promo codes don't fit: they need a payment method and renew into a paid subscription.
+
+Pro belongs to the account, so a coupon claimed on Android also counts when that player signs in on an iPhone.
+
+### Making iPhone codes
+
+In App Store Connect, open the monthly subscription and [create an offer code](https://developer.apple.com/help/app-store-connect/manage-subscriptions/set-up-subscription-offer-codes/):
+
+1. Tick the box that stops the subscription renewing after the offer. Without it, players are charged when the 14 days end.
+2. Choose new and expired subscribers.
+3. Offer type: Free. Duration: 2 weeks.
+4. Create a custom code, such as `PADEL14`, with a limit on uses and an expiry date. Codes can take an hour to start working.
+
+Apple lets each customer redeem one code per offer.

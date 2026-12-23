@@ -1,7 +1,9 @@
+import { forgetPlayer } from './tournaments.js';
+
 /**
  * Deletes everything stored about `uid`. Kept on purpose: abuse reports, a
- * hash of the email with its trial end date so a trial can't be repeated, and
- * the dates of purchases under a hash of the store's purchase id.
+ * hash of the email with its trial end date and the coupons it claimed, so
+ * neither can be repeated, and the dates of purchases under a hash of the store's purchase id.
  */
 export async function deleteAccount({ db, auth }, uid) {
   const removeAll = async (query) => {
@@ -23,6 +25,7 @@ export async function deleteAccount({ db, auth }, uid) {
     });
   })));
 
+  await forgetPlayer({ db }, uid);
   await removeAll(db.collectionGroup('requests').where('userId', '==', uid));
   await removeAll(db.collectionGroup('messages').where('fromUid', '==', uid));
   await removeAll(db.collectionGroup('friends').where('otherUid', '==', uid));
@@ -32,6 +35,7 @@ export async function deleteAccount({ db, auth }, uid) {
   await Promise.all(purchases.docs.map((d) => d.ref.update({ uid: null })));
   await db.recursiveDelete(db.doc(`users/${uid}`));
   await db.doc(`entitlements/${uid}`).delete();
+  await db.doc(`stats/${uid}`).delete();
 
   // Last, so that a failure above can be retried from the same account.
   const accounts = await db.collection('accounts').where('uid', '==', uid).get();

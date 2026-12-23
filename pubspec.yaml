@@ -25,6 +25,7 @@ dependencies:
 
   # In-app purchases
   in_app_purchase: ^3.3.0 # Play requires Billing Library 8+
+  in_app_purchase_storekit: ^0.4.4 # opens Apple's sheet for offer codes
 
   # Typography
   google_fonts: ^6.2.1
@@ -57,6 +58,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  google_maps_flutter_platform_interface: ^2.9.0 # fake map in tests
 
 flutter:
   uses-material-design: true

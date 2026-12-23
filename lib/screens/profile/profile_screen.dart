@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../core/services/plan_service.dart';
 import '../../core/widgets/circle_icon_button.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/legal_links.dart';
@@ -203,6 +204,10 @@ class _ProfileHeaderSliver extends StatelessWidget {
               ],
             ),
 
+            const SizedBox(height: 10),
+            Text(gamesPlayed(player.games),
+                style: AppFonts.body(13, color: Colors.white, weight: FontWeight.w700)),
+
             const SizedBox(height: 16),
 
             // Level progress bar
@@ -349,6 +354,16 @@ class _SettingsMenu extends StatelessWidget {
                   Get.toNamed(Routes.subscription);
                 },
               ),
+              if (PlanService.instance.entitlement.value.isOwner)
+                _SettingsTile(
+                  icon: Icons.confirmation_number_outlined,
+                  label: 'Coupons',
+                  sub: 'Give players 14 days of Pro',
+                  onTap: () {
+                    Get.back();
+                    Get.toNamed(Routes.coupons);
+                  },
+                ),
               _SettingsTile(
                 icon: Icons.block_rounded,
                 label: 'Blocked players',

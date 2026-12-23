@@ -42,6 +42,7 @@ class HomeScreen extends StatelessWidget {
                 SliverToBoxAdapter(child: _UpcomingSection(store: store)),
                 SliverToBoxAdapter(child: _TrialBannerSection(store: store)),
                 SliverToBoxAdapter(child: _QuickActions()),
+                const SliverToBoxAdapter(child: _TournamentsCard()),
                 SliverToBoxAdapter(child: _FeedSection(store: store)),
                 // Bottom padding so last card clears the nav
                 const SliverToBoxAdapter(child: SizedBox(height: 110)),
@@ -636,6 +637,39 @@ class _QuickActions extends StatelessWidget {
       ),
     );
   }
+}
+
+// ─── Tournaments ──────────────────────────────────────────────────────────────
+class _TournamentsCard extends StatelessWidget {
+  const _TournamentsCard();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+        child: Material(
+          color: AppColors.blue800,
+          borderRadius: BorderRadius.circular(18),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: () => Get.toNamed(Routes.tournaments),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(children: [
+                const Icon(Icons.emoji_events_rounded, color: AppColors.ball, size: 30),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Tournaments', style: AppFonts.display(17, color: Colors.white)),
+                    Text('Enter, organise or follow live scores',
+                        style: AppFonts.body(12, color: Colors.white)),
+                  ]),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: Colors.white),
+              ]),
+            ),
+          ),
+        ),
+      );
 }
 
 // ─── Open courts feed ─────────────────────────────────────────────────────────

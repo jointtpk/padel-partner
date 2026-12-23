@@ -138,3 +138,5 @@ class Player {
         isPro: m['isPro'] as bool? ?? false,
       );
 }
+
+String gamesPlayed(int n) => n == 1 ? '1 game played' : '$n games played';

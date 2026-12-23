@@ -5,14 +5,19 @@ import { defineSecret } from 'firebase-functions/params';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
 import { onMessagePublished } from 'firebase-functions/v2/pubsub';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { deleteAccount as removeAccount } from './account.js';
 import { appleVerifier } from './apple.js';
 import { requestCode, verifyCode } from './auth.js';
+import * as coupons from './coupons.js';
 import { sendCodeEmail } from './email.js';
 import * as games from './games.js';
 import { fetchSubscription } from './google.js';
+import { serveInvite } from './invite.js';
+import * as places from './places.js';
 import { APP_ID, applyPurchase } from './purchases.js';
 import { fail } from './shared.js';
+import { tournament as runTournament } from './tournaments.js';
 
 initializeApp();
 const db = getFirestore();
@@ -83,6 +88,15 @@ export const startChat = signedIn(async (uid, data) => {
   return {};
 });
 
+/** data: { action, ... }, see tournaments.js */
+export const tournament = signedIn((uid, data) => runTournament(context(), uid, data));
+
+/** data: { input, session, lat?, lng? } */
+export const searchPlaces = signedIn((uid, data) => places.searchPlaces(context(), uid, data));
+
+/** data: { id, session } */
+export const placeLocation = signedIn((uid, data) => places.placeLocation(context(), uid, data));
+
 export const deleteAccount = signedIn(async (uid) => {
   await removeAccount(context(), uid);
   return {};
@@ -97,6 +111,18 @@ export const verifyPurchase = signedIn(async (uid, { platform, proof }) => {
   else fail('invalid-argument', 'Invalid platform.');
   return applyPurchase(context(), purchase, uid);
 });
+
+/** data: { code } */
+export const claimCoupon = signedIn((uid, data) => coupons.claimCoupon(context(), uid, data));
+
+// For the owner only; coupons.js checks.
+/** data: { maxClaims, expiresAt: milliseconds since 1970, note? } */
+export const createCoupon = signedIn((uid, data) => coupons.createCoupon(context(), uid, data));
+export const listCoupons = signedIn((uid) => coupons.listCoupons(context(), uid));
+export const stopCoupon = signedIn((uid, data) => coupons.stopCoupon(context(), uid, data));
+
+/** Public: what a shared game link shows in a browser. */
+export const gameInvite = onRequest((req, res) => serveInvite(db, req, res));
 
 /** App Store Server Notifications V2: renewals, cancellations and refunds. */
 export const appStoreNotifications = onRequest(async (req, res) => {
@@ -133,3 +159,8 @@ export const playNotifications = onMessagePublished(
       throw e;
     }
   });
+
+/** Every hour: adds finished games to their players' totals. */
+export const countGames = onSchedule('every 60 minutes', async () => {
+  console.log(`Counted ${await games.countFinishedGames(context())} games`);
+});

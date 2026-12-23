@@ -291,7 +291,7 @@ class _IncomingRequestCard extends StatelessWidget {
                   children: [
                     LevelBadge(levelKey: player.tier),
                     const SizedBox(width: 6),
-                    Text('${player.wins}W · ${player.games} games', style: AppFonts.mono(10, color: AppColors.ink.withOpacity(0.45))),
+                    Text(gamesPlayed(player.games), style: AppFonts.mono(10, color: AppColors.ink.withOpacity(0.45))),
                   ],
                 ),
               ],
