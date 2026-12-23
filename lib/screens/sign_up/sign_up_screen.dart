@@ -455,7 +455,7 @@ class _StepOtp extends StatelessWidget {
             padding: const EdgeInsets.only(top: 16),
             child: Text(
               ctrl.errorMsg.value,
-              style: AppFonts.body(13, color: AppColors.hot),
+              style: AppFonts.body(13, color: AppColors.hotSoft),
               textAlign: TextAlign.center,
             ),
           );

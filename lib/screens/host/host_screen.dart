@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import '../../core/widgets/circle_icon_button.dart';
 import '../../core/services/plan_service.dart';
+import '../../core/widgets/share_game_sheet.dart';
 import '../../core/widgets/plan_limit_sheet.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
@@ -167,12 +169,19 @@ class HostController extends GetxController {
     Get.snackbar(
       '',
       '',
-      titleText: Text('Game published! 🎾', style: AppFonts.display(14, color: AppColors.ink)),
+      titleText: Text('Game published!', style: AppFonts.display(14, color: AppColors.ink)),
       messageText: Text('Share with friends to fill your spots.', style: AppFonts.body(12, color: AppColors.ink.withOpacity(0.65))),
       backgroundColor: AppColors.ball,
       borderRadius: 14,
       margin: const EdgeInsets.all(16),
-      duration: const Duration(seconds: 3),
+      duration: const Duration(seconds: 6),
+      mainButton: TextButton(
+        onPressed: () {
+          Get.closeCurrentSnackbar();
+          showShareGameSheet(game, isHost: true);
+        },
+        child: Text('Share', style: AppFonts.body(14, color: AppColors.ink, weight: FontWeight.w700)),
+      ),
     );
   }
 }
@@ -239,17 +248,7 @@ class _Header extends StatelessWidget {
             // Back + step counter
             Row(
               children: [
-                GestureDetector(
-                  onTap: s == 1 ? Get.back : ctrl.prevStep,
-                  child: Container(
-                    width: 36, height: 36,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.10),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 16),
-                  ),
-                ),
+                CircleIconButton.back(onTap: s == 1 ? Get.back : ctrl.prevStep),
                 const Spacer(),
                 Text(
                   'STEP $s OF 4',
@@ -669,7 +668,7 @@ class _Step3Vibe extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          ctrl.autoApprove.value ? '⚡ Auto-approve' : '✋ Manual approval',
+                          ctrl.autoApprove.value ? 'Auto-approve' : 'Manual approval',
                           style: AppFonts.body(14, color: Colors.white, weight: FontWeight.w600),
                         ),
                         const SizedBox(height: 2),
@@ -811,7 +810,7 @@ class _Step4Review extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      ctrl.autoApprove.value ? '⚡ Auto-approve' : '✋ Host approves',
+                      ctrl.autoApprove.value ? 'Auto-approve' : 'Host approves',
                       style: AppFonts.body(11, color: AppColors.ink, weight: FontWeight.w600),
                     ),
                   ),
@@ -820,11 +819,11 @@ class _Step4Review extends StatelessWidget {
             ),
 
             const SizedBox(height: 20),
-            _ReviewRow(icon: '🏟', label: 'Club', value: ctrl.clubCtrl.text.isEmpty ? '—' : ctrl.clubCtrl.text),
-            _ReviewRow(icon: '📍', label: 'Area', value: ctrl.area.value.isEmpty ? ctrl.city.value : ctrl.area.value),
-            _ReviewRow(icon: '🎾', label: 'Court', value: '${ctrl.courtCtrl.text} · ${ctrl.courtType.value}'),
-            _ReviewRow(icon: '📅', label: 'When', value: '${HostController.whenOptions[ctrl.selectedWhen.value]}, $h:$m $period'),
-            _ReviewRow(icon: '💰', label: 'Total cost', value: ctrl.totalCost.value.isEmpty ? '—' : 'Rs ${ctrl.totalCost.value}'),
+            _ReviewRow(icon: Icons.stadium_outlined, label: 'Club', value: ctrl.clubCtrl.text.isEmpty ? '—' : ctrl.clubCtrl.text),
+            _ReviewRow(icon: Icons.place_outlined, label: 'Area', value: ctrl.area.value.isEmpty ? ctrl.city.value : ctrl.area.value),
+            _ReviewRow(icon: Icons.sports_tennis_rounded, label: 'Court', value: '${ctrl.courtCtrl.text} · ${ctrl.courtType.value}'),
+            _ReviewRow(icon: Icons.calendar_today_rounded, label: 'When', value: '${HostController.whenOptions[ctrl.selectedWhen.value]}, $h:$m $period'),
+            _ReviewRow(icon: Icons.payments_outlined, label: 'Total cost', value: ctrl.totalCost.value.isEmpty ? '—' : 'Rs ${ctrl.totalCost.value}'),
           ],
         );
       }),
@@ -851,7 +850,7 @@ class _ReviewPill extends StatelessWidget {
 
 class _ReviewRow extends StatelessWidget {
   const _ReviewRow({required this.icon, required this.label, required this.value});
-  final String icon;
+  final IconData icon;
   final String label;
   final String value;
 
@@ -861,7 +860,7 @@ class _ReviewRow extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         children: [
-          Text(icon, style: const TextStyle(fontSize: 18)),
+          Icon(icon, color: AppColors.ball, size: 20),
           const SizedBox(width: 12),
           Text(label, style: AppFonts.mono(11, color: Colors.white.withOpacity(0.45), letterSpacing: 0.3)),
           const Spacer(),
@@ -905,7 +904,7 @@ class _CtaBar extends StatelessWidget {
               Get.snackbar(
                 '',
                 '',
-                titleText: Text('Hold up 👋', style: AppFonts.display(13, color: AppColors.ink)),
+                titleText: Text('Hold up', style: AppFonts.display(13, color: AppColors.ink)),
                 messageText: Text(msg, style: AppFonts.body(12, color: AppColors.ink.withOpacity(0.7))),
                 backgroundColor: AppColors.ball,
                 borderRadius: 14,
@@ -1047,10 +1046,13 @@ class _StepperBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Semantics(
+      button: true,
+      label: icon == Icons.add || icon == Icons.add_rounded ? 'More' : 'Fewer',
+      child: GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 40, height: 40,
+        width: 44, height: 44,
         decoration: BoxDecoration(
           color: Colors.white.withOpacity(0.10),
           shape: BoxShape.circle,
@@ -1058,6 +1060,6 @@ class _StepperBtn extends StatelessWidget {
         ),
         child: Icon(icon, color: Colors.white, size: 20),
       ),
-    );
+    ));
   }
 }

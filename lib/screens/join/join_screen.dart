@@ -310,7 +310,7 @@ class _MatchTicket extends StatelessWidget {
                     Expanded(
                       child: _TicketDetail(
                         label: 'ENTRY',
-                        value: game.autoApprove ? '⚡ Auto' : '✓ Approved',
+                        value: game.autoApprove ? 'Auto' : 'Approved',
                       ),
                     ),
                   ],

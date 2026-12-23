@@ -43,8 +43,8 @@ class _StickerCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.ink, width: 2),
-          boxShadow: [BoxShadow(color: AppColors.ink.withOpacity(0.12), blurRadius: 0, offset: const Offset(4, 4))],
+          border: Border.all(color: AppColors.line),
+          boxShadow: [BoxShadow(color: AppColors.ink.withOpacity(0.08), blurRadius: 18, offset: const Offset(0, 6))],
         ),
         child: _CardBody(game: game, dark: false),
       ),
@@ -117,7 +117,7 @@ class _CardBody extends StatelessWidget {
         Row(
           children: [
             if (game.hot) ...[
-              PPChip(variant: ChipVariant.hot, child: Text('🔥 FILLING FAST', style: AppFonts.body(10, color: Colors.white, weight: FontWeight.w600))),
+              PPChip(variant: ChipVariant.hot, child: Text('Filling fast', style: AppFonts.body(10, color: Colors.white, weight: FontWeight.w600))),
               const SizedBox(width: 6),
             ],
             PPChip(
@@ -151,7 +151,7 @@ class _CardBody extends StatelessWidget {
             const SizedBox(width: 8),
             _InfoPill(label: game.when, sub: game.time, dark: dark),
             const SizedBox(width: 8),
-            _InfoPill(label: game.duration.replaceAll(' min', 'M'), sub: 'min', dark: dark),
+            _InfoPill(label: game.duration.replaceAll(' min', ''), sub: 'min', dark: dark),
           ],
         ),
         const SizedBox(height: 12),

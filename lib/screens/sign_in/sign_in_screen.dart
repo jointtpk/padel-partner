@@ -179,7 +179,7 @@ class _SignInScreenState extends State<SignInScreen> {
 
               if (_error.isNotEmpty) ...[
                 const SizedBox(height: 14),
-                Text(_error, style: AppFonts.body(13, color: AppColors.hot)),
+                Text(_error, style: AppFonts.body(13, color: AppColors.hotSoft)),
               ],
 
               const Spacer(),

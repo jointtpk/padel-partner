@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../core/widgets/ball_widget.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
 import '../../core/widgets/floating_nav.dart';
@@ -96,7 +97,7 @@ class _Header extends StatelessWidget {
             indicatorWeight: 2.5,
             indicatorSize: TabBarIndicatorSize.label,
             labelColor: AppColors.ball,
-            unselectedLabelColor: Colors.white.withOpacity(0.45),
+            unselectedLabelColor: Colors.white.withOpacity(0.75),
             labelStyle: AppFonts.body(14, weight: FontWeight.w600),
             unselectedLabelStyle: AppFonts.body(14),
             tabs: const [
@@ -202,7 +203,7 @@ class _GameChatRow extends StatelessWidget {
                 ),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: const Center(child: Text('🎾', style: TextStyle(fontSize: 24))),
+              child: const Center(child: BallWidget(size: 24, glow: false)),
             ),
             const SizedBox(width: 14),
             Expanded(

@@ -26,7 +26,7 @@ class FloatingNavBar extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Container(
+          Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
               color: AppColors.ink.withOpacity(0.92),
@@ -55,7 +55,7 @@ class FloatingNavBar extends StatelessWidget {
                 _NavItem(id: NavTab.profile, label: 'Me',       icon: _ProfileIcon(), active: active, onTap: onTab),
               ],
             ),
-          ),
+          ))),
         ],
       ),
     );
@@ -82,13 +82,19 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isActive = active == id;
-    return GestureDetector(
+    return Semantics(
+      button: true,
+      selected: isActive,
+      label: badge > 0 ? '$label, $badge new' : label,
+      excludeSemantics: true,
+      onTap: () => onTap(id),
+      child: GestureDetector(
       onTap: () => onTap(id),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 250),
         padding: isActive
-            ? const EdgeInsets.symmetric(horizontal: 14, vertical: 10)
-            : const EdgeInsets.all(10),
+            ? const EdgeInsets.symmetric(horizontal: 14, vertical: 11)
+            : const EdgeInsets.all(11),
         decoration: BoxDecoration(
           color: isActive ? AppColors.blue800 : Colors.transparent,
           borderRadius: BorderRadius.circular(999),
@@ -132,6 +138,7 @@ class _NavItem extends StatelessWidget {
           ],
         ),
       ),
+      ),
     );
   }
 }
@@ -164,16 +171,16 @@ class _HostFAB extends StatelessWidget {
               ),
             ),
             Positioned(
-              top: -6, right: -6,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+              top: -15, left: -8, right: -8,
+              child: Center(child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                 decoration: BoxDecoration(
                   color: AppColors.ink,
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(color: AppColors.ball, width: 1.5),
                 ),
                 child: Text('HOST', style: AppFonts.mono(7, color: AppColors.ball, letterSpacing: 0.10)),
-              ),
+              )),
             ),
           ],
         ),

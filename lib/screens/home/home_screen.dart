@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../app/controllers/app_controller.dart';
 import '../../app/routes.dart';
@@ -11,7 +10,7 @@ import '../../core/widgets/ad_banner.dart';
 import '../../core/widgets/avatar_widget.dart';
 import '../../core/widgets/ball_widget.dart';
 import '../../core/widgets/chip_widget.dart';
-import '../../core/services/deep_link_service.dart';
+import '../../core/widgets/share_game_sheet.dart';
 import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/verified_tick.dart';
 import '../../core/widgets/game_card.dart';
@@ -180,7 +179,7 @@ class _HeroHeader extends StatelessWidget {
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
-                      '🔥 $games GAMES PLAYED',
+                      '$games games played',
                       style: AppFonts.mono(10, color: Colors.white, weight: FontWeight.w700, letterSpacing: 0.10),
                     ),
                   ),
@@ -324,7 +323,8 @@ class _UpcomingSection extends StatelessWidget {
               )
             else
               SizedBox(
-                height: 204,
+                // Grows with the phone's own text-size setting
+                height: MediaQuery.textScalerOf(context).scale(234),
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -386,7 +386,7 @@ class _UpcomingCard extends StatelessWidget {
     return GestureDetector(
       onTap: () => Get.toNamed(Routes.detail, arguments: g),
       child: Container(
-        width: 260,
+        width: 290,
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: isPending ? Colors.white : AppColors.ink,
@@ -396,8 +396,6 @@ class _UpcomingCard extends StatelessWidget {
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            if (!isPending)
-              Positioned(top: -20, right: -20, child: Opacity(opacity: 0.40, child: const BallWidget(size: 80))),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -409,7 +407,7 @@ class _UpcomingCard extends StatelessWidget {
                           ? ChipVariant.ball
                           : (isPending ? ChipVariant.ghost : ChipVariant.defaultStyle),
                       child: Text(
-                        isHosting ? '👑 HOSTING' : (isPending ? '⏳ AWAITING' : '✓ CONFIRMED'),
+                        isHosting ? 'Hosting' : (isPending ? 'Awaiting host' : 'Confirmed'),
                         style: AppFonts.body(10,
                           color: isHosting ? AppColors.ink : (isPending ? AppColors.ink : Colors.white),
                           weight: FontWeight.w600,
@@ -473,26 +471,18 @@ class _UpcomingCard extends StatelessWidget {
                 if (isHosting && g.spots > 0) ...[
                   const SizedBox(height: 8),
                   GestureDetector(
-                    onTap: () async {
-                      final url = await DeepLinkService.buildShareUrl(g);
-                      final text =
-                          "🎾 I'm hosting a padel game at ${g.club} (${g.area}) — "
-                          "${g.when} ${g.time}. "
-                          "${g.spots} spot${g.spots > 1 ? 's' : ''} open.\n\n"
-                          "Tap to join: $url";
-                      await Share.share(text, subject: 'Join my padel game');
-                    },
+                    onTap: () => showShareGameSheet(g, isHost: true),
                     child: Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      padding: const EdgeInsets.symmetric(vertical: 9),
                       decoration: BoxDecoration(
                         color: AppColors.ball,
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
-                        '🎾 SHARE TO FILL ${g.spots} SPOT${g.spots > 1 ? 'S' : ''}',
+                        'Share to fill ${g.spots} spot${g.spots > 1 ? 's' : ''}',
                         textAlign: TextAlign.center,
-                        style: AppFonts.mono(9, color: AppColors.ink, letterSpacing: 0.12),
+                        style: AppFonts.body(12, color: AppColors.ink, weight: FontWeight.w700),
                       ),
                     ),
                   ),
@@ -584,7 +574,7 @@ class _QuickActions extends StatelessWidget {
             child: GestureDetector(
               onTap: () => Get.toNamed(Routes.browse),
               child: Container(
-                height: 104,
+                height: MediaQuery.textScalerOf(context).scale(122),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: AppColors.ink,
@@ -611,7 +601,7 @@ class _QuickActions extends StatelessWidget {
             child: GestureDetector(
               onTap: () => Get.toNamed(Routes.host),
               child: Container(
-                height: 104,
+                height: MediaQuery.textScalerOf(context).scale(122),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: AppColors.ball,
@@ -706,7 +696,7 @@ class _FeedSection extends StatelessWidget {
                     ),
                     child: Column(
                       children: [
-                        const Text('🎾', style: TextStyle(fontSize: 32)),
+                        const BallWidget(size: 36, glow: false),
                         const SizedBox(height: 10),
                         Text(
                           'No open courts right now',
