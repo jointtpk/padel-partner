@@ -12,7 +12,7 @@ import 'level_badge.dart';
 Player? lineUpPlayer(Game game, String id) =>
     id == game.hostId && game.hostSnapshot != null
         ? game.hostSnapshot
-        : playerById(id);
+        : playerById(id) ?? game.playerSnapshots[id]?.copyWith(id: id);
 
 class GameCard extends StatelessWidget {
   const GameCard({

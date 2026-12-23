@@ -14,7 +14,6 @@ Items are loosely ordered by impact. Anything blocking real users sits at the to
 
 ## P1 — Known bugs / rough edges
 
-- [ ] **Court positions are local-only** — `courtPositions` in `AppController` is in-memory and not synced to Firestore. The host's lineup assignments don't appear on joiners' devices. Should write to `games/{gameId}/positions` and stream back.
 - [ ] **Chat history isn't persisted locally** — messages live in `gameChats` / `friendChats` Rx maps; on app restart they're empty until the Firestore listener catches up. Add `StateStorage.saveChats` / `loadChats` for an instant cold-boot experience.
 - [ ] **Booking stays in joiner's list after host cancels** — when a host cancels a game, joiners' `bookings` still reference it. They get a "game disappeared" experience. Need a listener on game existence to prune.
 - [ ] **`mounted` check missing** in a few async gaps in dialogs (post-`await Navigator.pop()`). Low-impact, but tighten before release.

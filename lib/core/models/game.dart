@@ -28,6 +28,7 @@ class Game {
     this.hostUid,
     this.hostSnapshot,
     this.playerSnapshots = const {},
+    this.positions = const {},
     this.startsAt,
   });
 
@@ -73,6 +74,11 @@ class Game {
   /// can render the line-up's names / avatars without a user lookup.
   final Map<String, Player> playerSnapshots;
 
+  /// Player id → place on the court (0..3), as arranged by the host. Left out
+  /// of [toMap] because it is saved on its own, by
+  /// `GameSyncService.savePositions`.
+  final Map<String, int> positions;
+
   /// Start time in milliseconds. The server counts the game as played once it
   /// is over. Null for games made by older app versions.
   final int? startsAt;
@@ -84,7 +90,8 @@ class Game {
     String? vibe, String? court, String? weather, bool? hot,
     int? totalCost, String? address, double? pinLat, double? pinLng,
     String? mapLink, bool? autoApprove, String? hostUid, Player? hostSnapshot,
-    Map<String, Player>? playerSnapshots, int? startsAt,
+    Map<String, Player>? playerSnapshots, Map<String, int>? positions,
+    int? startsAt,
   }) =>
       Game(
         id: id ?? this.id,
@@ -113,6 +120,7 @@ class Game {
         hostUid: hostUid ?? this.hostUid,
         hostSnapshot: hostSnapshot ?? this.hostSnapshot,
         playerSnapshots: playerSnapshots ?? this.playerSnapshots,
+        positions: positions ?? this.positions,
         startsAt: startsAt ?? this.startsAt,
       );
 
@@ -158,6 +166,11 @@ class Game {
         autoApprove: m['autoApprove'] ?? false,
         hostUid: m['hostUid'] as String?,
         startsAt: (m['startsAt'] as num?)?.toInt(),
+        positions: {
+          if (m['positions'] is Map)
+            for (final e in (m['positions'] as Map).entries)
+              if (e.value is int) e.key.toString(): e.value as int,
+        },
         hostSnapshot: m['hostSnapshot'] is Map
             ? Player.fromMap(Map<String, dynamic>.from(m['hostSnapshot'] as Map))
             : null,

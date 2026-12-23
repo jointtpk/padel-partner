@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import '../../core/models/booking.dart';
 import '../../core/models/friend.dart';
 import '../../core/models/game.dart';
+import '../../core/models/line_up.dart';
 import '../../core/models/player.dart';
 import '../../core/mock_data.dart';
 import '../../core/services/plan_service.dart';
@@ -41,44 +42,28 @@ class AppController extends GetxController {
   StreamSubscription<List<Game>>? _remoteGamesSub;
   StreamSubscription<int>? _gamesPlayedSub;
 
-  /// Per-game court position claims: gameId -> { userId: slotIndex (0..3) }.
-  /// A user can only hold one slot per game; a slot can only hold one user.
+  /// Line-ups arranged on this device: gameId → { player id: place (0..3) }.
+  /// Shown at once, while the change is on its way to everyone else.
   final courtPositions = <String, Map<String, int>>{}.obs;
 
-  /// Claim [slot] (0..3) on [gameId] for [userId]. No-op if the slot is
-  /// already taken by someone else; otherwise releases any prior claim.
-  void claimCourtPosition(String gameId, String userId, int slot) {
-    final cur = Map<String, int>.from(courtPositions[gameId] ?? const {});
-    String? occupantId;
-    cur.forEach((k, v) {
-      if (v == slot) occupantId = k;
-    });
-    if (occupantId != null && occupantId != userId) return;
-    cur.removeWhere((k, _) => k == userId);
-    cur[userId] = slot;
-    courtPositions[gameId] = cur;
-    courtPositions.refresh();
-  }
+  /// The newest version of [game], which may have changed since it was opened.
+  Game latestGame(Game game) =>
+      hostedGames.firstWhereOrNull((g) => g.id == game.id) ??
+      remoteGames.firstWhereOrNull((g) => g.id == game.id) ??
+      game;
 
-  /// Host-side assignment: place [userId] on [slot], displacing whoever was
-  /// there. Unlike [claimCourtPosition] this overrides existing claims —
-  /// only call when the host explicitly picks a player for a slot.
-  void setCourtPosition(String gameId, String userId, int slot) {
-    final cur = Map<String, int>.from(courtPositions[gameId] ?? const {});
-    cur.removeWhere((_, v) => v == slot);
-    cur.removeWhere((k, _) => k == userId);
-    cur[userId] = slot;
-    courtPositions[gameId] = cur;
-    courtPositions.refresh();
-  }
+  /// The player id on each place of [game]'s court, or null where it is open.
+  List<String?> courtLineUp(Game game) => lineUpOf(
+      game,
+      courtPositions[game.id] ??
+          remoteGames.firstWhereOrNull((g) => g.id == game.id)?.positions);
 
-  /// Clears whatever player is on [slot] for [gameId]. Used by the host
-  /// when reassigning positions.
-  void clearCourtSlot(String gameId, int slot) {
-    final cur = Map<String, int>.from(courtPositions[gameId] ?? const {});
-    cur.removeWhere((_, v) => v == slot);
-    courtPositions[gameId] = cur;
-    courtPositions.refresh();
+  /// Moves a player to [slot], swapping with whoever is there, and shares the
+  /// line-up with the other players. Only for the host.
+  void setCourtPosition(Game game, String playerId, int slot) {
+    final positions = movedInLineUp(courtLineUp(game), playerId, slot);
+    courtPositions[game.id] = positions;
+    GameSyncService.instance.savePositions(game.id, positions);
   }
 
   void updateCurrentUser({
@@ -846,9 +831,6 @@ class AppController extends GetxController {
     hostedGames.add(stamped);
     PlanService.instance.record(LimitedAction.host, stamped.id);
     bookings.add(Booking(gameId: stamped.id, status: 'hosting'));
-    // Pre-place the host on slot 0 so the court diagram reflects the
-    // actual occupied/open ratio from the moment the game is created.
-    setCourtPosition(stamped.id, currentUser.value.id, 0);
     return true;
   }
 

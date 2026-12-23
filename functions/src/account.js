@@ -18,10 +18,12 @@ export async function deleteAccount({ db, auth }, uid) {
     const game = (await tx.get(d.ref)).data();
     if (!game?.playerIds.includes(uid)) return;
     const { [uid]: _, ...playerSnapshots } = game.playerSnapshots ?? {};
+    const { [uid]: __, ...positions } = game.positions ?? {};
     tx.update(d.ref, {
       playerIds: game.playerIds.filter((id) => id !== uid),
       spots: Math.min(game.spots + 1, game.total - 1),
       playerSnapshots,
+      positions,
     });
   })));
 

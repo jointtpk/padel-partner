@@ -14,6 +14,7 @@ import '../../core/services/identity_service.dart';
 import '../../core/widgets/avatar_widget.dart';
 import '../../core/widgets/chip_widget.dart';
 import '../../core/widgets/court_diagram.dart';
+import '../../core/widgets/game_card.dart' show lineUpPlayer;
 import '../../core/widgets/safety_menu.dart';
 import '../../core/widgets/share_game_sheet.dart';
 import '../../core/widgets/verified_tick.dart';
@@ -22,12 +23,23 @@ import '../../app/routes.dart' show Routes;
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
-class DetailScreen extends StatelessWidget {
+class DetailScreen extends StatefulWidget {
   const DetailScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final game = Get.arguments as Game;
+  State<DetailScreen> createState() => _DetailScreenState();
+}
+
+class _DetailScreenState extends State<DetailScreen> {
+  // Read once: Get.arguments changes when another screen opens on top.
+  final _opened = Get.arguments as Game;
+
+  @override
+  Widget build(BuildContext context) =>
+      // Follows the game, so approved players and edits show while it's open.
+      Obx(() => _page(context, AppController.to.latestGame(_opened)));
+
+  Widget _page(BuildContext context, Game game) {
     final store = AppController.to;
     return Scaffold(
       backgroundColor: AppColors.paper,
@@ -196,6 +208,18 @@ class _HeroStat extends StatelessWidget {
   }
 }
 
+/// The player behind [id] in [game]'s line-up. The host's id is `'me'` in every
+/// game, so without a snapshot only the host's own phone knows who that is.
+Player? _playerInGame(Game game, String id, AppController store) {
+  if (id == IdentityService.instance.cached) return store.currentUser.value;
+  if (id == game.hostId && game.hostSnapshot == null) {
+    return store.hostedGames.any((g) => g.id == game.id)
+        ? store.currentUser.value
+        : null;
+  }
+  return lineUpPlayer(game, id);
+}
+
 // ─── Court diagram section ────────────────────────────────────────────────────
 
 class _CourtSection extends StatelessWidget {
@@ -230,33 +254,20 @@ class _CourtSection extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Obx(() {
-            final positions = store.courtPositions[game.id] ?? const {};
+            final lineUp = store.courtLineUp(game);
             final assignments = <int, Player>{};
-            // Resolve uid → Player. The host's local id is `'me'`, so we
-            // pull the host's stamped snapshot first when the slot maps
-            // to the host id, then fall back to playerById for everyone
-            // else (joiners' own kMe, registered remote players).
-            positions.forEach((uid, slot) {
-              Player? p;
-              if (uid == game.hostId) {
-                p = game.hostSnapshot ??
-                    (store.hostedGames.any((g) => g.id == game.id)
-                        ? store.currentUser.value
-                        : null);
-              } else if (uid == store.currentUser.value.id) {
-                p = store.currentUser.value;
-              } else {
-                p = playerById(uid);
-              }
+            for (var slot = 0; slot < lineUp.length; slot++) {
+              final id = lineUp[slot];
+              final p = id == null ? null : _playerInGame(game, id, store);
               if (p != null) assignments[slot] = p;
-            });
+            }
             final myUid = IdentityService.instance.cached;
             final amLocalHost = store.hostedGames.any((g) => g.id == game.id);
             final isHost = (game.hostUid != null && game.hostUid == myUid) ||
                 (game.hostUid == null && amLocalHost);
             return CourtDiagram(
               slotAssignments: assignments,
-              slotCount: game.total,
+              slotCount: lineUp.length,
               // Only the host can shuffle the line-up — every other viewer
               // gets a read-only diagram.
               onClaimSlot: isHost
@@ -278,36 +289,19 @@ class _CourtSection extends StatelessWidget {
   }
 
   /// Opens a bottom sheet listing every player in the line-up so the host
-  /// can place one of them on [slot]. Already-placed players are still
-  /// shown (with their current slot) so the host can swap.
+  /// can place one of them on [slot], swapping with whoever is there.
   Future<void> _showSlotPicker({
     required BuildContext context,
     required Game game,
     required int slot,
     required AppController store,
   }) async {
-    // Resolve every line-up id to a Player using the same precedence as
-    // the diagram render, so host/me/remote all show correctly.
     final players = <({String uid, Player player})>[];
     for (final uid in game.playerIds) {
-      Player? p;
-      if (uid == game.hostId) {
-        p = game.hostSnapshot ??
-            (store.hostedGames.any((g) => g.id == game.id)
-                ? store.currentUser.value
-                : null);
-      } else if (uid == store.currentUser.value.id) {
-        p = store.currentUser.value;
-      } else {
-        p = playerById(uid);
-      }
+      final p = _playerInGame(game, uid, store);
       if (p != null) players.add((uid: uid, player: p));
     }
-    final positions = store.courtPositions[game.id] ?? const {};
-    String? currentUidOnSlot;
-    positions.forEach((uid, s) {
-      if (s == slot) currentUidOnSlot = uid;
-    });
+    final lineUp = store.courtLineUp(game);
 
     await Get.bottomSheet(
       Container(
@@ -348,7 +342,7 @@ class _CourtSection extends StatelessWidget {
               )
             else
               ...players.map((row) {
-                final placedSlot = positions[row.uid];
+                final placedSlot = lineUp.indexOf(row.uid);
                 final isOnThisSlot = placedSlot == slot;
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -358,7 +352,7 @@ class _CourtSection extends StatelessWidget {
                         Navigator.of(context).pop();
                         return;
                       }
-                      store.setCourtPosition(game.id, row.uid, slot);
+                      store.setCourtPosition(game, row.uid, slot);
                       Navigator.of(context).pop();
                     },
                     child: Container(
@@ -381,7 +375,7 @@ class _CourtSection extends StatelessWidget {
                               children: [
                                 Text(row.player.name,
                                     style: AppFonts.body(14, color: AppColors.ink, weight: FontWeight.w700)),
-                                if (placedSlot != null)
+                                if (placedSlot >= 0)
                                   Text(
                                     isOnThisSlot
                                         ? 'Currently in this slot'
@@ -401,28 +395,6 @@ class _CourtSection extends StatelessWidget {
                   ),
                 );
               }),
-            if (currentUidOnSlot != null) ...[
-              const SizedBox(height: 8),
-              GestureDetector(
-                onTap: () {
-                  store.clearCourtSlot(game.id, slot);
-                  Navigator.of(context).pop();
-                },
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  decoration: BoxDecoration(
-                    color: AppColors.hot.withOpacity(0.08),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.hot.withOpacity(0.30)),
-                  ),
-                  child: Center(
-                    child: Text('Clear this slot',
-                        style: AppFonts.body(13, color: AppColors.hot, weight: FontWeight.w700)),
-                  ),
-                ),
-              ),
-            ],
           ],
         ),
       ),
@@ -518,15 +490,6 @@ class _PlayersSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Resolve each id in `game.playerIds`, taking three identity types
-    // into account:
-    //   * `'me'`         — the host slot (legacy local id). Use the
-    //                      embedded hostSnapshot when available so non-host
-    //                      viewers see the right person; otherwise only
-    //                      use kMe if *we* are the local host.
-    //   * our own uid    — the joiner viewing their own slot. Use kMe.
-    //   * any other uid  — look up via kRemotePlayers (populated by the
-    //                      host's request listener).
     final myUid = IdentityService.instance.cached;
     final amLocalHost = store.hostedGames.any((g) => g.id == game.id);
     // List of (player, isHost, isMe) records so the row can correctly
@@ -536,14 +499,7 @@ class _PlayersSection extends StatelessWidget {
     for (final id in game.playerIds) {
       final isHostSlot = id == game.hostId;
       final isMeSlot = id == myUid;
-      Player? p;
-      if (isHostSlot) {
-        p = game.hostSnapshot ?? (amLocalHost ? store.currentUser.value : null);
-      } else if (isMeSlot) {
-        p = store.currentUser.value;
-      } else {
-        p = playerById(id);
-      }
+      final p = _playerInGame(game, id, store);
       if (p != null) {
         rows.add((uid: isHostSlot ? game.hostUid : id, player: p, isHost: isHostSlot, isMe: isMeSlot || (isHostSlot && amLocalHost)));
       }
@@ -1124,6 +1080,10 @@ class _EditGameSheetState extends State<_EditGameSheet> {
   late TimeOfDay _time;
   late int _duration;
   late int _spots;
+  /// The host and everyone approved, who keep their places through an edit.
+  late final int _joined = widget.game.playerIds.length.clamp(1, 4);
+  int get _players => _spots + _joined;
+  int get _minSpots => _joined > 1 ? 0 : 1;
   late String _vibe;
   late bool _autoApprove;
   late TextEditingController _totalCtrl;
@@ -1157,7 +1117,7 @@ class _EditGameSheetState extends State<_EditGameSheet> {
     _duration = int.tryParse(
             RegExp(r'\d+').firstMatch(g.duration)?.group(0) ?? '') ??
         60;
-    _spots = g.spots > 0 ? g.spots : 1;
+    _spots = g.spots.clamp(_minSpots, 4 - _joined);
     _vibe = _vibes.firstWhere(
       (v) => v.toLowerCase() == g.vibe.toLowerCase(),
       orElse: () => 'Social',
@@ -1206,9 +1166,7 @@ class _EditGameSheetState extends State<_EditGameSheet> {
 
   int get _pricePerHead {
     final t = int.tryParse(_totalCtrl.text) ?? 0;
-    final heads = _spots + 1;
-    if (heads == 0) return 0;
-    return (t / heads).ceil();
+    return (t / _players).ceil();
   }
 
   Future<void> _save() async {
@@ -1259,7 +1217,7 @@ class _EditGameSheetState extends State<_EditGameSheet> {
       time: _formatTime(_time),
       duration: '$_duration min',
       spots: _spots,
-      total: _spots + 1,
+      total: _players,
       vibe: _vibe,
       autoApprove: _autoApprove,
       price: _pricePerHead,
@@ -1440,14 +1398,14 @@ class _EditGameSheetState extends State<_EditGameSheet> {
                     ),
                     const SizedBox(height: 18),
 
-                    _label('Open spots (excluding you)'),
+                    _label(_joined > 1 ? 'Open spots (excluding who\'s in)' : 'Open spots (excluding you)'),
                     const SizedBox(height: 8),
                     Row(
                       children: [
                         _StepBtn(
                           icon: Icons.remove_rounded,
                           onTap: () {
-                            if (_spots > 1) setState(() => _spots--);
+                            if (_spots > _minSpots) setState(() => _spots--);
                           },
                         ),
                         const SizedBox(width: 18),
@@ -1456,11 +1414,11 @@ class _EditGameSheetState extends State<_EditGameSheet> {
                         _StepBtn(
                           icon: Icons.add_rounded,
                           onTap: () {
-                            if (_spots < 3) setState(() => _spots++);
+                            if (_players < 4) setState(() => _spots++);
                           },
                         ),
                         const SizedBox(width: 14),
-                        Text('${_spots + 1} players total',
+                        Text('$_players players total',
                             style: AppFonts.body(12, color: AppColors.ink.withOpacity(0.55))),
                       ],
                     ),
@@ -1502,7 +1460,7 @@ class _EditGameSheetState extends State<_EditGameSheet> {
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
-                          'Rs $_pricePerHead per head · ${_spots + 1} players',
+                          'Rs $_pricePerHead per head · $_players players',
                           style: AppFonts.body(12, color: AppColors.ink, weight: FontWeight.w600),
                         ),
                       ),

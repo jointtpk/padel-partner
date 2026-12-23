@@ -103,7 +103,7 @@ Everything global lives on `AppController` (`lib/app/controllers/app_controller.
 | `hostedGames`     | `RxList<Game>`                     | Games this user has hosted                          |
 | `remoteGames`     | `RxList<Game>`                     | Live feed of all published games (Firestore stream) |
 | `subscription`    | `Rx<Subscription>`                 | Trial / Pro plan state                              |
-| `courtPositions`  | `RxMap<String, Map<String, int>>`  | gameId → (uid → slot 0..3) — host-assigned line-up  |
+| `courtPositions`  | `RxMap<String, Map<String, int>>`  | Line-ups arranged on this phone, shown before they sync |
 
 UI reads via `Obx(() => …)` which auto-rebuilds when any read Rx changes.
 
@@ -201,7 +201,6 @@ return kRemotePlayers[uid]                  (populated by listeners)
   HostController.publish()
     → AppController.addHostedGame(game)
       → adds to hostedGames + bookings (status='hosting')
-      → setCourtPosition(gameId, hostId, 0)   # pre-place host on slot 0
       → GameSyncService.publishGame(stamped)  # writes games/{id}
         → ever<List<Game>> persists to StateStorage
 
@@ -227,6 +226,10 @@ return kRemotePlayers[uid]                  (populated by listeners)
       → requests[gameId] updated
     → Requests screen + Home badge rebuild
 ```
+
+### Line-up on the court
+
+`lineUpOf(game)` (`core/models/line_up.dart`) gives everyone in `playerIds` a place, so the host and approved players show on every phone without any extra data. When the host moves someone, `setCourtPosition` saves the arrangement to `games/{id}.positions` (player id → 0..3) in a write of its own. If the live database rules don't allow `positions` yet, only that write is refused, and other phones keep showing the joining order.
 
 ### Host approves
 
