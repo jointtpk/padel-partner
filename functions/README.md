@@ -9,6 +9,7 @@ Cloud Functions that do what the app can't be trusted to do itself: check sign-i
 | `requestSignInCode` | Emails a 6-digit code. Limits: 10 a day per email, 40 an hour per address, 500 an hour in total |
 | `verifySignInCode` | Checks it (5 tries, 10 minutes, one use) and signs in |
 | `createGame`, `requestToJoin`, `startChat` | Apply the free limits: host 2, join 4, start 5 chats per calendar month, Pakistan time |
+| `searchPlaces`, `placeLocation` | Google Maps search when hosting. Limits per hour: 200 searches and 60 picks a player, 3,000 and 1,000 in total |
 | `verifyPurchase` | Checks a purchase with the store and links it to one account |
 | `appStoreNotifications`, `playNotifications` | Renewals, cancellations and refunds |
 | `claimCoupon` | Gives 14 days of Pro for a coupon. Once per person, 10 tries an hour |
@@ -59,6 +60,7 @@ The order matters: the current app stops working once the new rules are publishe
    firebase functions:secrets:set CODE_SECRET --config firebase.server.json
    ```
 4. **Permissions.** The functions run as `97454348674-compute@developer.gserviceaccount.com`. In this project only, give it Cloud Build Service Account, Cloud Datastore User, Firebase Authentication Admin, and Service Account Token Creator on itself. Without the last one, correct codes fail.
+   For the court search, also enable **Places API (New)** in this project. The server signs in to it as itself, so it needs no API key.
 5. **Google Play.** Enable the Google Play Android Developer API, invite the same service account in Play Console with permission to view financial data and manage orders, and point real-time developer notifications at the `play-billing` topic. Let `google-play-developer-notifications@system.gserviceaccount.com` publish to it.
 6. **App Store.** In App Store Connect, set the version 2 server notification address, for production and sandbox, to the `appStoreNotifications` URL.
 7. **Deploy the server** with the project's own Firebase tool on Node 22. The one installed on the Mac carries an older Node and fails. `--force` accepts that failed Google Play notifications are retried.

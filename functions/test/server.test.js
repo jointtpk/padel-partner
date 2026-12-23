@@ -8,6 +8,7 @@ import { deleteAccount } from '../src/account.js';
 import { requestCode, verifyCode } from '../src/auth.js';
 import { claimCoupon, createCoupon, listCoupons, stopCoupon } from '../src/coupons.js';
 import { createGame, requestToJoin, startChat } from '../src/games.js';
+import { placeLocation, searchPlaces } from '../src/places.js';
 import { applyPurchase } from '../src/purchases.js';
 import { sha256 } from '../src/shared.js';
 
@@ -203,6 +204,58 @@ describe('free limits', () => {
     await assert.rejects(createGame(ctx, await player('b'), game('g')), status('already-exists'));
     await assert.rejects(createGame(ctx, uid, { ...game('a/b') }), status('invalid-argument'));
     await assert.rejects(requestToJoin(ctx, uid, { gameId: 'g' }), status('failed-precondition'));
+  });
+});
+
+describe('place search', () => {
+  const session = 'a'.repeat(32);
+  const google = (reply) => {
+    const calls = [];
+    return { calls, request: async (o) => { calls.push(o); if (reply instanceof Error) throw reply; return reply; } };
+  };
+  const prediction = { placeId: 'p1', text: { text: 'Padel Up, Karachi' },
+    structuredFormat: { mainText: { text: 'Padel Up' }, secondaryText: { text: 'Karachi' } } };
+
+  test('returns suggestions in Pakistan, near the given point', async () => {
+    const g = google({ suggestions: [{ placePrediction: prediction }, { queryPrediction: {} }] });
+    const r = await searchPlaces({ db, now, request: g.request }, 'u1',
+      { input: ' padel ', session, lat: 24.86, lng: 67 });
+    assert.deepEqual(r, { places: [{ id: 'p1', name: 'Padel Up', address: 'Karachi' }] });
+    assert.equal(g.calls[0].data.input, 'padel');
+    assert.deepEqual(g.calls[0].data.includedRegionCodes, ['pk']);
+    assert.deepEqual(g.calls[0].data.locationBias.circle.center, { latitude: 24.86, longitude: 67 });
+  });
+
+  test('short searches cost nothing and bad input is refused', async () => {
+    const g = google({});
+    const c = { db, now, request: g.request };
+    assert.deepEqual(await searchPlaces(c, 'u1', { input: 'pa', session }), { places: [] });
+    assert.deepEqual(await searchPlaces(c, 'u1', { input: 'nothing', session }), { places: [] });
+    assert.equal(g.calls.length, 1);
+    await assert.rejects(searchPlaces(c, 'u1', { input: 'x'.repeat(101), session }), status('invalid-argument'));
+    await assert.rejects(searchPlaces(c, 'u1', { input: 'padel', session: 'a&b' }), status('invalid-argument'));
+    await assert.rejects(placeLocation(c, 'u1', { id: '../x', session }), status('invalid-argument'));
+    assert.equal(g.calls.length, 1);
+  });
+
+  test('one player cannot run up the Google bill', async () => {
+    const g = google({});
+    const c = { db, now, request: g.request };
+    await db.doc(`rateLimits/${sha256('places:u1')}`).set(
+      { count: 200, expiresAt: new Date(now.getTime() + 1000) });
+    await assert.rejects(searchPlaces(c, 'u1', { input: 'padel', session }), reason('rate_limit'));
+    await searchPlaces(c, 'u2', { input: 'padel', session });
+    assert.equal(g.calls.length, 1);
+  });
+
+  test('finds where a place is, and hides Google errors', async () => {
+    const g = google({ location: { latitude: 24.8, longitude: 67.1 } });
+    assert.deepEqual(await placeLocation({ db, now, request: g.request }, 'u1', { id: 'p1', session }),
+      { lat: 24.8, lng: 67.1 });
+    assert.match(g.calls[0].url, /places\/p1\?sessionToken=a{32}$/);
+    const broken = google(Object.assign(new Error('secret detail'), { response: { status: 403 } }));
+    await assert.rejects(placeLocation({ db, now, request: broken.request }, 'u1', { id: 'p1', session }),
+      (e) => e.code === 'unavailable' && !e.message.includes('secret'));
   });
 });
 

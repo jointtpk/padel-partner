@@ -11,6 +11,7 @@ import '../../core/mock_data.dart';
 import '../../core/models/game.dart';
 import '../../app/controllers/app_controller.dart';
 import '../../app/routes.dart' show Routes;
+import 'court_location_picker.dart';
 
 // ─── Controller ───────────────────────────────────────────────────────────────
 
@@ -62,6 +63,15 @@ class HostController extends GetxController {
     final heads = spots.value + 1; // open spots + host
     if (heads == 0) return 0;
     return (t / heads).ceil();
+  }
+
+  void pickLocation(PickedLocation picked) {
+    pin.value = picked.position;
+    // Saves typing it again, but never replaces what the host wrote.
+    if (picked.name != null && clubCtrl.text.trim().isEmpty) {
+      clubCtrl.text = picked.name!;
+      club.value = picked.name!;
+    }
   }
 
   // Validation
@@ -373,44 +383,12 @@ class _Step1Court extends StatelessWidget {
           const SizedBox(height: 20),
           _SectionLabel('Pin location (optional)'),
           const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: SizedBox(
-              height: 200,
-              child: Obx(() {
-                final p = ctrl.pin.value;
-                return GoogleMap(
-                  initialCameraPosition: const CameraPosition(
-                    target: LatLng(24.8607, 67.0011), // Karachi
-                    zoom: 11,
-                  ),
-                  onTap: (latLng) => ctrl.pin.value = latLng,
-                  markers: p == null
-                      ? const {}
-                      : {
-                          Marker(
-                            markerId: const MarkerId('host-pin'),
-                            position: p,
-                          ),
-                        },
-                  myLocationButtonEnabled: false,
-                  zoomControlsEnabled: false,
-                  mapToolbarEnabled: false,
-                  compassEnabled: false,
-                );
-              }),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Obx(() {
-            final p = ctrl.pin.value;
-            return Text(
-              p == null
-                  ? 'Tap on the map to drop a pin (optional)'
-                  : 'Pinned at ${p.latitude.toStringAsFixed(5)}, ${p.longitude.toStringAsFixed(5)}',
-              style: AppFonts.mono(10, color: Colors.white.withOpacity(0.45), letterSpacing: 0.2),
-            );
-          }),
+          Obx(() => CourtLocationField(
+            city: ctrl.city.value,
+            pin: ctrl.pin.value,
+            onPicked: ctrl.pickLocation,
+            onCleared: () => ctrl.pin.value = null,
+          )),
 
           const SizedBox(height: 14),
           _SectionLabel('Or paste a Google Maps link (optional)'),
