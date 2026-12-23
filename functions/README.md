@@ -42,7 +42,7 @@ flutter run --dart-define=FIREBASE_EMULATORS=true
 The order matters: the current app stops working once the new rules are published, and the new app needs the server.
 
 1. **Billing.** Turn on the pay-as-you-go (Blaze) plan for `padelpartner-74b7d` and set a budget alert.
-2. **EmailJS.** In Account → Security, allow non-browser use and require the private key. Change the template's text from 4-digit to 6-digit if it says so. Old app versions can't send codes after this.
+2. **EmailJS.** In Account → Security, allow non-browser use and copy the private key. Don't require the key yet: old app versions can't send codes once it is required. The template must not say 4-digit.
 3. **Secrets.** Each command asks for the value. Never put them in this repository, which is public.
    - `CODE_SECRET`: a long random text
    - `EMAILJS_PRIVATE_KEY`: from EmailJS
@@ -61,6 +61,6 @@ The order matters: the current app stops working once the new rules are publishe
    ```bash
    firebase deploy --config firebase.server.json --only firestore:rules
    ```
-9. **Turn off anonymous sign-in** in Firebase Authentication.
+9. **Close the old way in.** Turn off anonymous sign-in in Firebase Authentication, and make EmailJS require the private key.
 10. **Check with real purchases:** buy, renew, cancel and refund with a sandbox tester on iPhone and a licence tester on Android.
 11. Turn the reviewer login off when it's no longer needed.
