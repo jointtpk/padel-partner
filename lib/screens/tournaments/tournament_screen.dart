@@ -13,6 +13,7 @@ import '../../core/services/tournament_service.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/circle_icon_button.dart';
 import '../../core/widgets/safety_menu.dart';
+import '../../core/widgets/share_origin.dart';
 import '../../core/widgets/verified_tick.dart';
 import 'tournament_play.dart';
 import 'tournament_widgets.dart';
@@ -64,10 +65,12 @@ class _TournamentScreenState extends State<TournamentScreen> {
       title: t.details.name,
       subtitle: '${t.statusLabel(DateTime.now())} · ${t.details.dates}',
       actions: [
-        CircleIconButton(
-          icon: Icons.ios_share_rounded,
-          label: 'Share tournament',
-          onTap: () => shareTournament(t, isOrganiser: isOrganiser),
+        Builder(
+          builder: (button) => CircleIconButton(
+            icon: Icons.ios_share_rounded,
+            label: 'Share tournament',
+            onTap: () => shareTournament(button, t, isOrganiser: isOrganiser),
+          ),
         ),
         if (!isOrganiser)
           SafetyMenuButton(
@@ -120,16 +123,17 @@ class _TournamentScreenState extends State<TournamentScreen> {
 }
 
 /// Shares a link. For an invite-only tournament the organiser's link also
-/// lets people enter.
-Future<void> shareTournament(Tournament t, {required bool isOrganiser}) async {
+/// lets people enter. [button] is the context of what was tapped.
+Future<void> shareTournament(BuildContext button, Tournament t, {required bool isOrganiser}) async {
   try {
+    final origin = shareOrigin(button);
     final code = isOrganiser && t.details.inviteOnly && t.status == 'registration'
         ? await TournamentService.instance.inviteCode(t.id)
         : null;
     final url = DeepLinkService.tournamentUrl(t.id, code: code);
     final canEnter = t.isOpenAt(DateTime.now()) && !t.isFull &&
         (code != null || !t.details.inviteOnly);
-    await Share.share([
+    await Share.share(sharePositionOrigin: origin, [
       '${t.details.name}, a padel tournament',
       '',
       t.details.place,
@@ -502,8 +506,11 @@ class _InviteFormState extends State<_InviteForm> {
         },
       ),
       const SizedBox(height: 6),
-      ActionButton('Share the link', icon: Icons.ios_share_rounded, primary: false,
-          onPressed: () => shareTournament(t, isOrganiser: true)),
+      Builder(
+        builder: (button) => ActionButton('Share the link',
+            icon: Icons.ios_share_rounded, primary: false,
+            onPressed: () => shareTournament(button, t, isOrganiser: true)),
+      ),
       const SizedBox(height: 18),
       Text(friends.isEmpty ? 'Friends you add in the app can be invited here too.' : 'Invite friends',
           style: AppFonts.body(13, weight: FontWeight.w600)),
