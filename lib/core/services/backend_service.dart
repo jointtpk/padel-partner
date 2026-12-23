@@ -62,6 +62,12 @@ class BackendService {
   /// The plugin returns nested `Map<Object?, Object?>`.
   @visibleForTesting
   static Map<String, dynamic> deepMap(Object? value) => value is Map
-      ? value.map((k, v) => MapEntry('$k', v is Map ? deepMap(v) : v))
+      ? value.map((k, v) => MapEntry('$k', _deep(v)))
       : <String, dynamic>{};
+
+  static Object? _deep(Object? v) => switch (v) {
+        Map() => deepMap(v),
+        List() => [for (final x in v) _deep(x)],
+        _ => v,
+      };
 }

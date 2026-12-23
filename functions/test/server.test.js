@@ -6,6 +6,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { deleteAccount } from '../src/account.js';
 import { requestCode, verifyCode } from '../src/auth.js';
+import { claimCoupon, createCoupon, listCoupons, stopCoupon } from '../src/coupons.js';
 import { createGame, requestToJoin, startChat } from '../src/games.js';
 import { applyPurchase } from '../src/purchases.js';
 import { sha256 } from '../src/shared.js';
@@ -274,6 +275,112 @@ describe('purchases', () => {
     await assert.rejects(applyPurchase(ctx, buy({ productId: 'x' }), uid), status('invalid-argument'));
     assert.equal(await applyPurchase(ctx, buy({ id: 'never seen' })), null);
   });
+});
+
+describe('coupons', () => {
+  const owner = async () => {
+    const uid = await player('owner');
+    await db.doc(`entitlements/${uid}`).update({ owner: true });
+    return uid;
+  };
+  const coupon = async (over = {}) => createCoupon(ctx, await owner(),
+    { maxClaims: 5, expiresAt: now.getTime() + 60 * DAY, ...over });
+  const subscription = (days) => ({ platform: 'android', id: 's', productId: 'padel_pro_monthly',
+    expiresAt: new Date(now.getTime() + days * DAY), revoked: false, current: true, autoRenews: true });
+
+  test('gives 14 days of Pro that end by themselves', async () => {
+    const { code } = await coupon();
+    assert.match(code, /^[2-9A-HJ-NP-Z]{8}$/);
+    const uid = await player('p');
+    await endTrial(uid);
+    const r = await claimCoupon(ctx, uid, { code: ` ${code.slice(0, 4)}-${code.slice(4).toLowerCase()} ` });
+    assert.deepEqual([r.plan, r.expiresAt, r.couponEndsAt, r.autoRenews],
+      ['pro', now.getTime() + 14 * DAY, now.getTime() + 14 * DAY, false]);
+    for (let i = 0; i < 3; i++) await createGame(ctx, uid, game(`g${i}`));
+    assert.equal((await db.doc('games/g0').get()).data().hostSnapshot.isPro, true);
+    later(14 * DAY); // January, so a new month's allowance
+    for (let i = 0; i < 2; i++) await createGame(ctx, uid, game(`j${i}`));
+    assert.equal((await db.doc('games/j0').get()).data().hostSnapshot.isPro, false);
+    await assert.rejects(createGame(ctx, uid, game('j2')), reason('free_limit'));
+  });
+  test('works once per person, even with a new account or two taps at once', async () => {
+    const { code } = await coupon();
+    const uid = await player('p');
+    const taps = await Promise.allSettled([1, 2, 3].map(() => claimCoupon(ctx, uid, { code })));
+    assert.equal(taps.filter((t) => t.status === 'fulfilled').length, 1);
+    assert.equal((await db.doc(`coupons/${code}`).get()).data().claims, 1);
+    await deleteAccount(ctx, uid);
+    await assert.rejects(claimCoupon(ctx, await player('p'), { code }), reason('claimed'));
+  });
+  test('the limit on uses holds when players claim at the same moment', async () => {
+    const { code } = await coupon({ maxClaims: 2 });
+    const uids = [];
+    for (const n of ['a', 'b', 'c', 'd']) uids.push(await player(n));
+    const all = await Promise.allSettled(uids.map((u) => claimCoupon(ctx, u, { code })));
+    assert.equal(all.filter((t) => t.status === 'fulfilled').length, 2);
+    assert.ok(all.filter((t) => t.status === 'rejected').every((t) => t.reason.details.reason === 'used_up'));
+  });
+  test('expired, stopped and made-up codes are refused, and guessing is limited', async () => {
+    const uid = await player('p');
+    const boss = await owner();
+    const make = () => createCoupon(ctx, boss, { maxClaims: 5, expiresAt: now.getTime() + DAY });
+    const stopped = await make();
+    await stopCoupon(ctx, boss, { code: stopped.code });
+    await assert.rejects(claimCoupon(ctx, uid, { code: stopped.code }), reason('expired'));
+    const old = await make();
+    later(DAY);
+    await assert.rejects(claimCoupon(ctx, uid, { code: old.code }), reason('expired'));
+    for (const code of [undefined, {}, '', '../users/x', 'ABCDEFGH', 'A'.repeat(1e4), old.code + '2', 'x']) {
+      await assert.rejects(claimCoupon(ctx, uid, { code }), reason('unknown_coupon'));
+    }
+    await claimCoupon(ctx, uid, { code: (await make()).code });
+    await assert.rejects(claimCoupon(ctx, uid, { code: 'ABCDEFGH' }), reason('rate_limit'));
+  });
+  test('a coupon is not used up by someone who already has Pro', async () => {
+    const { code } = await coupon();
+    const uid = await player('p');
+    await applyPurchase(ctx, subscription(30), uid);
+    await assert.rejects(claimCoupon(ctx, uid, { code }), reason('already_pro'));
+    later(31 * DAY);
+    assert.equal((await claimCoupon(ctx, uid, { code })).plan, 'pro');
+  });
+  test('a subscription and a coupon do not cut each other short', async () => {
+    const { code } = await coupon();
+    const uid = await player('p');
+    await endTrial(uid);
+    const end = (await claimCoupon(ctx, uid, { code })).couponEndsAt;
+    const bought = subscription(30);
+    assert.equal((await applyPurchase(ctx, bought, uid)).expiresAt, bought.expiresAt.getTime());
+    const over = await applyPurchase(ctx, { ...bought, expiresAt: null });
+    assert.deepEqual([over.plan, over.expiresAt], ['pro', end]);
+    later(14 * DAY);
+    assert.equal((await applyPurchase(ctx, { ...bought, expiresAt: null })).plan, 'free');
+  });
+  test('only the owner can make, see or stop coupons, within limits', async () => {
+    const { code } = await coupon({ note: ' Launch ' });
+    const uid = await player('p');
+    for (const act of [createCoupon, listCoupons, stopCoupon]) {
+      await assert.rejects(act(ctx, uid, { code, maxClaims: 1, expiresAt: now.getTime() + DAY }), status('permission-denied'));
+    }
+    const { uid: boss } = await signIn('owner@example.com');
+    const [c] = (await listCoupons(ctx, boss)).coupons;
+    assert.deepEqual(c, { code, note: 'Launch', days: 14, claims: 0, maxClaims: 5,
+      expiresAt: now.getTime() + 60 * DAY, stopped: false });
+    const ok = { maxClaims: 1, expiresAt: now.getTime() + DAY };
+    for (const bad of [{ maxClaims: 0 }, { maxClaims: 1.5 }, { maxClaims: 10001 }, { maxClaims: '5' },
+      { expiresAt: now.getTime() }, { expiresAt: now.getTime() + 400 * DAY }, { expiresAt: null }, { note: 'x'.repeat(61) }]) {
+      await assert.rejects(createCoupon(ctx, boss, { ...ok, ...bad }), status('invalid-argument'), JSON.stringify(bad));
+    }
+  });
+});
+
+test('an App Store code shows an end date, not a renewal', async () => {
+  const uid = await player('p');
+  const t = { platform: 'ios', id: 'o', productId: 'padel_pro_monthly', revoked: false, current: false,
+    expiresAt: new Date(now.getTime() + 14 * DAY), offerCode: true };
+  assert.equal((await applyPurchase(ctx, t, uid)).autoRenews, false);
+  await applyPurchase(ctx, { ...t, autoRenews: true }); // Apple says it does renew
+  assert.equal((await applyPurchase(ctx, t, uid)).autoRenews, true);
 });
 
 test('deleting an account removes its data, and the trial does not restart', async () => {

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import {
-  Environment, SignedDataVerifier, VerificationException, VerificationStatus,
+  Environment, OfferType, SignedDataVerifier, VerificationException, VerificationStatus,
 } from '@apple/app-store-server-library';
 import { APP_ID } from './purchases.js';
 import { fail } from './shared.js';
@@ -44,6 +44,7 @@ export function appleVerifier({ roots = appleRoots, online = true } = {}) {
     revoked: t.revocationDate != null,
     autoRenews: renewal ? renewal.autoRenewStatus === 1 : undefined,
     accountUid: t.appAccountToken,
+    offerCode: t.offerType === OfferType.OFFER_CODE,
     current: false,
   });
 

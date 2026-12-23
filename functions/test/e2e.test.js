@@ -26,13 +26,16 @@ test('sign in with an emailed code, then use the server', async () => {
   assert.ok(idToken);
   assert.equal((await call('startChat', { otherUid: 'nobody' }, idToken)).status, 404);
   assert.equal((await call('verifyPurchase', { platform: 'ios', proof: 'fake' }, idToken)).status, 400);
+  assert.equal((await call('claimCoupon', { code: 'WRONG' }, idToken)).status, 404);
+  assert.equal((await call('listCoupons', {}, idToken)).status, 403);
   assert.equal((await call('deleteAccount', {}, idToken)).status, 200);
 });
 
 test('callers without a verified email are refused', async () => {
   const { idToken } = await identity('signUp', {}); // anonymous
   assert.ok(idToken);
-  for (const name of ['createGame', 'requestToJoin', 'startChat', 'deleteAccount', 'verifyPurchase']) {
+  for (const name of ['createGame', 'requestToJoin', 'startChat', 'deleteAccount', 'verifyPurchase',
+    'claimCoupon', 'createCoupon', 'listCoupons', 'stopCoupon']) {
     assert.equal((await call(name, {}, idToken)).status, 401, name);
     assert.equal((await call(name, {})).status, 401, name);
   }

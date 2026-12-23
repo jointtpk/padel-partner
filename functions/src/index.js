@@ -8,6 +8,7 @@ import { onMessagePublished } from 'firebase-functions/v2/pubsub';
 import { deleteAccount as removeAccount } from './account.js';
 import { appleVerifier } from './apple.js';
 import { requestCode, verifyCode } from './auth.js';
+import * as coupons from './coupons.js';
 import { sendCodeEmail } from './email.js';
 import * as games from './games.js';
 import { fetchSubscription } from './google.js';
@@ -97,6 +98,15 @@ export const verifyPurchase = signedIn(async (uid, { platform, proof }) => {
   else fail('invalid-argument', 'Invalid platform.');
   return applyPurchase(context(), purchase, uid);
 });
+
+/** data: { code } */
+export const claimCoupon = signedIn((uid, data) => coupons.claimCoupon(context(), uid, data));
+
+// For the owner only; coupons.js checks.
+/** data: { maxClaims, expiresAt: milliseconds since 1970, note? } */
+export const createCoupon = signedIn((uid, data) => coupons.createCoupon(context(), uid, data));
+export const listCoupons = signedIn((uid) => coupons.listCoupons(context(), uid));
+export const stopCoupon = signedIn((uid, data) => coupons.stopCoupon(context(), uid, data));
 
 /** App Store Server Notifications V2: renewals, cancellations and refunds. */
 export const appStoreNotifications = onRequest(async (req, res) => {

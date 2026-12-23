@@ -11,9 +11,17 @@ Cloud Functions that do what the app can't be trusted to do itself: check sign-i
 | `createGame`, `requestToJoin`, `startChat` | Apply the free limits: host 2, join 4, start 5 chats per calendar month, Pakistan time |
 | `verifyPurchase` | Checks a purchase with the store and links it to one account |
 | `appStoreNotifications`, `playNotifications` | Renewals, cancellations and refunds |
+| `claimCoupon` | Gives 14 days of Pro for a coupon. Once per person, 10 tries an hour |
+| `createCoupon`, `listCoupons`, `stopCoupon` | The owner's Coupons screen. Refused for everyone else |
 | `deleteAccount` | Deletes the account's data |
 
 How the limits count: cancelling a hosted game doesn't give it back. A join request counts when it is sent and is given back if the host declines or cancels. Replying in a chat someone else opened never counts. New accounts have no limits for 23 days.
+
+Pro is one date, `proExpiresAt` on `entitlements/{uid}`: the later of `storeExpiresAt` (subscription) and `couponEndsAt`. Check it only through `planOf` in `src/shared.js`.
+
+## Who can make coupons
+
+Accounts with `owner: true` on their `entitlements/{uid}` document. Nobody can set it from the app. In the Firebase console, open Firestore, find the `accounts` document with your email, copy its `uid`, then add the boolean field `owner` = `true` to `entitlements/{that uid}`. The app then shows Coupons in Profile, Settings. Deleting the account removes the right.
 
 ## Test locally
 
