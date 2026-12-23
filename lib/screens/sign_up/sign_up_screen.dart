@@ -9,6 +9,7 @@ import 'package:pinput/pinput.dart';
 
 import '../../app/routes.dart';
 import '../../core/legal_links.dart';
+import '../../core/proper_case.dart';
 import '../../core/theme/tokens.dart';
 import 'sign_up_controller.dart';
 
@@ -251,6 +252,7 @@ class _StepInfo extends StatelessWidget {
         _AppTextField(
           controller: ctrl.nameController,
           placeholder: 'Zara Ahmad',
+          properCase: true,
           onChanged: (_) => ctrl.step.refresh(),
         ),
         const SizedBox(height: 12),
@@ -609,6 +611,7 @@ class _StepProfile extends StatelessWidget {
             controller: ctrl.bioController,
             maxLines: 3,
             maxLength: 100,
+            textCapitalization: TextCapitalization.sentences,
             style: AppFonts.body(15, color: Colors.white),
             onChanged: (_) => ctrl.step.refresh(),
             decoration: InputDecoration(
@@ -769,18 +772,22 @@ class _AppTextField extends StatelessWidget {
     required this.placeholder,
     this.keyboardType,
     this.onChanged,
+    this.properCase = false,
   });
 
   final TextEditingController controller;
   final String placeholder;
   final TextInputType? keyboardType;
   final void Function(String)? onChanged;
+  final bool properCase;
 
   @override
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
       keyboardType: keyboardType,
+      textCapitalization: properCase ? TextCapitalization.words : TextCapitalization.none,
+      inputFormatters: [if (properCase) const ProperCaseFormatter()],
       style: AppFonts.body(15, color: Colors.white),
       onChanged: onChanged,
       decoration: InputDecoration(

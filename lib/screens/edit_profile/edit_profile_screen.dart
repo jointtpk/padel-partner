@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../app/controllers/app_controller.dart';
 import '../../core/widgets/circle_icon_button.dart';
+import '../../core/proper_case.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/avatar_widget.dart';
 
@@ -32,11 +33,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   void initState() {
     super.initState();
     final u = _store.currentUser.value;
-    _nameCtrl   = TextEditingController(text: u.name);
+    _nameCtrl   = TextEditingController(text: toProperCase(u.name));
     _handleCtrl = TextEditingController(text: u.handle.startsWith('@') ? u.handle.substring(1) : u.handle);
     _emailCtrl  = TextEditingController(text: u.email ?? '');
     _bioCtrl    = TextEditingController(text: u.bio ?? '');
-    _cityCtrl   = TextEditingController(text: u.city);
+    _cityCtrl   = TextEditingController(text: toProperCase(u.city));
     _photoPath  = u.photoPath;
   }
 
@@ -164,7 +165,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     const SizedBox(height: 28),
 
                     _Label('FULL NAME'),
-                    _Field(controller: _nameCtrl, hint: 'Your name'),
+                    _Field(controller: _nameCtrl, hint: 'Your name', properCase: true),
                     const SizedBox(height: 16),
 
                     _Label('USERNAME'),
@@ -184,7 +185,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     const SizedBox(height: 16),
 
                     _Label('CITY'),
-                    _Field(controller: _cityCtrl, hint: 'e.g. DHA Phase 6'),
+                    _Field(controller: _cityCtrl, hint: 'e.g. DHA Phase 6', properCase: true),
                     const SizedBox(height: 16),
 
                     _Label('BIO'),
@@ -193,6 +194,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       hint: '3.0 level · weekend hitter · big forehand.',
                       maxLines: 3,
                       maxLength: 100,
+                      capitalization: TextCapitalization.sentences,
                     ),
 
                     const SizedBox(height: 36),
@@ -305,9 +307,13 @@ class _Field extends StatelessWidget {
     this.prefix,
     this.formatters,
     this.enabled = true,
+    this.properCase = false,
+    this.capitalization = TextCapitalization.none,
   });
 
   final bool enabled;
+  final bool properCase;
+  final TextCapitalization capitalization;
 
   final TextEditingController controller;
   final String hint;
@@ -339,7 +345,8 @@ class _Field extends StatelessWidget {
               enabled: enabled,
               maxLines: maxLines,
               maxLength: maxLength,
-              inputFormatters: formatters,
+              textCapitalization: properCase ? TextCapitalization.words : capitalization,
+              inputFormatters: [...?formatters, if (properCase) const ProperCaseFormatter()],
               style: AppFonts.body(15, color: Colors.white),
               decoration: InputDecoration(
                 hintText: hint,

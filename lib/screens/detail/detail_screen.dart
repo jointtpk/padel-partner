@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../core/widgets/circle_icon_button.dart';
 import '../../core/services/plan_service.dart';
 import '../../core/widgets/plan_limit_sheet.dart';
+import '../../core/proper_case.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
 import '../../core/models/game.dart';
@@ -1133,7 +1134,7 @@ class _EditGameSheetState extends State<_EditGameSheet> {
   void initState() {
     super.initState();
     final g = widget.game;
-    _clubCtrl = TextEditingController(text: g.club);
+    _clubCtrl = TextEditingController(text: toProperCase(g.club));
     _city = kPkCities.firstWhere(
       (c) => c.toLowerCase() == _detectCity(g).toLowerCase(),
       orElse: () => kPkCities.first,
@@ -1143,7 +1144,7 @@ class _EditGameSheetState extends State<_EditGameSheet> {
       orElse: () => g.area,
     );
     final parts = g.court.split(' · ');
-    _courtNameCtrl = TextEditingController(text: parts.first);
+    _courtNameCtrl = TextEditingController(text: toProperCase(parts.first));
     _courtType = _courtTypes.firstWhere(
       (t) => parts.length > 1 && parts[1].toLowerCase() == t.toLowerCase(),
       orElse: () => g.weather.toLowerCase() == 'indoor' ? 'Indoor' : 'Outdoor',
@@ -1753,6 +1754,8 @@ class _SheetText extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
+      textCapitalization: TextCapitalization.words,
+      inputFormatters: const [ProperCaseFormatter()],
       style: AppFonts.body(14, color: AppColors.ink),
       decoration: InputDecoration(
         hintText: hint,
