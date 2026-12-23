@@ -1,6 +1,8 @@
-/* Paste the public store links here when the app is live.
- * While a link is empty, its button says "Coming soon" and is not clickable. */
+/* The app's public store pages. While `live` is false, the button explains that
+ * the app isn't in that store yet. Set it to true once the page is public. */
 window.PADEL_PARTNER = {
-  appStoreUrl: '',
-  playStoreUrl: '',
+  stores: {
+    apple: { name: 'the App Store', live: false, url: 'https://apps.apple.com/app/id6850622308' },
+    google: { name: 'Google Play', live: false, url: 'https://play.google.com/store/apps/details?id=pk.jointt.padelpartner' },
+  },
 };

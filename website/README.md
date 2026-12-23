@@ -9,7 +9,7 @@ A plain HTML, CSS and JavaScript site. There is nothing to install or build: ope
 | `delete-account.html` | Account deletion page (Google Play asks for this link) |
 | `support.html` | Help and contact |
 | `g.html` | Opens shared game links (`/g/<id>`) in the app |
-| `js/config.js` | **App Store and Google Play links. Paste them here at launch.** |
+| `js/config.js` | **App Store and Google Play links. Set `live` to true for each store at launch.** |
 | `js/scene.js` | The 3D court, rackets and ball. `p` (0 to 1) is the scroll position |
 | `js/site.js` | Menu, filters, cost slider and scroll handling |
 | `css/site.css` | All styles. Colours match `lib/core/theme/tokens.dart` |
@@ -17,7 +17,7 @@ A plain HTML, CSS and JavaScript site. There is nothing to install or build: ope
 ## Before launch
 
 1. Have someone qualified check the privacy policy and terms.
-2. Paste the store links into `js/config.js`.
+2. In `js/config.js`, set `live` to true for each store once its page is public.
 
 ## Going live on Firebase Hosting
 
@@ -31,3 +31,4 @@ This replaces the pages served from `public/` before.
 
 - Visitors who ask their device for less motion, save data, or lack WebGL see still pictures instead of the 3D rally.
 - Fonts and three.js are stored here, so the site calls no other servers and sets no cookies. Their licences are next to the files.
+- `img/app-store.svg` and `img/google-play.png` are Apple's and Google's own badges. Don't change them, keep a quarter of their height clear around them, and put the App Store first.

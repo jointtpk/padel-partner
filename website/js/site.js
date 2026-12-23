@@ -17,18 +17,19 @@
     document.addEventListener('click', (e) => { if (!head.contains(e.target)) open(false); });
   }
 
-  /* ---------- store buttons: live once js/config.js has the links ---------- */
-  const links = window.PADEL_PARTNER || {};
-  let live = 0;
+  /* ---------- store buttons: links once js/config.js says a store is live ---------- */
+  const { stores } = window.PADEL_PARTNER, note = $('[data-until-live]');
   $$('[data-store]').forEach((el) => {
-    const url = links[el.dataset.store];
-    if (!/^https:\/\//.test(url || '')) return;
+    const store = stores[el.dataset.store];
+    if (!store.live) {
+      el.addEventListener('click', () => { note.textContent = `Padel Partner isn’t on ${store.name} yet. This button will open it there at launch.`; });
+      return;
+    }
     const a = document.createElement('a');
-    a.className = el.className; a.href = url; a.append(...el.childNodes);
-    const small = $('small', a); if (small) small.textContent = 'Get it on the';
-    el.replaceWith(a); live++;
+    a.className = el.className; a.href = store.url; a.append(...el.childNodes);
+    el.replaceWith(a);
   });
-  if (live) $$('[data-until-live]').forEach((el) => { el.hidden = true; });
+  if (note && Object.values(stores).every((s) => s.live)) note.hidden = true;
 
   /* ---------- browse demo ---------- */
   const list = $('.browse #games');

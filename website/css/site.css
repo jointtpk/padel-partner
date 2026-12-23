@@ -239,14 +239,11 @@ details p { padding: 0 40px 24px 0; max-width: 60ch; color: var(--muted); }
 
 /* ---------- get the app ---------- */
 .get { background: linear-gradient(#2f5af2, var(--blue-700) 70%); color: #fff; padding-block: clamp(56px, 7vw, 96px); overflow: clip; }
-.get img { width: min(100%, 540px); margin-inline: auto; }
-.stores { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
-.store { display: flex; align-items: center; gap: 14px; min-height: 68px; min-width: 226px; padding: 10px 24px 10px 20px; border-radius: 18px; background: var(--ink); color: #fff; text-decoration: none; line-height: 1.2; font-size: .9rem; }
-.store b { display: block; font: 400 1.18rem/1.25 var(--display); }
-.store svg { width: 30px; height: 30px; flex: none; }
-a.store { transition: transform var(--fast), background-color var(--fast); }
-a.store:hover { background: var(--blue-900); }
-a.store:active { transform: scale(.98); }
+.get .wrap > img { width: min(100%, 540px); margin-inline: auto; }
+.stores { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 32px; }
+.store { padding: 0; border: 0; border-radius: 9px; background: none; cursor: pointer; transition: opacity var(--fast); }
+.store img { display: block; width: auto; height: 56px; margin: 0; }
+.store:hover { opacity: .85; }
 .get .note { margin-top: 18px; }
 
 /* ---------- footer ---------- */
@@ -294,7 +291,7 @@ a.store:active { transform: scale(.98); }
     .stairs li { animation: climb linear both; animation-timeline: view(); animation-range: entry 0% entry 90%; }
     @keyframes climb { from { transform: translateY(calc(30px + var(--i) * 26px)); } }
     .levels { overflow: clip; }
-    .get img { animation: turn linear both; animation-timeline: view(); animation-range: entry 0% cover 50%; }
+    .get .wrap > img { animation: turn linear both; animation-timeline: view(); animation-range: entry 0% cover 50%; }
     @keyframes turn { from { transform: rotate(-12deg) scale(.9); } }
   }
 }
@@ -303,7 +300,7 @@ a.store:active { transform: scale(.98); }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 @media (max-width: 760px) { .levels .stairs li { animation: none; } }
-.center .stores { justify-content: center; margin-top: 16px; text-align: left; }
+.center .stores { justify-content: center; margin: 16px 0 12px; }
 /* phones held sideways */
 @media (max-height: 520px) {
   .intro { gap: 12px; padding-block: calc(var(--head) + 4px) 16px; }
