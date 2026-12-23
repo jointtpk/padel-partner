@@ -251,6 +251,17 @@ test('deleting an account removes own tournaments and the name from others', asy
   assert.equal((await db.collection('tournamentCodes').get()).size, 0);
 });
 
+test('deleting an account clears it from lists of removed players', async () => {
+  await create();
+  for (const p of ['p1', 'p2']) {
+    await player(p);
+    await act(p, 'enter', { partnerName: 'Z' });
+    await act('boss', 'removeTeam', { teamId: (await read()).teams[0].id });
+  }
+  await deleteAccount(ctx, 'p1');
+  assert.deepEqual((await read('tournaments/cup/private/organiser')).removedUids, ['p2']);
+});
+
 test('unknown actions are refused', async () => {
   for (const action of [undefined, 'toString', '__proto__']) {
     await assert.rejects(act('boss', action), status('invalid-argument'));

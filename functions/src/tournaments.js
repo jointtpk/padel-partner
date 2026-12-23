@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import { FieldValue } from 'firebase-admin/firestore';
 import {
   makeDraw as drawFor, minutesOf, PAKISTAN_OFFSET, schedule, standingsOf,
 } from './draw.js';
@@ -480,8 +481,8 @@ export async function forgetPlayer({ db }, uid) {
   }
   const followed = await db.collection('tournaments').where('memberUids', 'array-contains', uid).get();
   await Promise.all(followed.docs.map((d) => db.runTransaction(async (tx) => {
-    const { doc, secret } = refs(db, d.id);
-    const [snapshot, hidden] = await tx.getAll(doc, secret);
+    const { doc } = refs(db, d.id);
+    const snapshot = await tx.get(doc);
     if (!snapshot.exists) return;
     const t = snapshot.data();
     tx.update(doc, {
@@ -492,6 +493,8 @@ export async function forgetPlayer({ db }, uid) {
         players: team.players.map((p) => (p.uid === uid ? { uid: null, name: 'Former player' } : p)),
       })),
     });
-    tx.update(secret, { removedUids: hidden.data().removedUids.filter((x) => x !== uid) });
   })));
+  // Separate, because a team the organiser removed no longer follows the tournament.
+  const removed = await db.collectionGroup('private').where('removedUids', 'array-contains', uid).get();
+  await Promise.all(removed.docs.map((d) => d.ref.update({ removedUids: FieldValue.arrayRemove(uid) })));
 }

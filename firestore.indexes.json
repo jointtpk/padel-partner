@@ -19,6 +19,13 @@
   ],
   "fieldOverrides": [
     {
+      "collectionGroup": "private",
+      "fieldPath": "removedUids",
+      "indexes": [
+        { "arrayConfig": "CONTAINS", "queryScope": "COLLECTION_GROUP" }
+      ]
+    },
+    {
       "collectionGroup": "messages",
       "fieldPath": "fromUid",
       "indexes": [
