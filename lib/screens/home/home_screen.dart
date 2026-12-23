@@ -3,7 +3,6 @@ import 'package:get/get.dart';
 
 import '../../app/controllers/app_controller.dart';
 import '../../app/routes.dart';
-import '../../core/mock_data.dart';
 import '../../core/models/game.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/ad_banner.dart';
@@ -444,7 +443,7 @@ class _UpcomingCard extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      _AvatarStack(playerIds: g.playerIds, total: g.total, dark: isDark),
+                      _AvatarStack(game: g, total: g.total, dark: isDark),
                       const Spacer(),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
@@ -497,8 +496,8 @@ class _UpcomingCard extends StatelessWidget {
 }
 
 class _AvatarStack extends StatelessWidget {
-  const _AvatarStack({required this.playerIds, required this.total, required this.dark});
-  final List<String> playerIds;
+  const _AvatarStack({required this.game, required this.total, required this.dark});
+  final Game game;
   final int total;
   final bool dark;
 
@@ -509,8 +508,9 @@ class _AvatarStack extends StatelessWidget {
       width: (total * 22 + 4).toDouble(),
       child: Stack(
         children: List.generate(total, (i) {
-          final pid = i < playerIds.length ? playerIds[i] : null;
-          final p = pid != null ? playerById(pid) : null;
+          final p = i < game.playerIds.length
+              ? lineUpPlayer(game, game.playerIds[i])
+              : null;
           return Positioned(
             left: (i * 18).toDouble(),
             child: Container(
