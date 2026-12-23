@@ -1,25 +1,36 @@
-# Pro subscription: what has to happen before it can be sold
+# Pro subscription
 
 Checked against the code on 23 December 2026.
 
-## Problems
+## What the owner decided
 
-1. **Pro unlocks only the gold tick.** The Pro screen promises unlimited joins, hosting and messages, priority matching and full stats, but free players already have no limits. Priority matching doesn't exist.
-2. **Pro is forgotten on restart.** The app starts every session as a trial and doesn't check the store, so a paying player has to tap Restore purchases each time.
-3. **The yearly plan can't be bought.** The Annual switch shows Rs 960, but the button always buys the monthly plan at Rs 100.
-4. **The free trial isn't real.** It always says 23 days left and never ends.
-5. **Prices are typed into the app** instead of coming from the store.
-6. **On iPhone, the payment sheet says Google Play.**
-7. **Purchases aren't verified on a server.** Listed as a TODO in `billing_service.dart`.
+- Free plan: host 2 games, join 4 games and start 5 new chats per calendar month.
+- Pro removes those limits and adds the gold tick.
+- Introductory prices: Rs 100 a month or Rs 960 a year.
+- New accounts have no limits for their first 23 days.
 
-## Store setup, once those are fixed
+## How the 23 days work
 
-| Field | Value |
-|---|---|
-| Product ID, both stores | `padel_pro_monthly` |
-| Name | Padel Partner Pro |
-| Period | 1 month, renews automatically |
-| Price | Rs 100 a month (owner to confirm) |
-| App Store subscription group | Padel Partner Pro |
+Apple only offers fixed free-trial lengths (3 days, 1 or 2 weeks, 1, 2, 3 or 6 months, 1 year), so 23 days can't be set up as a store trial. The app gives them itself: no payment method is asked for, nothing is charged, and the account then moves to the free plan. Don't call it a free trial of the subscription in the listings. Apple's rules don't say whether an app may do this, so if review objects, switch to a 1-month store trial.
 
-The owner also has to accept Apple's Paid Apps agreement and set up tax and bank details in both stores.
+## Not promised any more
+
+- Priority matching: it doesn't exist.
+- Full stats and history: match results are never recorded, so there is nothing to sell yet.
+
+## Still needed before Pro can be sold
+
+1. Purchase checks on a server. Until then `entitlement_service.dart` is a placeholder that never unlocks Pro. **Don't make the products available in the stores before the real one ships**, or players would pay and get nothing.
+2. The server also has to enforce the monthly limits and set the end of the 23 days. The app only counts on the phone, so reinstalling resets it.
+3. Paid Apps agreement, bank and tax details in App Store Connect, and a payments profile in Play Console.
+4. The products below in both stores.
+
+| Field | Monthly | Yearly |
+|---|---|---|
+| Product ID, both stores | `padel_pro_monthly` | `padel_pro_annual` |
+| Name | Padel Partner Pro, monthly | Padel Partner Pro, yearly |
+| Renews | Every month | Every year |
+| Price in Pakistan | Rs 100 | Rs 960 |
+| App Store subscription group | Padel Partner Pro | Padel Partner Pro |
+
+The app shows whatever price the store returns.

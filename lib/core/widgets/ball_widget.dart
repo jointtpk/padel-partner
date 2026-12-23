@@ -17,7 +17,7 @@ class BallWidget extends StatelessWidget {
         shape: BoxShape.circle,
         gradient: const RadialGradient(
           center: Alignment(-0.36, -0.44),
-          colors: [Color(0xFFF2FF7A), AppColors.ball, AppColors.ballDeep],
+          colors: [AppColors.ballSoft, AppColors.ball, AppColors.ballDeep],
           stops: [0.0, 0.38, 1.0],
         ),
         boxShadow: glow

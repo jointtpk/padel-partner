@@ -51,6 +51,8 @@
 	<string>The map for choosing a court includes location features. Padel Partner does not use or store your location.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Padel Partner needs access to your photos so you can choose a profile picture.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Padel Partner saves a game's picture to your photos when you choose Save Image.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>The photo picker includes a camera option. Padel Partner only uses photos you choose from your library.</string>
 	<key>CFBundleURLTypes</key>

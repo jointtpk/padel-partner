@@ -36,17 +36,16 @@ lib/
 │   │
 │   ├── services/
 │   │   ├── auth_service.dart        Thin Firebase Auth wrapper (anonymous)
-│   │   ├── identity_service.dart    Sync UID resolver — override / Firebase /
-│   │   │                            per-install UUID
+│   │   ├── identity_service.dart    The signed-in player's UID
 │   │   ├── user_storage.dart        SharedPreferences: active session +
-│   │   │                            email-keyed registry + email→uid map +
-│   │   │                            seed users
+│   │   │                            email-keyed registry
 │   │   ├── state_storage.dart       Persists hostedGames + bookings
 │   │   ├── game_sync_service.dart   ALL Firestore I/O lives here (games,
 │   │   │                            requests, chat, friends)
 │   │   ├── billing_service.dart     In-app purchase listener (Pro)
 │   │   ├── deep_link_service.dart   padelpartner://join?d=… handler
-│   │   └── email_otp_service.dart   4-digit code generation + email send
+│   │   ├── backend_service.dart     Calls the server in functions/
+│   │   └── entitlement_service.dart Pro and trial status, decided by the server
 │   │
 │   ├── theme/
 │   │   └── tokens.dart              AppColors, AppFonts, kBorderRadiusPill
@@ -65,7 +64,7 @@ lib/
 │
 └── screens/
     ├── sign_up/                     4-step: info → OTP → profile → tags
-    ├── sign_in/                     Email lookup → OTP → restore
+    ├── sign_in/                     Email → code checked by the server → restore
     ├── home/                        Hero, upcoming, quick actions, feed
     ├── browse/                      All open courts (filters)
     ├── detail/                      Game detail + line-up + edit + chat CTA
@@ -130,26 +129,11 @@ This is the trickiest part of the codebase, so it's worth understanding clearly:
 
 `kMe.id == 'me'` on every device — this is intentional. It keeps "is this me?" checks simple. The price is that any cross-device check must use the IdentityService UID instead of `kMe.id`.
 
-### IdentityService UID resolution
+### Where the UID comes from
 
-```
-override (per-email pin)  →  Firebase Auth UID  →  per-install UUID
-```
+The server (`functions/`) emails a 6-digit code, checks it, and only then issues a Firebase sign-in for the account that belongs to that email. `IdentityService.cached` is that sign-in's UID, or null when nobody is signed in. The database rules accept no other kind of sign-in, so `request.auth.uid` is the player's real identity.
 
-- **Override** is set at sign-in / sign-up from `UserStorage.getUidForEmail(email)`. This is what makes the same email always resolve to the same identity across sign-out/sign-in cycles.
-- **Firebase UID** is the anonymous-auth UID. New on every fresh sign-in unless the override pins it.
-- **Per-install UUID** is the legacy fallback for offline / unconfigured environments.
-
-### Demo accounts
-
-Two emails get hard-coded UIDs by `UserStorage.ensureSeedUsers()`:
-
-```
-manooazad@gmail.com   → demo_manoo_uid
-taqiratnani@hotmail.com → demo_taqi_uid
-```
-
-This means a friend request sent to `manooazad@gmail.com` from any device always writes to `users/demo_manoo_uid/friends/...` — so the host receives it regardless of which device they sign in on.
+The profile is saved in `users/{uid}`, so signing in on another phone restores it.
 
 ---
 
@@ -163,17 +147,23 @@ games/{gameId}                              Game.toMap() + hostUid + createdAt
 dms/{conversationId}                        conversationId = sorted(a,b).join('__')
    └─ messages/{auto-id}                   {fromUid, text, t}
 
-users/{uid}/friends/{otherUid}              {status, otherUid, otherSnapshot}
-                                            status ∈ {pending_in, pending_out, friends}
+users/{uid}                                 Full profile, readable only by its owner
+   ├─ friends/{otherUid}                   {status, otherUid, otherSnapshot}
+   │                                       status ∈ {pending_in, pending_out, friends}
+   └─ usage/{yyyy-MM}                      Free-plan allowance used (server only)
+
+entitlements/{uid}                          Pro and trial dates (server only)
+accounts, signInCodes, trials, purchases,
+rateLimits                                  Server only, never readable by the app
 ```
 
 ### Snapshots-on-write pattern
 
 Several documents embed a `Player` snapshot (e.g. `hostSnapshot` on a game, `playerSnapshot` on a join request, `otherSnapshot` on a friend entry). This is intentional:
 
-- Receiving devices have no way to look up an arbitrary user — there's no `users/{uid}` profile collection yet.
+- Players can't read each other's `users/{uid}` profile.
 - Embedding the snapshot at write time lets every reader render the right name/avatar/level without a round-trip.
-- The price is staleness: if you change your name, old games / requests still show your old name. Acceptable for MVP; revisit when a global user collection lands.
+- The price is staleness: if you change your name, old games / requests still show your old name. Acceptable for MVP.
 
 ### Player resolution flow
 
@@ -340,21 +330,20 @@ Component widgets (`PPChip`, `LevelBadge`, `AvatarWidget`, etc.) compose these t
 AppController.signOut()
   → UserStorage.clear()                 # removes active session
   → StateStorage.clearAll()             # hosted games + bookings
-  → AuthService.signOut()               # Firebase anonymous sign-out
-  → IdentityService.setOverrideUid(null)
-  → cancel friends / chat subscriptions
+  → cancel games / friends / chat subscriptions
+  → AuthService.signOut()               # Firebase sign-out
   → clear all Rx collections
   → reset currentUser to default placeholder
   → Get.offAllNamed(Routes.signUp)
 ```
 
-The email-keyed registry in `UserStorage` is **not** cleared — that's what makes signing back in with the same email restore the same profile. The email→UID map is also preserved so the same identity persists across sign-out cycles.
+The email-keyed registry in `UserStorage` is **not** cleared — it keeps what only this device has, such as the profile photo. The rest of the profile comes back from the server.
 
 ---
 
 ## Graceful degradation
 
-`GameSyncService` is the only place that talks to Firestore, and every method returns a safe default (false / null / empty stream) on any failure. If Firebase isn't initialised (web, network down, missing config), the app falls back to in-memory + SharedPreferences and behaves exactly like a single-device app. No exceptions surface to the UI.
+`GameSyncService` is the only place that talks to Firestore, and its reads and direct writes return a safe default (false / null / empty stream) on failure. Hosting, asking to join and opening a chat go through the server and throw `BackendException`, which `AppController` shows to the player.
 
 ---
 

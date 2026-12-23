@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import '../../core/widgets/ball_widget.dart';
+import '../../core/widgets/circle_icon_button.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
+import '../../core/services/plan_service.dart';
+import '../../core/widgets/plan_limit_sheet.dart';
 import '../../core/widgets/safety_menu.dart';
 import '../../app/controllers/app_controller.dart';
 
@@ -63,6 +67,12 @@ class _ChatScreenState extends State<ChatScreen> {
   void _send() {
     final text = _inputCtrl.text.trim();
     if (text.isEmpty) return;
+    if (_type != 'game' &&
+        _store.isNewFriendChat(_id) &&
+        !PlanService.instance.allows(LimitedAction.chat, _id)) {
+      showPlanLimitSheet(LimitedAction.chat);
+      return;
+    }
     HapticFeedback.selectionClick();
     if (_type == 'game') {
       _store.sendGameMessage(_id, text);
@@ -115,17 +125,7 @@ class _ChatHeader extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(16, top + 10, 16, 14),
       child: Row(
         children: [
-          GestureDetector(
-            onTap: Get.back,
-            child: Container(
-              width: 36, height: 36,
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.10),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 16),
-            ),
-          ),
+          CircleIconButton.back(onTap: Get.back),
           const SizedBox(width: 12),
           // Avatar / icon
           type == 'friend'
@@ -136,7 +136,7 @@ class _ChatHeader extends StatelessWidget {
                     color: AppColors.blue800,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Center(child: Text('🎾', style: TextStyle(fontSize: 18))),
+                  child: const Center(child: BallWidget(size: 18, glow: false)),
                 ),
           const SizedBox(width: 10),
           Expanded(
@@ -411,6 +411,8 @@ class _InputBarState extends State<_InputBar> {
                 controller: widget.ctrl,
                 focusNode: widget.focus,
                 maxLines: null,
+                // firestore.rules rejects anything longer.
+                inputFormatters: [LengthLimitingTextInputFormatter(4000)],
                 textCapitalization: TextCapitalization.sentences,
                 style: AppFonts.body(14, color: AppColors.ink),
                 cursorColor: AppColors.blue800,

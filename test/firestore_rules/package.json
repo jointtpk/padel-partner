@@ -1,0 +1,14 @@
+{
+  "name": "padel-partner-firestore-rules-tests",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project demo-padel-partner \"node --test rules.test.js\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.0.0",
+    "firebase-tools": "^14.27.0"
+  }
+}

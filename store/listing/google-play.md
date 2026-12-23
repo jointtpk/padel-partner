@@ -24,6 +24,9 @@ Every player and every game has a level, from Rookie to Elite, so you know what 
 SORT IT OUT IN THE CHAT
 Each match has its own group chat. Add the good ones as friends and message them for the next game.
 
+FREE, WITH PRO IF YOU WANT MORE
+New players have no limits for their first 23 days. After that, the free plan covers hosting 2 games, joining 4 and starting 5 new chats a month. Padel Partner Pro removes those limits and adds a gold tick to your profile. It's a monthly or yearly subscription that renews automatically until you cancel in your store account.
+
 STAY IN CONTROL
 Report or block any player, and delete your account from inside the app.
 
@@ -34,8 +37,8 @@ Padel Partner doesn't book courts or handle court payments. Players arrange thos
 **Category:** Sports
 **Tags:** choose from Play Console's list when filling in the form
 **Contact email:** padel@jointt.pk (saved in Play Console)
-**Website:** needed, after the website is hosted
-**Privacy policy URL:** needed, after the website is hosted
+**Website:** https://padelpartner-74b7d.web.app/
+**Privacy policy URL:** https://padelpartner-74b7d.web.app/privacy.html
 
 ## Graphics
 

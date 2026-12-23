@@ -241,7 +241,7 @@ class _StepInfo extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'A few basics. Email is optional.',
+          'A few basics to get you started.',
           style: AppFonts.body(13, color: Colors.white.withOpacity(0.60)),
         ),
         const SizedBox(height: 24),
@@ -364,9 +364,9 @@ class _StepOtp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final defaultTheme = PinTheme(
-      width: 58,
-      height: 68,
-      textStyle: AppFonts.display(32, color: Colors.white),
+      width: 46,
+      height: 58,
+      textStyle: AppFonts.display(26, color: Colors.white),
       decoration: BoxDecoration(
         color: Colors.white.withOpacity(0.06),
         borderRadius: BorderRadius.circular(16),
@@ -394,14 +394,14 @@ class _StepOtp extends StatelessWidget {
             text: 'Verify\nyour ',
             style: AppFonts.display(34, color: Colors.white, height: 1.0),
             children: [
-              TextSpan(text: 'number.', style: AppFonts.display(34, color: AppColors.ball)),
+              TextSpan(text: 'email.', style: AppFonts.display(34, color: AppColors.ball)),
             ],
           ),
         ),
         const SizedBox(height: 8),
         Text.rich(
           TextSpan(
-            text: 'We emailed a 4-digit code to ',
+            text: 'We emailed a 6-digit code to ',
             style: AppFonts.body(13, color: Colors.white.withOpacity(0.70)),
             children: [
               TextSpan(
@@ -415,7 +415,7 @@ class _StepOtp extends StatelessWidget {
 
         Center(
           child: Pinput(
-            length: 4,
+            length: 6,
             controller: ctrl.otpController,
             defaultPinTheme: defaultTheme,
             focusedPinTheme: focusedTheme,
@@ -433,7 +433,7 @@ class _StepOtp extends StatelessWidget {
               GestureDetector(
                 onTap: ctrl.resendCode,
                 child: Obx(() => Text(
-                  ctrl.isLoading.value ? 'SENDING…' : 'RESEND CODE',
+                  ctrl.isLoading.value ? 'PLEASE WAIT…' : 'RESEND CODE',
                   style: AppFonts.mono(11,
                     color: AppColors.ball,
                     letterSpacing: 0.15,
@@ -455,7 +455,7 @@ class _StepOtp extends StatelessWidget {
             padding: const EdgeInsets.only(top: 16),
             child: Text(
               ctrl.errorMsg.value,
-              style: AppFonts.body(13, color: AppColors.hot),
+              style: AppFonts.body(13, color: AppColors.hotSoft),
               textAlign: TextAlign.center,
             ),
           );

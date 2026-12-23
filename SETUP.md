@@ -21,8 +21,8 @@ flutter run
 1. Go to https://console.firebase.google.com → Add project → link your Google Cloud project
 2. **Android**: Add app → package `pk.jointt.padelpartner` → download `google-services.json` → place in `android/app/`
 3. **iOS**: Add app → bundle ID `pk.jointt.padelpartner` → download `GoogleService-Info.plist` → place in `ios/Runner/`
-4. Enable **Authentication → Phone** in Firebase console
-5. Enable **Firestore Database** (start in test mode)
+4. Set up sign-in, purchases and the database rules: see [functions/README.md](functions/README.md)
+5. Enable **Firestore Database** (start in production mode)
 6. Enable **Storage**
 7. Install FlutterFire CLI and regenerate options:
    ```bash
@@ -34,7 +34,6 @@ flutter run
    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
    Get.put(AuthController(), permanent: true);
    ```
-AdrTqXF8-CYYskrob-aM71_aHCoLs_Vgez4NYHhDBXuTsFoYIGXAHlDVPVFDNLNoKvCZM_IJmsBzJt_z_bz_Z3f4hqTscETEktkgnZWr39qo5eE0yQvNQpAcP3LxsOkX5-nhhTW3lyN-LRq8sQ7-aWkf
 ---
 
 ## Google Maps setup (host pin picker)

@@ -1,14 +1,10 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../app/controllers/app_controller.dart';
-import '../../app/routes.dart';
 import '../../core/mock_data.dart';
 import '../../core/models/player.dart';
 import '../../core/services/auth_service.dart';
-import '../../core/services/email_otp_service.dart';
-import '../../core/services/identity_service.dart';
+import '../../core/services/backend_service.dart';
 import '../../core/services/user_storage.dart';
 
 class SignUpController extends GetxController {
@@ -23,8 +19,6 @@ class SignUpController extends GetxController {
   // ── Step 2 OTP ────────────────────────────────────────────────────────────
   final otpController     = TextEditingController();
   final otpText           = ''.obs;
-  String _expectedCode    = '';
-  DateTime? _codeIssuedAt;
 
   // ── Step 3 profile ────────────────────────────────────────────────────────
   final usernameController = TextEditingController();
@@ -39,12 +33,6 @@ class SignUpController extends GetxController {
   final isLoading = false.obs;
   final errorMsg  = ''.obs;
 
-  /// True when the email entered at step 1 already maps to a known
-  /// profile in the local registry. After OTP verification we skip the
-  /// remaining sign-up steps and restore that profile straight to home,
-  /// so the same email always lands on the same identity.
-  Player? _returningUser;
-
   // ── Validation ────────────────────────────────────────────────────────────
   static final _emailRe = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
@@ -53,7 +41,7 @@ class SignUpController extends GetxController {
       dob.value != null &&
       _emailRe.hasMatch(emailController.text.trim());
 
-  bool get step2Valid => otpController.text.length == 4;
+  bool get step2Valid => otpController.text.length == 6;
   bool get step3Valid => usernameController.text.trim().length >= 3;
   bool get step4Valid => tags.length >= 3;
 
@@ -84,108 +72,69 @@ class SignUpController extends GetxController {
     if (step.value == 1) {
       await _sendCode();
     } else if (step.value == 2) {
-      _verifyCode();
+      await _verifyCode();
     } else if (step.value < 4) {
       step.value++;
     } else {
-      _saveProfile();
-      // Mint a Firebase UID so Firestore writes are server-verifiable.
-      // Best-effort — failure here doesn't block sign-up; the app falls
-      // back to the per-install UUID for sync.
-      unawaited(_finishSignUp());
-      Get.offAllNamed(Routes.home);
+      await _finishSignUp();
     }
   }
 
   Future<void> _finishSignUp() async {
-    final email = emailController.text.trim();
-    if (email.isNotEmpty) {
-      final pinned = await UserStorage.getUidForEmail(email);
-      final uid = pinned ?? await _mintUidForEmail(email);
-      IdentityService.instance.setOverrideUid(uid);
+    isLoading.value = true;
+    final ok = await AppController.to.startSession(_newProfile());
+    isLoading.value = false;
+    if (!ok) {
+      Get.rawSnackbar(
+        message: "Couldn't save your profile. Check your connection and try again.",
+      );
     }
-    await AuthService.instance.ensureSignedIn();
-    AppController.to.bootstrapPerAccountStreams();
   }
 
   Future<void> _sendCode() async {
     isLoading.value = true;
     try {
-      // Detect a returning user upfront so we can branch after OTP.
-      _returningUser =
-          await UserStorage.findByEmail(emailController.text.trim());
-
-      _expectedCode = EmailOtpService.generateCode();
-      _codeIssuedAt = DateTime.now();
-      final ok = await EmailOtpService.sendCode(
-        toEmail: emailController.text.trim(),
-        code: _expectedCode,
-      );
-      if (!ok) {
-        errorMsg.value = "Couldn't send code. Check your email and try again.";
-        return;
-      }
+      await AuthService.instance.requestCode(emailController.text.trim());
       otpController.clear();
       step.value = 2;
-    } catch (e) {
-      errorMsg.value = 'Network error sending code. Try again.';
+    } on BackendException catch (e) {
+      errorMsg.value = e.message;
     } finally {
       isLoading.value = false;
     }
   }
 
-  void _verifyCode() {
-    final entered = otpController.text.trim();
-    final expired = _codeIssuedAt == null ||
-        DateTime.now().difference(_codeIssuedAt!) > const Duration(minutes: 10);
-    if (expired) {
-      errorMsg.value = 'Code expired. Tap Resend.';
-      return;
+  Future<void> _verifyCode() async {
+    isLoading.value = true;
+    try {
+      final email = emailController.text.trim();
+      final profile = await AuthService.instance
+          .verifyCode(email, otpController.text.trim());
+      // Same email = same person, so an account that already has a profile
+      // skips the rest of sign-up.
+      final existing = await UserStorage.merge(email, profile);
+      if (existing == null) {
+        step.value = 3;
+        return;
+      }
+      if (!await AppController.to.startSession(existing)) {
+        errorMsg.value = "Couldn't open your account. Check your connection "
+            'and tap Resend.';
+        return;
+      }
+      Get.snackbar(
+        'Welcome back',
+        'Signed in as ${existing.name}',
+        snackPosition: SnackPosition.BOTTOM,
+        margin: const EdgeInsets.all(16),
+        borderRadius: 12,
+        duration: const Duration(seconds: 2),
+      );
+    } on BackendException catch (e) {
+      errorMsg.value = e.message;
+    } finally {
+      isLoading.value = false;
     }
-    if (entered != _expectedCode) {
-      errorMsg.value = 'Wrong code. Double-check and try again.';
-      return;
-    }
-    errorMsg.value = '';
-
-    // Returning user: skip the profile/tags steps and restore the saved
-    // identity. Same email = same person — never create a duplicate.
-    final existing = _returningUser;
-    if (existing != null) {
-      _restoreReturningUser(existing);
-      return;
-    }
-
-    step.value = 3;
-  }
-
-  Future<void> _restoreReturningUser(Player p) async {
-    await UserStorage.save(p);
-    kMe = p;
-    AppController.to.currentUser.value = p;
-    if (p.email != null) {
-      final pinned = await UserStorage.getUidForEmail(p.email!);
-      final uid = pinned ?? await _mintUidForEmail(p.email!);
-      IdentityService.instance.setOverrideUid(uid);
-    }
-    await AuthService.instance.ensureSignedIn();
-    AppController.to.bootstrapPerAccountStreams();
-    Get.offAllNamed(Routes.home);
-    Get.snackbar(
-      'Welcome back',
-      'Signed in as ${p.name}',
-      snackPosition: SnackPosition.BOTTOM,
-      margin: const EdgeInsets.all(16),
-      borderRadius: 12,
-      duration: const Duration(seconds: 2),
-    );
-  }
-
-  Future<String> _mintUidForEmail(String email) async {
-    final id = 'u_${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}'
-        '_${email.hashCode.toRadixString(36)}';
-    await UserStorage.setUidForEmail(email, id);
-    return id;
   }
 
   Future<void> resendCode() async {
@@ -200,23 +149,24 @@ class SignUpController extends GetxController {
     }
   }
 
-  void _saveProfile() {
-    final age = dob.value == null
-        ? null
-        : DateTime.now().year - dob.value!.year;
-    final username = usernameController.text.trim();
-    AppController.to.updateCurrentUser(
-      name: nameController.text.trim(),
-      handle: username.isEmpty ? null : '@$username',
-      email: emailController.text.trim().isEmpty ? null : emailController.text.trim(),
-      bio: bioController.text.trim().isEmpty ? null : bioController.text.trim(),
+  Player _newProfile() {
+    final name = nameController.text.trim();
+    final bio = bioController.text.trim();
+    return kMe.copyWith(
+      name: name,
+      handle: '@${usernameController.text.trim()}',
+      email: emailController.text.trim(),
+      bio: bio.isEmpty ? null : bio,
       photoPath: photoPath.value,
-      age: age,
+      age: DateTime.now().year - dob.value!.year,
       tags: Map<String, String>.from(tags),
+      initials: AppController.initialsOf(name),
     );
   }
 
   void goBack() {
+    // The email is already verified, so there is nothing to go back to.
+    if (step.value == 3) return;
     if (step.value > 1) {
       step.value--;
     } else {

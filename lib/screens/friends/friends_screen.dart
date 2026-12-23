@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import '../../core/widgets/circle_icon_button.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
 import '../../core/models/player.dart';
@@ -77,17 +78,7 @@ class _Header extends StatelessWidget {
         children: [
           Row(
             children: [
-              GestureDetector(
-                onTap: Get.back,
-                child: Container(
-                  width: 36, height: 36,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.10),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 16),
-                ),
-              ),
+              CircleIconButton.back(onTap: Get.back),
               const SizedBox(width: 14),
               Text('Friends', style: AppFonts.display(24, color: Colors.white, letterSpacing: -0.4)),
             ],
@@ -98,16 +89,19 @@ class _Header extends StatelessWidget {
             indicatorColor: AppColors.ball,
             indicatorWeight: 2.5,
             indicatorSize: TabBarIndicatorSize.label,
+            labelPadding: const EdgeInsets.symmetric(horizontal: 8),
             labelColor: AppColors.ball,
-            unselectedLabelColor: Colors.white.withOpacity(0.45),
+            unselectedLabelColor: Colors.white.withOpacity(0.75),
             labelStyle: AppFonts.body(13, weight: FontWeight.w600),
             unselectedLabelStyle: AppFonts.body(13),
             tabs: [
-              const Tab(text: 'Friends'),
+              const Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text('Friends'))),
               Tab(
                 child: Obx(() {
                   final n = store.pendingFriendRequests;
-                  return Row(
+                  return FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Text('Requests'),
@@ -120,10 +114,10 @@ class _Header extends StatelessWidget {
                         ),
                       ],
                     ],
-                  );
+                  ));
                 }),
               ),
-              const Tab(text: 'Suggested'),
+              const Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text('Suggested'))),
             ],
           ),
         ],

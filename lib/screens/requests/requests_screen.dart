@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import '../../core/widgets/circle_icon_button.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
 import '../../core/models/game.dart';
@@ -51,17 +52,7 @@ class _Header extends StatelessWidget {
         children: [
           Row(
             children: [
-              GestureDetector(
-                onTap: Get.back,
-                child: Container(
-                  width: 36, height: 36,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.10),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 16),
-                ),
-              ),
+              CircleIconButton.back(onTap: Get.back),
               const SizedBox(width: 14),
               Expanded(
                 child: Text(
@@ -368,21 +359,6 @@ class _CardContent extends StatelessWidget {
                   ],
                 ),
               ),
-              // Stats
-              if (player != null)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      '${player!.wins}W',
-                      style: AppFonts.display(15, color: AppColors.ink, letterSpacing: -0.2),
-                    ),
-                    Text(
-                      '${player!.games} games',
-                      style: AppFonts.mono(9, color: AppColors.ink.withOpacity(0.40)),
-                    ),
-                  ],
-                ),
               SafetyMenuButton(
                   uid: request.userId, name: player?.name ?? 'this player'),
             ],
@@ -400,7 +376,7 @@ class _CardContent extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('💬', style: const TextStyle(fontSize: 14)),
+                  const Icon(Icons.chat_bubble_outline_rounded, size: 16, color: AppColors.ink),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -496,7 +472,7 @@ class _EmptyState extends StatelessWidget {
             Container(
               width: 72, height: 72,
               decoration: const BoxDecoration(color: AppColors.blue50, shape: BoxShape.circle),
-              child: const Center(child: Text('✅', style: TextStyle(fontSize: 36))),
+              child: const Center(child: Icon(Icons.check_rounded, size: 36, color: AppColors.success)),
             ),
             const SizedBox(height: 20),
             Text('All clear', style: AppFonts.display(20, color: AppColors.ink, letterSpacing: -0.4)),

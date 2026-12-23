@@ -18,6 +18,15 @@ These stay on the phone: profile photo, date of birth and blocked players. The a
 
 The app has no advertising or analytics SDK, but the Google Maps SDK collects its own crash reports, device details, map interactions and a pseudonymous ID ([Google's disclosure](https://developers.google.com/maps/documentation/android-sdk/play-data-disclosure)). Firebase also receives an app ID and IP address ([Firebase's disclosure](https://firebase.google.com/docs/android/play-data-disclosure)).
 
+## When server sign-in goes live
+
+Checked on 23 December 2026 against `claude/project-thread-5u72th` (9fd188f). The email and profile are then stored in Firebase, linked to the account. Date of birth and photo still stay on the phone.
+
+- **App Store:** no change. App functionality already covers preventing fraud.
+- **Google Play:** add the purpose "Fraud prevention, security, and compliance" to Email address, because a hash of it stops someone repeating the 23 days, and codes are limited per email.
+- After deletion, a hashed email with the trial's end date, and hashed purchase ids with their dates, are kept. The privacy policy and deletion page on that branch say so and must go live with it.
+- Reviewer notes must say 6-digit code and include the reviewer login.
+
 ## Google Play: Data safety
 
 - Does the app collect or share user data? **Yes**
@@ -30,6 +39,7 @@ The app has no advertising or analytics SDK, but the Google Maps SDK collects it
 | Email address | Yes | No | Yes | App functionality, account management |
 | User IDs | Yes | No | Yes | App functionality, account management |
 | Other personal info (age, gender, city, bio) | Yes | No | Yes, except bio | App functionality, account management |
+| Purchase history (Pro) | Yes | No | No | App functionality |
 | Other in-app messages | Yes | No | No | App functionality, safety |
 | Other user-generated content (games, notes, reports) | Yes | No | No | App functionality, safety |
 | App interactions (Google Maps) | Yes | No | Yes | Analytics |
@@ -38,20 +48,15 @@ The app has no advertising or analytics SDK, but the Google Maps SDK collects it
 
 "Shared" is No because Firebase and EmailJS work as service providers, and players choose to publish their own profile and games.
 
-If Pro launches, also declare purchase history.
-
 ## App Store: App Privacy
 
-All linked to the user, none used for tracking, all for app functionality:
+Saved in App Store Connect on 23 December 2026, not published. None are used for tracking.
 
-- Contact info: name, email address
-- User content: emails or text messages (in-app chat), other user content
-- Identifiers: user ID
-- Other data: age, gender, city
-
-Also check Google's Maps and Firebase disclosures for iOS before saving this form: the Maps SDK probably adds diagnostics, usage data and a device ID here too.
-
-If Pro launches, also declare purchases.
+| Data type | Purpose | Linked to the user |
+|---|---|---|
+| Name, email address, emails or text messages (chat), other user content, user ID, purchase history | App functionality | Yes |
+| Device ID, other data (age, gender, city) | App functionality, analytics | Yes |
+| Product interaction, crash data, performance data, other diagnostic data (Google Maps) | Analytics | No |
 
 ## Age rating
 
@@ -65,6 +70,7 @@ If Pro launches, also declare purchases.
 | Dating and relationships | No |
 | Shared location | No: hosts share a court's location, not their own |
 | Unrestricted web access | No |
+| Contests | Frequent (XP, levels and win rates) |
 | Advertising | No |
 
 The sign-up date picker only allows people aged 13 or over, matching the terms.
@@ -73,7 +79,7 @@ The sign-up date picker only allows people aged 13 or over, matching the terms.
 
 - **Ads:** No. The unused sample ad banners in the code are never shown.
 - **Sign-in details:** Google's reviewers can't create accounts, so they need a ready-made review account with a code that always works. The app has no such account yet. This also blocks the target audience form.
-- **Content rating:** use padel@jointt.pk. Completing it means agreeing to IARC's Terms of Service, so the owner has to approve that first.
+- **Content rating:** completed on 23 December 2026 after the owner approved IARC's terms, and not sent for review. Answers: social app, digital purchases, block and report tools; no chat moderation, no location sharing. Most regions give 12+; Brazil gives 14+.
 - **Data safety:** every question is answered and saved as a draft. Play only allows the final save after the target audience form is done.
 - **Privacy policy:** https://padelpartner-74b7d.web.app/privacy.html, saved.
 - **Saved in Play Console on 23 December 2026:** ads, advertising ID (No), government, financial and health.

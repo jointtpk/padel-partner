@@ -1,0 +1,270 @@
+// Security regression tests for firestore.rules. Run with `npm test`.
+// RULES_FILE=<path> runs the same suite against another version of the rules.
+import { readFileSync } from 'node:fs';
+import { after, before, beforeEach, describe, test } from 'node:test';
+import {
+  assertFails, assertSucceeds, initializeTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import {
+  addDoc, collection, collectionGroup, deleteDoc, deleteField, doc, getDoc,
+  getDocs, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch,
+} from 'firebase/firestore';
+
+const rulesFile = process.env.RULES_FILE ?? '../../firestore.rules';
+const HOST = 'host-1';
+const JOINER = 'joiner-2';
+const OTHER = 'other-3';
+const PRO = 'pro-4';
+const DM = `${HOST}__${JOINER}`;
+
+let env;
+let host; let joiner; let other; let pro; // signed in with an emailed code
+let anon; // anonymous sign-in, as old app versions and attackers can get
+let guest; // not signed in
+
+const now = () => serverTimestamp();
+const player = { id: 'me', name: 'Test', handle: '@test', level: 1.5, isPro: false };
+const proPlayer = { ...player, isPro: true };
+const profile = (over = {}) => ({
+  id: 'me', name: 'Test', handle: '@test', level: 1.5, tier: 'rookie', badge: 'Rookie',
+  avatarColor: 0xffd5c7ff, initials: 'TE', city: 'Karachi', wins: 0, games: 0,
+  age: 30, gender: 'M', bio: null, tags: {}, ...over,
+});
+const game = (over = {}) => ({
+  id: 'g_1', club: 'Club', area: 'DHA', when: 'Today', time: '7:00 PM',
+  duration: '90 min', level: 'Regular', levelKey: 'regular', price: 1200,
+  spots: 2, total: 4, hostId: 'me', playerIds: ['me', JOINER], vibe: 'Chill',
+  court: 'Court 1', weather: 'Indoor', hot: false, totalCost: 4800,
+  address: null, pinLat: null, pinLng: null, mapLink: null, autoApprove: false,
+  hostSnapshot: player, playerSnapshots: { [JOINER]: player }, hostUid: HOST,
+  createdAt: now(), ...over,
+});
+const joinRequest = (over = {}) => ({
+  userId: OTHER, playerSnapshot: player, note: '', status: 'pending', createdAt: now(), ...over,
+});
+const message = (fromUid, over = {}) => ({
+  fromUid, text: 'hi', t: '7:00 PM', createdAt: now(), ...over,
+});
+const report = (over = {}) => ({
+  reporterUid: HOST, reportedUid: JOINER, reason: 'Spam or fake profile',
+  content: null, createdAt: now(), ...over,
+});
+const entry = (status, otherUid, over = {}) => ({
+  status, otherUid, otherSnapshot: player, updatedAt: now(), ...over,
+});
+
+const as = (uid, provider = 'custom') =>
+  env.authenticatedContext(uid, { firebase: { sign_in_provider: provider } }).firestore();
+
+before(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-padel-partner',
+    firestore: { rules: readFileSync(new URL(rulesFile, import.meta.url), 'utf8') },
+  });
+  [host, joiner, other, pro] = [HOST, JOINER, OTHER, PRO].map((u) => as(u));
+  anon = as(HOST, 'anonymous'); // even with the right uid
+  guest = env.unauthenticatedContext().firestore();
+});
+after(() => env.cleanup());
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const d = ctx.firestore();
+    await setDoc(doc(d, 'games/g_1'), game());
+    await setDoc(doc(d, 'games/g_pro'), game({ id: 'g_pro', hostUid: PRO }));
+    await setDoc(doc(d, `games/g_1/requests/${OTHER}`), joinRequest());
+    await setDoc(doc(d, 'games/g_1/messages/m1'), message(HOST));
+    await setDoc(doc(d, `dms/${DM}`), { members: [HOST, JOINER], startedBy: HOST });
+    await setDoc(doc(d, `dms/${DM}/messages/m1`), message(HOST));
+    await setDoc(doc(d, `users/${HOST}`), profile());
+    await setDoc(doc(d, `users/${HOST}/usage/2026-12`), { hosted: 2 });
+    await setDoc(doc(d, `users/${HOST}/friends/${JOINER}`), entry('pending_in', JOINER));
+    await setDoc(doc(d, `users/${JOINER}/friends/${HOST}`), entry('pending_out', HOST));
+    await setDoc(doc(d, `entitlements/${HOST}`), { trialEndsAt: new Date(Date.now() + 1e9) });
+    await setDoc(doc(d, `entitlements/${JOINER}`), { proExpiresAt: new Date(Date.now() - 1e6) });
+    await setDoc(doc(d, `entitlements/${PRO}`), { proExpiresAt: new Date(Date.now() + 1e9) });
+    await setDoc(doc(d, 'accounts/a'), { uid: HOST, email: 'a@b.co' });
+    await setDoc(doc(d, 'signInCodes/a'), { codeHash: 'x' });
+    await setDoc(doc(d, 'purchases/p'), { uid: PRO });
+    await setDoc(doc(d, 'trials/a'), {});
+    await setDoc(doc(d, 'rateLimits/a'), {});
+  });
+});
+
+describe('app flows keep working', () => {
+  test('browse, edit and cancel my game', async () => {
+    await assertSucceeds(getDocs(query(collection(other, 'games'), orderBy('createdAt', 'desc'))));
+    await assertSucceeds(updateDoc(doc(host, 'games/g_1'), { club: 'New club', mapLink: 'https://maps.google.com' }));
+    await assertSucceeds(deleteDoc(doc(host, 'games/g_1')));
+  });
+  test('sharing by link: a player who is not the host opens the game by its id, but cannot publish over it', async () => {
+    const shared = await assertSucceeds(getDoc(doc(other, 'games/g_1')));
+    await assertFails(setDoc(doc(other, 'games/g_1'), { ...shared.data(), hostUid: OTHER }));
+    await assertFails(setDoc(doc(other, 'games/g_shared'), { ...shared.data(), id: 'g_shared', hostUid: OTHER }));
+    await assertSucceeds(getDoc(doc(other, 'games/g_missing')));
+  });
+  test('host reviews and approves a request in one step', async () => {
+    await assertSucceeds(getDocs(query(collection(host, 'games/g_1/requests'), where('status', '==', 'pending'))));
+    const b = writeBatch(host);
+    b.update(doc(host, 'games/g_1'), { playerIds: ['me', JOINER, OTHER], spots: 1 });
+    b.update(doc(host, `games/g_1/requests/${OTHER}`), { status: 'approved' });
+    await assertSucceeds(b.commit());
+    await assertSucceeds(getDoc(doc(other, `games/g_1/requests/${OTHER}`)));
+  });
+  test('watching my own request before it exists', () =>
+    assertSucceeds(getDoc(doc(joiner, `games/g_1/requests/${JOINER}`))));
+  test('game chat between players, direct messages between two people', async () => {
+    for (const [db, uid] of [[host, HOST], [joiner, JOINER]]) {
+      for (const path of ['games/g_1/messages', `dms/${DM}/messages`]) {
+        await assertSucceeds(addDoc(collection(db, path), message(uid)));
+        await assertSucceeds(getDocs(query(collection(db, path), orderBy('createdAt'))));
+      }
+    }
+  });
+  test('friend request, accept and remove', async () => {
+    let b = writeBatch(host);
+    b.set(doc(host, `users/${HOST}/friends/${OTHER}`), entry('pending_out', OTHER, { otherSnapshot: null }));
+    b.set(doc(host, `users/${OTHER}/friends/${HOST}`), entry('pending_in', HOST));
+    await assertSucceeds(b.commit());
+    b = writeBatch(other);
+    b.set(doc(other, `users/${OTHER}/friends/${HOST}`), { status: 'friends', otherUid: HOST, updatedAt: now() }, { merge: true });
+    b.set(doc(other, `users/${HOST}/friends/${OTHER}`), entry('friends', OTHER), { merge: true });
+    await assertSucceeds(b.commit());
+    b = writeBatch(host);
+    b.delete(doc(host, `users/${HOST}/friends/${OTHER}`));
+    b.delete(doc(host, `users/${OTHER}/friends/${HOST}`));
+    await assertSucceeds(b.commit());
+  });
+  test('save and read my profile, my plan and my usage', async () => {
+    await assertSucceeds(setDoc(doc(host, `users/${HOST}`), profile({ name: 'New' })));
+    await assertSucceeds(getDoc(doc(host, `users/${HOST}`)));
+    await assertSucceeds(getDoc(doc(host, `entitlements/${HOST}`)));
+    await assertSucceeds(getDoc(doc(host, `users/${HOST}/usage/2026-12`)));
+  });
+  test('a paying player can show the gold tick', () =>
+    assertSucceeds(updateDoc(doc(pro, 'games/g_pro'), { hostSnapshot: proPlayer })));
+  test('report a user, with and without a message', async () => {
+    await assertSucceeds(addDoc(collection(host, 'reports'), report()));
+    await assertSucceeds(addDoc(collection(host, 'reports'), report({ content: 'bad message' })));
+  });
+});
+
+describe('attacks are rejected', () => {
+  test('callers without a verified email get nothing', async () => {
+    for (const db of [guest, anon]) {
+      await assertFails(getDocs(collection(db, 'games')));
+      await assertFails(getDocs(collection(db, `dms/${DM}/messages`)));
+      await assertFails(getDoc(doc(db, `users/${HOST}`)));
+      await assertFails(updateDoc(doc(db, 'games/g_1'), { club: 'x' }));
+      await assertFails(deleteDoc(doc(db, 'games/g_1')));
+      await assertFails(addDoc(collection(db, `dms/${DM}/messages`), message(HOST)));
+    }
+  });
+  test('a stranger reads a private chat', async () => {
+    await assertFails(getDocs(collection(other, `dms/${DM}/messages`)));
+    await assertFails(getDoc(doc(other, `dms/${DM}/messages/m1`)));
+    await assertFails(getDocs(collection(other, 'games/g_1/messages')));
+    await assertFails(getDocs(collectionGroup(other, 'messages')));
+    await assertFails(getDocs(query(collectionGroup(other, 'messages'), where('fromUid', '==', HOST))));
+  });
+  test('sending a message as someone else, or into a chat I am not in', async () => {
+    await assertFails(addDoc(collection(joiner, `dms/${DM}/messages`), message(HOST)));
+    await assertFails(addDoc(collection(joiner, 'games/g_1/messages'), message(HOST)));
+    await assertFails(addDoc(collection(other, `dms/${DM}/messages`), message(OTHER)));
+    await assertFails(addDoc(collection(other, 'games/g_1/messages'), message(OTHER)));
+  });
+  test('rewriting or deleting a sent message', async () => {
+    for (const db of [host, joiner]) {
+      await assertFails(updateDoc(doc(db, `dms/${DM}/messages/m1`), { text: 'forged' }));
+      await assertFails(updateDoc(doc(db, 'games/g_1/messages/m1'), { text: 'forged' }));
+      await assertFails(deleteDoc(doc(db, `dms/${DM}/messages/m1`)));
+    }
+    await assertFails(deleteDoc(doc(joiner, 'games/g_1/messages/m1')));
+  });
+  test('oversized, backdated or padded messages', async () => {
+    const c = collection(host, 'games/g_1/messages');
+    await assertFails(addDoc(c, message(HOST, { text: 'x'.repeat(4001) })));
+    await assertFails(addDoc(c, message(HOST, { createdAt: new Date(0) })));
+    await assertFails(addDoc(c, message(HOST, { extra: 'x' })));
+  });
+  test("changing or deleting someone else's game", async () => {
+    for (const db of [joiner, other]) {
+      await assertFails(updateDoc(doc(db, 'games/g_1'), { club: 'Hacked' }));
+      await assertFails(updateDoc(doc(db, 'games/g_1'), { playerIds: ['me', OTHER] }));
+      await assertFails(deleteDoc(doc(db, 'games/g_1')));
+    }
+  });
+  test('handing over, backdating or malforming my own game', async () => {
+    const ref = doc(host, 'games/g_1');
+    await assertFails(updateDoc(ref, { hostUid: OTHER }));
+    await assertFails(updateDoc(ref, { hostUid: deleteField() }));
+    await assertFails(updateDoc(ref, { createdAt: now() }));
+    await assertFails(updateDoc(ref, { club: 'x'.repeat(201) }));
+    await assertFails(updateDoc(ref, { playerIds: Array(5).fill('u') }));
+    await assertFails(updateDoc(ref, { extra: 1 }));
+    await assertFails(updateDoc(ref, { hostSnapshot: { ...player, email: 'a@b.co' } }));
+  });
+  test('skipping the free limits by writing directly', async () => {
+    await assertFails(setDoc(doc(host, 'games/g_9'), game({ id: 'g_9' })));
+    await assertFails(setDoc(doc(joiner, 'games/g_pro/requests/joiner-2'), joinRequest({ userId: JOINER })));
+    await assertFails(setDoc(doc(host, `dms/${HOST}__${OTHER}`), { members: [HOST, OTHER] }));
+    await assertFails(addDoc(collection(host, `dms/${HOST}__${OTHER}/messages`), message(HOST)));
+    await assertFails(setDoc(doc(host, `users/${HOST}/usage/2026-12`), { hosted: 0 }));
+    await assertFails(deleteDoc(doc(host, `users/${HOST}/usage/2026-12`)));
+  });
+  test('a player approves or withdraws their own request', async () => {
+    const ref = doc(other, `games/g_1/requests/${OTHER}`);
+    await assertFails(updateDoc(ref, { status: 'approved' }));
+    await assertFails(deleteDoc(ref));
+  });
+  test('reading or deciding requests for a game I do not host', async () => {
+    await assertFails(getDocs(collection(joiner, 'games/g_1/requests')));
+    await assertFails(getDoc(doc(joiner, `games/g_1/requests/${OTHER}`)));
+    await assertFails(updateDoc(doc(joiner, `games/g_1/requests/${OTHER}`), { status: 'declined' }));
+  });
+  test('a host rewrites a request beyond its decision', async () => {
+    const ref = doc(host, `games/g_1/requests/${OTHER}`);
+    await assertFails(updateDoc(ref, { status: 'approved', userId: JOINER }));
+    await assertFails(updateDoc(ref, { status: 'maybe' }));
+  });
+  test('giving myself Pro, a longer trial or a gold tick', async () => {
+    for (const db of [host, joiner]) {
+      const uid = db === host ? HOST : JOINER;
+      await assertFails(setDoc(doc(db, `entitlements/${uid}`), { proExpiresAt: new Date(2100, 1) }));
+      await assertFails(updateDoc(doc(db, `entitlements/${uid}`), { trialEndsAt: new Date(2100, 1) }));
+    }
+    await assertFails(setDoc(doc(host, `users/${HOST}`), profile({ isPro: true })));
+    await assertFails(updateDoc(doc(host, 'games/g_1'), { hostSnapshot: proPlayer })); // on trial
+    await assertFails(setDoc(doc(joiner, `users/${OTHER}/friends/${JOINER}`), // Pro has expired
+      entry('pending_in', JOINER, { otherSnapshot: proPlayer })));
+  });
+  test("reading or changing someone else's profile, plan or friends", async () => {
+    await assertFails(getDoc(doc(other, `users/${HOST}`)));
+    await assertFails(getDocs(collection(other, 'users')));
+    await assertFails(setDoc(doc(other, `users/${HOST}`), profile()));
+    await assertFails(getDoc(doc(other, `entitlements/${HOST}`)));
+    await assertFails(getDocs(collection(other, `users/${HOST}/friends`)));
+    await assertFails(deleteDoc(doc(other, `users/${HOST}/friends/${JOINER}`)));
+  });
+  test('becoming friends without being accepted', async () => {
+    // The joiner asked the host, so only the host can say yes.
+    await assertFails(updateDoc(doc(joiner, `users/${HOST}/friends/${JOINER}`), { status: 'friends', updatedAt: now() }));
+    await assertFails(updateDoc(doc(joiner, `users/${JOINER}/friends/${HOST}`), { status: 'friends', updatedAt: now() }));
+    await assertFails(setDoc(doc(other, `users/${HOST}/friends/${OTHER}`), entry('friends', OTHER)));
+    await assertFails(setDoc(doc(other, `users/${HOST}/friends/${PRO}`), entry('pending_in', PRO)));
+  });
+  test('filing reports as someone else, or reading them', async () => {
+    await assertFails(addDoc(collection(other, 'reports'), report()));
+    await assertFails(getDocs(collection(host, 'reports')));
+    await assertFails(addDoc(collection(host, 'reports'), report({ content: 'x'.repeat(4001) })));
+    await assertFails(addDoc(collection(host, 'reports'), report({ extra: 1 })));
+  });
+  test('touching server-only data or unknown collections', async () => {
+    for (const path of ['accounts/a', 'signInCodes/a', 'purchases/p', 'trials/a', 'rateLimits/a', 'admin/x']) {
+      await assertFails(getDoc(doc(host, path)));
+      await assertFails(setDoc(doc(host, path), { uid: HOST }));
+      await assertFails(deleteDoc(doc(host, path)));
+    }
+    await assertFails(setDoc(doc(host, 'games/g_1/other/x'), { a: 1 }));
+  });
+});

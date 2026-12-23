@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../core/widgets/circle_icon_button.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/legal_links.dart';
 import '../../core/mock_data.dart';
@@ -120,7 +121,7 @@ class _ProfileHeaderSliver extends StatelessWidget {
       child: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [AppColors.blue900, Color(0xFF0D2580)],
+            colors: [AppColors.blue900, AppColors.blue850],
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
           ),
@@ -131,29 +132,13 @@ class _ProfileHeaderSliver extends StatelessWidget {
             // Top bar
             Row(
               children: [
-                GestureDetector(
-                  onTap: Get.back,
-                  child: Container(
-                    width: 36, height: 36,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.10),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 16),
-                  ),
-                ),
+                CircleIconButton.back(onTap: Get.back),
                 const Spacer(),
                 if (isOwn) ...[
-                  GestureDetector(
+                  CircleIconButton(
+                    icon: Icons.edit_outlined,
+                    label: 'Edit profile',
                     onTap: () => Get.toNamed(Routes.editProfile),
-                    child: Container(
-                      width: 36, height: 36,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.10),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.edit_outlined, color: Colors.white, size: 16),
-                    ),
                   ),
                   const SizedBox(width: 8),
                   _SettingsMenu(store: store),
@@ -170,7 +155,11 @@ class _ProfileHeaderSliver extends StatelessWidget {
                       child: Obx(() {
                         final sub = store.subscription.value;
                         return Text(
-                          sub.plan == 'pro' ? '⭐ Pro' : '${sub.daysLeft}d trial',
+                          switch (sub.plan) {
+                            'pro' => '⭐ Pro',
+                            'trial' => '${sub.daysLeft}d left',
+                            _ => 'Free',
+                          },
                           style: AppFonts.mono(10, color: AppColors.ball, letterSpacing: 0.3),
                         );
                       }),
@@ -216,28 +205,6 @@ class _ProfileHeaderSliver extends StatelessWidget {
 
             const SizedBox(height: 16),
 
-            // Stats row
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.07),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Row(
-                children: [
-                  _StatCell(value: '${player.wins}', label: 'WINS'),
-                  _StatDivider(),
-                  _StatCell(value: '${player.games}', label: 'GAMES'),
-                  _StatDivider(),
-                  _StatCell(value: '${(player.winRate * 100).round()}%', label: 'WIN RATE'),
-                  _StatDivider(),
-                  _StatCell(value: '${player.level}', label: 'LEVEL'),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
             // Level progress bar
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -278,37 +245,6 @@ class _ProfileHeaderSliver extends StatelessWidget {
   }
 }
 
-class _StatCell extends StatelessWidget {
-  const _StatCell({required this.value, required this.label});
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Column(
-        children: [
-          Text(value, style: AppFonts.display(18, color: Colors.white, letterSpacing: -0.3)),
-          const SizedBox(height: 2),
-          Text(label, style: AppFonts.mono(8, color: Colors.white.withOpacity(0.40), letterSpacing: 0.6)),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatDivider extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 1, height: 32,
-    color: Colors.white.withOpacity(0.10),
-  );
-}
-
-/// Settings cluster shown in the header of the user's own profile. Hosts
-/// the entry points the user complained were buried — friends, join
-/// requests, and sign-out. Pending-request count appears as a red dot so
-/// it's visible even before the menu is opened.
 class _SettingsMenu extends StatelessWidget {
   const _SettingsMenu({required this.store});
   final AppController store;
@@ -325,7 +261,7 @@ class _SettingsMenu extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             Container(
-              width: 36, height: 36,
+              width: 44, height: 44,
               decoration: BoxDecoration(
                 color: Colors.white.withOpacity(0.10),
                 shape: BoxShape.circle,
@@ -658,11 +594,11 @@ class _TabBar extends StatelessWidget {
         indicatorWeight: 2.5,
         indicatorSize: TabBarIndicatorSize.label,
         labelColor: AppColors.ink,
-        unselectedLabelColor: AppColors.ink.withOpacity(0.40),
+        unselectedLabelColor: AppColors.ink.withOpacity(0.75),
         labelStyle: AppFonts.body(13, weight: FontWeight.w700),
         unselectedLabelStyle: AppFonts.body(13),
         tabs: const [
-          Tab(text: 'Stats'),
+          Tab(text: 'Level'),
           Tab(text: 'History'),
           Tab(text: 'Partners'),
         ],
@@ -699,27 +635,6 @@ class _StatsTab extends StatelessWidget {
             ),
             child: Text(tag, style: AppFonts.body(12, color: AppColors.ink, weight: FontWeight.w600)),
           )).toList(),
-        ),
-
-        const SizedBox(height: 24),
-        Text('Performance', style: AppFonts.display(16, color: AppColors.ink, letterSpacing: -0.3)),
-        const SizedBox(height: 12),
-
-        // Performance tiles 2×2
-        Row(
-          children: [
-            Expanded(child: _PerfTile(label: 'Win streak', value: '${_streak(player)}', unit: 'games')),
-            const SizedBox(width: 10),
-            Expanded(child: _PerfTile(label: 'Avg per month', value: '${(player.games / 6).round()}', unit: 'games')),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(child: _PerfTile(label: 'Losses', value: '${player.games - player.wins}', unit: 'total')),
-            const SizedBox(width: 10),
-            Expanded(child: _PerfTile(label: 'Win rate', value: '${(player.winRate * 100).round()}', unit: '%')),
-          ],
         ),
 
         if (nextLevel != null) ...[
@@ -767,48 +682,7 @@ class _StatsTab extends StatelessWidget {
     if (p.tier == 'amateur') return ['Working on it', 'Eager', 'Getting there'];
     return ['Learning', 'New Player'];
   }
-
-  int _streak(Player p) => (p.wins * 0.18).round().clamp(0, 9);
 }
-
-class _PerfTile extends StatelessWidget {
-  const _PerfTile({required this.label, required this.value, required this.unit});
-  final String label;
-  final String value;
-  final String unit;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: AppFonts.mono(9, color: AppColors.ink.withOpacity(0.45), letterSpacing: 0.4)),
-          const SizedBox(height: 6),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(value, style: AppFonts.display(26, color: AppColors.ink, letterSpacing: -0.5)),
-              const SizedBox(width: 4),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 3),
-                child: Text(unit, style: AppFonts.mono(10, color: AppColors.ink.withOpacity(0.40))),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─── History tab ──────────────────────────────────────────────────────────────
 
 class _HistoryTab extends StatelessWidget {
   const _HistoryTab({required this.player, required this.store});

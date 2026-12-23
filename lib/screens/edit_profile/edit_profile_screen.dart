@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../app/controllers/app_controller.dart';
+import '../../core/widgets/circle_icon_button.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/avatar_widget.dart';
 
@@ -66,7 +67,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _store.updateCurrentUser(
       name: _nameCtrl.text.trim(),
       handle: h.isEmpty ? null : '@$h',
-      email: _emailCtrl.text.trim().isEmpty ? null : _emailCtrl.text.trim(),
       bio: _bioCtrl.text.trim().isEmpty ? null : _bioCtrl.text.trim(),
       city: _cityCtrl.text.trim().isEmpty ? null : _cityCtrl.text.trim(),
       photoPath: _photoPath,
@@ -90,17 +90,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
               child: Row(
                 children: [
-                  GestureDetector(
-                    onTap: Get.back,
-                    child: Container(
-                      width: 36, height: 36,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.10),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 16),
-                    ),
-                  ),
+                  CircleIconButton.back(onTap: Get.back),
                   const SizedBox(width: 14),
                   Text('Edit profile',
                       style: AppFonts.display(22, color: Colors.white, letterSpacing: -0.4)),
@@ -190,7 +180,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     const SizedBox(height: 16),
 
                     _Label('EMAIL'),
-                    _Field(controller: _emailCtrl, hint: 'you@email.com', keyboardType: TextInputType.emailAddress),
+                    _Field(controller: _emailCtrl, hint: 'you@email.com', enabled: false),
                     const SizedBox(height: 16),
 
                     _Label('CITY'),
@@ -251,7 +241,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               Get.back(); // close dialog
               await _store.signOut();
             },
-            child: Text('Sign out', style: AppFonts.body(13, color: AppColors.hot, weight: FontWeight.w700)),
+            child: Text('Sign out', style: AppFonts.body(13, color: AppColors.hotSoft, weight: FontWeight.w700)),
           ),
         ],
       ),
@@ -310,16 +300,17 @@ class _Field extends StatelessWidget {
   const _Field({
     required this.controller,
     required this.hint,
-    this.keyboardType,
     this.maxLines = 1,
     this.maxLength,
     this.prefix,
     this.formatters,
+    this.enabled = true,
   });
+
+  final bool enabled;
 
   final TextEditingController controller;
   final String hint;
-  final TextInputType? keyboardType;
   final int maxLines;
   final int? maxLength;
   final String? prefix;
@@ -345,7 +336,7 @@ class _Field extends StatelessWidget {
           Expanded(
             child: TextField(
               controller: controller,
-              keyboardType: keyboardType,
+              enabled: enabled,
               maxLines: maxLines,
               maxLength: maxLength,
               inputFormatters: formatters,
