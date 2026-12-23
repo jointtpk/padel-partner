@@ -16,4 +16,8 @@ abstract class Routes {
   static const editProfile = '/edit-profile';
   static const subscription = '/subscription';
   static const matchFinished = '/match-finished';
+  static const tournaments = '/tournaments';
+  static const tournament  = '/tournament';
+  static const tournamentForm = '/tournament-form';
+  static const score       = '/score';
 }

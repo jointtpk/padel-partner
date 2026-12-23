@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 import 'routes.dart';
+import '../core/models/tournament.dart';
 import '../screens/sign_up/sign_up_screen.dart';
 import '../screens/sign_in/sign_in_screen.dart';
 import '../screens/home/home_screen.dart';
@@ -15,6 +16,10 @@ import '../screens/profile/profile_screen.dart';
 import '../screens/edit_profile/edit_profile_screen.dart';
 import '../screens/subscription/subscription_screen.dart';
 import '../screens/match_finished/match_finished_screen.dart';
+import '../screens/tournaments/score_screen.dart';
+import '../screens/tournaments/tournament_form_screen.dart';
+import '../screens/tournaments/tournament_screen.dart';
+import '../screens/tournaments/tournaments_screen.dart';
 
 class AppPages {
   AppPages._();
@@ -35,5 +40,12 @@ class AppPages {
     GetPage(name: Routes.editProfile,  page: () => const EditProfileScreen()),
     GetPage(name: Routes.subscription, page: () => const SubscriptionScreen()),
     GetPage(name: Routes.matchFinished,page: () => const MatchFinishedScreen()),
+    GetPage(name: Routes.tournaments,  page: () => const TournamentsScreen()),
+    GetPage(name: Routes.tournament,   page: () => TournamentScreen(id: Get.arguments as String)),
+    GetPage(name: Routes.tournamentForm, page: () => TournamentFormScreen(existing: Get.arguments as Tournament?)),
+    GetPage(name: Routes.score,        page: () {
+      final (id, matchId) = Get.arguments as (String, String);
+      return ScoreScreen(id: id, matchId: matchId);
+    }),
   ];
 }

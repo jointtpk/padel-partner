@@ -1,0 +1,174 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import '../../app/routes.dart';
+import '../../core/models/tournament.dart';
+import '../../core/services/plan_service.dart';
+import '../../core/services/tournament_service.dart';
+import '../../core/theme/tokens.dart';
+import '../../core/widgets/chip_widget.dart';
+import 'tournament_widgets.dart';
+
+/// Opens the form, or explains Pro first. The server checks again.
+void createTournament() {
+  final plan = PlanService.instance..refreshPlan();
+  if (plan.plan.value.plan == 'pro') {
+    Get.toNamed(Routes.tournamentForm);
+  } else {
+    showNeedsProSheet();
+  }
+}
+
+class TournamentsScreen extends StatefulWidget {
+  const TournamentsScreen({super.key});
+
+  @override
+  State<TournamentsScreen> createState() => _TournamentsScreenState();
+}
+
+class _TournamentsScreenState extends State<TournamentsScreen> {
+  final _mine = TournamentService.instance.watchMine();
+  final _open = TournamentService.instance.watchOpen();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: AppColors.paper,
+        body: Column(children: [
+          const TournamentHeader(
+            title: 'Tournaments',
+            subtitle: 'Enter with a partner, or follow the scores live.',
+          ),
+          Expanded(
+            child: StreamBuilder<List<Tournament>>(
+              stream: _mine,
+              builder: (_, mine) => StreamBuilder<List<Tournament>>(
+                stream: _open,
+                builder: (_, open) => _list(mine, open),
+              ),
+            ),
+          ),
+        ]),
+      );
+
+  Widget _list(AsyncSnapshot<List<Tournament>> mine, AsyncSnapshot<List<Tournament>> open) {
+    final now = DateTime.now();
+    final my = mine.data ?? const <Tournament>[];
+    final myIds = {for (final t in my) t.id};
+    final others = (open.data ?? const <Tournament>[])
+        .where((t) => !myIds.contains(t.id) && t.status != 'cancelled');
+    final sections = {
+      'My tournaments': my,
+      // The next one to start comes first.
+      'Open to enter': others.where((t) => t.isOpenAt(now) && !t.isFull).toList().reversed.toList(),
+      'On now': others.where((t) => t.status == 'live').toList(),
+      'Finished': others.where((t) => t.status == 'finished').take(10).toList(),
+    };
+    final loading = !mine.hasData && !mine.hasError || !open.hasData && !open.hasError;
+    final failed = mine.hasError || open.hasError;
+    final empty = sections.values.every((s) => s.isEmpty);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      children: [
+        Row(children: [
+          Expanded(
+            child: ActionButton('Create',
+                icon: Icons.add_rounded, onPressed: () async => createTournament()),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: ActionButton('Enter a code',
+                icon: Icons.key_rounded, primary: false, onPressed: _enterCode),
+          ),
+        ]),
+        if (failed)
+          const StatusMessage("Couldn't load tournaments. Check your connection and open this page again.")
+        else if (loading && empty)
+          const Padding(
+            padding: EdgeInsets.all(40),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (empty)
+          const StatusMessage('No tournaments yet. Create one, or use the code an organiser gave you.'),
+        for (final MapEntry(key: title, value: list) in sections.entries)
+          if (list.isNotEmpty) ...[
+            SectionTitle(title),
+            for (final t in list)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: TournamentTile(tournament: t, now: now),
+              ),
+          ],
+      ],
+    );
+  }
+
+  Future<void> _enterCode() async {
+    final code = TextEditingController();
+    await showTournamentSheet<void>(
+      'Enter an invite code',
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        TournamentField(
+          controller: code,
+          label: 'Code from the organiser',
+          hint: 'ABCD-2345',
+          maxLength: 12,
+          capitalization: TextCapitalization.characters,
+        ),
+        const SizedBox(height: 14),
+        ActionButton('Open tournament', onPressed: () => tryAction(() async {
+              final id = await TournamentService.instance.useCode(code.text);
+              Get.back();
+              Get.toNamed(Routes.tournament, arguments: id);
+            })),
+      ]),
+    );
+  }
+}
+
+class TournamentTile extends StatelessWidget {
+  const TournamentTile({super.key, required this.tournament, required this.now});
+  final Tournament tournament;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tournament;
+    final uid = TournamentService.instance.myUid;
+    final role = t.organiserUid == uid
+        ? 'You organise this'
+        : t.teamOf(uid) != null
+            ? "You're playing"
+            : t.memberUids.contains(uid) && t.status == 'registration'
+                ? "You're invited"
+                : null;
+    final grey = AppColors.ink.withOpacity(0.7);
+    return TournamentCard(
+      onTap: () => Get.toNamed(Routes.tournament, arguments: t.id),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: Text(t.details.name, style: AppFonts.display(16))),
+          const SizedBox(width: 8),
+          t.status == 'live'
+              ? const LiveChip()
+              : PPChip(
+                  variant: t.isOpenAt(now) && !t.isFull ? ChipVariant.ball : ChipVariant.ghost,
+                  child: Text(t.statusLabel(now)),
+                ),
+        ]),
+        const SizedBox(height: 6),
+        Text(t.details.place, style: AppFonts.body(13, color: grey)),
+        Text('${t.details.dates} · ${t.details.format.label}',
+            style: AppFonts.body(13, color: grey)),
+        const SizedBox(height: 8),
+        Row(children: [
+          Text('${t.teams.length} of ${t.details.maxTeams} teams',
+              style: AppFonts.mono(11, weight: FontWeight.w700)),
+          const Spacer(),
+          if (role != null)
+            Text(role,
+                style: AppFonts.mono(11, color: AppColors.blue800, weight: FontWeight.w700)),
+        ]),
+      ]),
+    );
+  }
+}
