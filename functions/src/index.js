@@ -20,8 +20,9 @@ const auth = getAuth();
 const apple = appleVerifier();
 const inEmulator = process.env.FUNCTIONS_EMULATOR === 'true';
 
-// Mumbai is the closest region to Pakistan. The app uses the same constant.
-setGlobalOptions({ region: 'asia-south1', maxInstances: 10 });
+// Next to the database, which is in the US: each request makes several trips to
+// it but only one to the phone. The app uses the same constant.
+setGlobalOptions({ region: 'us-central1', maxInstances: 10 });
 
 const CODE_SECRET = defineSecret('CODE_SECRET');
 const EMAILJS_PRIVATE_KEY = defineSecret('EMAILJS_PRIVATE_KEY');

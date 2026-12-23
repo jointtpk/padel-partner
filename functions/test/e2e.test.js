@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 const PROJECT = 'demo-padel-partner';
 const call = async (name, data, idToken) => {
-  const res = await fetch(`http://127.0.0.1:5001/${PROJECT}/asia-south1/${name}`, {
+  const res = await fetch(`http://127.0.0.1:5001/${PROJECT}/us-central1/${name}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(idToken && { Authorization: `Bearer ${idToken}` }) },
     body: JSON.stringify({ data }),
@@ -39,7 +39,7 @@ test('callers without a verified email are refused', async () => {
 });
 
 test('forged App Store notifications are refused', async () => {
-  const url = `http://127.0.0.1:5001/${PROJECT}/asia-south1/appStoreNotifications`;
+  const url = `http://127.0.0.1:5001/${PROJECT}/us-central1/appStoreNotifications`;
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"signedPayload":"a.b.c"}' });
   assert.equal(res.status, 400);
   assert.equal((await fetch(url)).status, 400);

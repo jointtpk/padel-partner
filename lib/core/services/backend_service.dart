@@ -25,7 +25,7 @@ class BackendService {
   static final BackendService instance = BackendService._();
 
   /// Must match the region in functions/src/index.js.
-  static const region = 'asia-south1';
+  static const region = 'us-central1';
 
   Future<Map<String, dynamic>> call(String name,
       [Map<String, dynamic> data = const {},
