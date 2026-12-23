@@ -15,6 +15,7 @@ import 'ball_widget.dart';
 import 'chip_widget.dart';
 import 'circle_icon_button.dart';
 import 'pp_logo.dart';
+import 'share_origin.dart';
 
 /// Opens the share options for [game]. [isHost] must only be true for the
 /// user's own game, see [DeepLinkService.buildShareUrl].
@@ -121,7 +122,7 @@ class _ShareGameSheetState extends State<ShareGameSheet> {
     await Share.shareXFiles(
       [XFile.fromData(png, mimeType: 'image/png', name: 'padel-game.png')],
       fileNameOverrides: ['padel-game.png'],
-      sharePositionOrigin: _origin(),
+      sharePositionOrigin: shareOrigin(context),
     );
   }
 
@@ -134,13 +135,8 @@ class _ShareGameSheetState extends State<ShareGameSheet> {
   Future<void> _more() async => Share.share(
         await _message(),
         subject: 'Join my padel game',
-        sharePositionOrigin: _origin(),
+        sharePositionOrigin: shareOrigin(context),
       );
-
-  Rect? _origin() {
-    final box = context.findRenderObject() as RenderBox?;
-    return box == null ? null : box.localToGlobal(Offset.zero) & box.size;
-  }
 
   Future<Uint8List> _posterPng() async {
     final boundary = _posterKey.currentContext!.findRenderObject()!
