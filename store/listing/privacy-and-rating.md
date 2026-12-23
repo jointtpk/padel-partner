@@ -18,6 +18,15 @@ These stay on the phone: profile photo, date of birth and blocked players. The a
 
 The app has no advertising or analytics SDK, but the Google Maps SDK collects its own crash reports, device details, map interactions and a pseudonymous ID ([Google's disclosure](https://developers.google.com/maps/documentation/android-sdk/play-data-disclosure)). Firebase also receives an app ID and IP address ([Firebase's disclosure](https://firebase.google.com/docs/android/play-data-disclosure)).
 
+## When server sign-in goes live
+
+Checked on 23 December 2026 against `claude/project-thread-5u72th` (9fd188f). The email and profile are then stored in Firebase, linked to the account. Date of birth and photo still stay on the phone.
+
+- **App Store:** no change. App functionality already covers preventing fraud.
+- **Google Play:** add the purpose "Fraud prevention, security, and compliance" to Email address, because a hash of it stops someone repeating the 23 days, and codes are limited per email.
+- After deletion, a hashed email with the trial's end date, and hashed purchase ids with their dates, are kept. The privacy policy and deletion page on that branch say so and must go live with it.
+- Reviewer notes must say 6-digit code and include the reviewer login.
+
 ## Google Play: Data safety
 
 - Does the app collect or share user data? **Yes**
