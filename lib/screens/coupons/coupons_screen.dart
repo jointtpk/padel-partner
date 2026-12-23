@@ -10,6 +10,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/widgets/circle_icon_button.dart';
 import '../../core/widgets/dark_form.dart';
 import '../../core/widgets/pp_button.dart';
+import '../../core/widgets/share_origin.dart';
 
 /// Where the owner of Padel Partner makes coupons. Only shown to the owner,
 /// and the server refuses anyone else.
@@ -143,7 +144,8 @@ class _CouponsScreenState extends State<CouponsScreen> {
     Get.rawSnackbar(message: '${c.displayCode} copied');
   }
 
-  void _share(Coupon c) => Share.share(
+  void _share(BuildContext button, Coupon c) => Share.share(
+        sharePositionOrigin: shareOrigin(button),
         'Here\'s ${c.days} days of Padel Partner Pro: ${c.displayCode}\n'
         'In the Android app, open Profile, Settings, then Claim '
         'coupon. Claim it by '
@@ -302,7 +304,7 @@ class _CouponsScreenState extends State<CouponsScreen> {
               runSpacing: 8,
               children: [
                 _pill('Copy', () => _copy(c), filled: true),
-                _pill('Share', () => _share(c)),
+                Builder(builder: (button) => _pill('Share', () => _share(button, c))),
                 _pill('Stop', () => _confirmStop(c), color: AppColors.hotSoft),
               ],
             ),

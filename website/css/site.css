@@ -318,3 +318,6 @@ a[href^="tel:"] { white-space: nowrap; }
 .invite b { font-size: 1.5rem; overflow-wrap: anywhere; }
 .invite dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 18px; margin: 16px 0 0; }
 .invite dt { color: var(--muted); } .invite dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+
+/* code.html */
+.signin-code { margin: 0; padding: 18px 20px 18px 30px; border-radius: var(--radius); background: #fff; color: var(--blue-900); font: 700 clamp(2.4rem, 12vw, 3.4rem)/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 10px; user-select: all; -webkit-user-select: all; }
