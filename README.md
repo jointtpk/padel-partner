@@ -4,7 +4,7 @@ Find a padel game near you, or host one and let other players request to join. P
 
 ## What it does
 
-- **Sign up / sign in** with email + 4-digit OTP (no passwords)
+- **Sign up / sign in** with email + 6-digit code checked by the server (no passwords)
 - **Host a match** — pick club, court, day, time, vibe, cost, open spots, manual or auto-approve
 - **Browse open courts** — discover games hosted by other users on any device
 - **Request to join** — send a request; the host approves or declines
@@ -28,17 +28,6 @@ flutter run
 flutter build apk --release
 # Output: build/app/outputs/flutter-apk/app-release.apk
 ```
-
-## Test accounts
-
-The app seeds two demo profiles on first launch (idempotent):
-
-| Email                       | Role   | Tier   |
-|-----------------------------|--------|--------|
-| `manooazad@gmail.com`       | Host   | Pro    |
-| `taqiratnani@hotmail.com`   | Player | Regular|
-
-Sign in with either email — the OTP flow still runs (you'll receive a real code), but the profile is restored from local storage so you don't have to re-enter it. The two accounts share stable cross-device UIDs (`demo_manoo_uid`, `demo_taqi_uid`) so a friend request from one always lands at the right inbox on the other device.
 
 ## Configuration
 

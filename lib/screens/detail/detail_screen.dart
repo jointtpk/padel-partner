@@ -996,13 +996,13 @@ class _StickyCtaBar extends StatelessWidget {
           color: AppColors.ink,
           textColor: Colors.white,
           fullWidth: true,
-          onTap: () {
+          onTap: () async {
             if (!PlanService.instance.allows(LimitedAction.join, game.id)) {
               showPlanLimitSheet(LimitedAction.join);
               return;
             }
             HapticFeedback.mediumImpact();
-            store.requestJoin(game.id);
+            if (!await store.requestJoin(game.id)) return;
             if (game.autoApprove) {
               Get.toNamed(Routes.join, arguments: game);
             } else {

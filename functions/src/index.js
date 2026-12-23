@@ -1,0 +1,135 @@
+import { initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import { getFirestore } from 'firebase-admin/firestore';
+import { defineSecret } from 'firebase-functions/params';
+import { setGlobalOptions } from 'firebase-functions/v2';
+import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
+import { onMessagePublished } from 'firebase-functions/v2/pubsub';
+import { deleteAccount as removeAccount } from './account.js';
+import { appleVerifier } from './apple.js';
+import { requestCode, verifyCode } from './auth.js';
+import { sendCodeEmail } from './email.js';
+import * as games from './games.js';
+import { fetchSubscription } from './google.js';
+import { APP_ID, applyPurchase } from './purchases.js';
+import { fail } from './shared.js';
+
+initializeApp();
+const db = getFirestore();
+const auth = getAuth();
+const apple = appleVerifier();
+const inEmulator = process.env.FUNCTIONS_EMULATOR === 'true';
+
+// Next to the database, which is in the US: each request makes several trips to
+// it but only one to the phone. The app uses the same constant.
+setGlobalOptions({ region: 'us-central1', maxInstances: 10 });
+
+const CODE_SECRET = defineSecret('CODE_SECRET');
+const EMAILJS_PRIVATE_KEY = defineSecret('EMAILJS_PRIVATE_KEY');
+// Set either one to "off" to turn the reviewer login off.
+const REVIEWER_EMAIL = defineSecret('REVIEWER_EMAIL');
+const REVIEWER_CODE = defineSecret('REVIEWER_CODE');
+
+const context = () => ({ db, auth, now: new Date() });
+
+const signInContext = () => ({
+  ...context(),
+  secret: CODE_SECRET.value(),
+  reviewer: { email: REVIEWER_EMAIL.value(), code: REVIEWER_CODE.value() },
+  sendEmail: async (to, code) => {
+    if (inEmulator) console.log(`Emulator only: code for ${to} is ${code}`);
+    else await sendCodeEmail(EMAILJS_PRIVATE_KEY.value(), to, code);
+  },
+});
+
+/** Google adds the caller's address last; earlier entries can be made up. */
+const ipOf = (request) =>
+  String(request.rawRequest.headers['x-forwarded-for'] ?? '').split(',').pop().trim()
+  || request.rawRequest.socket?.remoteAddress || 'unknown';
+
+/** Only this server can issue 'custom' sign-ins, and only after a correct code. */
+const signedIn = (handler) => onCall(async (request) => {
+  if (request.auth?.token?.firebase?.sign_in_provider !== 'custom') {
+    fail('unauthenticated', 'Please sign in again.');
+  }
+  return handler(request.auth.uid, request.data ?? {});
+});
+
+export const requestSignInCode = onCall(
+  { secrets: [CODE_SECRET, EMAILJS_PRIVATE_KEY, REVIEWER_EMAIL, REVIEWER_CODE] },
+  async (request) => {
+    await requestCode(signInContext(), { email: request.data?.email, ip: ipOf(request) });
+    return {};
+  });
+
+export const verifySignInCode = onCall(
+  { secrets: [CODE_SECRET, REVIEWER_EMAIL, REVIEWER_CODE] },
+  (request) => verifyCode(signInContext(), {
+    email: request.data?.email, code: request.data?.code, ip: ipOf(request),
+  }));
+
+export const createGame = signedIn(async (uid, data) => {
+  await games.createGame(context(), uid, data.game);
+  return {};
+});
+
+export const requestToJoin = signedIn(async (uid, data) => {
+  await games.requestToJoin(context(), uid, data);
+  return {};
+});
+
+export const startChat = signedIn(async (uid, data) => {
+  await games.startChat(context(), uid, data);
+  return {};
+});
+
+export const deleteAccount = signedIn(async (uid) => {
+  await removeAccount(context(), uid);
+  return {};
+});
+
+/** data: { platform: 'ios' | 'android', proof: signed transaction or purchase token } */
+export const verifyPurchase = signedIn(async (uid, { platform, proof }) => {
+  if (typeof proof !== 'string' || proof.length > 20000) fail('invalid-argument', 'Invalid purchase.');
+  let purchase;
+  if (platform === 'ios') purchase = await apple.transaction(proof);
+  else if (platform === 'android') purchase = await fetchSubscription(proof);
+  else fail('invalid-argument', 'Invalid platform.');
+  return applyPurchase(context(), purchase, uid);
+});
+
+/** App Store Server Notifications V2: renewals, cancellations and refunds. */
+export const appStoreNotifications = onRequest(async (req, res) => {
+  try {
+    if (req.method !== 'POST' || typeof req.body?.signedPayload !== 'string') {
+      res.status(400).end();
+      return;
+    }
+    const purchase = await apple.notification(req.body.signedPayload);
+    if (purchase) await applyPurchase(context(), purchase);
+    res.status(200).end();
+  } catch (e) {
+    const rejected = e instanceof HttpsError && e.code === 'invalid-argument';
+    if (!rejected) console.error('App Store notification failed:', e.message);
+    res.status(rejected ? 400 : 500).end(); // Apple retries after an error
+  }
+});
+
+/** Google Play real-time developer notifications. The message is only a hint:
+ *  the subscription itself is always read from Google Play. */
+export const playNotifications = onMessagePublished(
+  { topic: 'play-billing', retry: true },
+  async (event) => {
+    const message = event.data.message.json;
+    const token = message?.subscriptionNotification?.purchaseToken;
+    if (message?.packageName !== APP_ID || !token) return;
+    try {
+      await applyPurchase(context(), await fetchSubscription(token));
+    } catch (e) {
+      if (e instanceof HttpsError && e.code === 'invalid-argument') {
+        console.warn('Ignored a Play notification:', e.message);
+        return;
+      }
+      throw e;
+    }
+  });

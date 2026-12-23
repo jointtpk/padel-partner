@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import '../../app/routes.dart';
 import '../models/game.dart';
 import 'game_sync_service.dart';
+import 'identity_service.dart';
 
 /// Listens for incoming `padelpartner://join?…` deep links and routes the
 /// user into the matching game's detail screen.
@@ -59,6 +60,15 @@ class DeepLinkService {
     _sub = null;
   }
 
+  /// Game ids become part of a Firestore path, so anything that could point
+  /// at a different document (such as a slash) is refused.
+  @visibleForTesting
+  static bool isValidGameId(String id) =>
+      RegExp(r'^[A-Za-z0-9_-]{1,128}$').hasMatch(id);
+
+  /// Largest embedded `?d=` payload accepted. Real ones are a few KB.
+  static const _maxEmbeddedLength = 32 * 1024;
+
   void _handle(Uri uri) {
     // Custom scheme: padelpartner://join?id=… or ?d=…
     if (uri.scheme == _scheme && uri.host == _joinHost) {
@@ -82,6 +92,11 @@ class DeepLinkService {
   }
 
   Future<void> _handleByIdLookup(String gameId) async {
+    if (!isValidGameId(gameId)) return;
+    if (IdentityService.instance.cached == null) {
+      _pendingGameId = gameId; // games are only visible once signed in
+      return;
+    }
     final game = await GameSyncService.instance.fetchGame(gameId);
     if (game == null) {
       debugPrint('DeepLinkService: no Firestore game for id=$gameId');
@@ -90,14 +105,32 @@ class DeepLinkService {
     _navigate(game);
   }
 
+  String? _pendingGameId;
+
+  /// Opens a link that arrived before the player had signed in.
+  void openPending() {
+    final id = _pendingGameId;
+    _pendingGameId = null;
+    if (id != null) _handleByIdLookup(id);
+  }
+
   void _handleEmbedded(String encoded) {
+    final game = decodeEmbedded(encoded);
+    if (game != null) _navigate(game);
+  }
+
+  /// Decodes an embedded game, or returns null if the payload is oversized,
+  /// malformed or has an unsafe id. Links can come from anyone.
+  @visibleForTesting
+  static Game? decodeEmbedded(String encoded) {
+    if (encoded.length > _maxEmbeddedLength) return null;
     try {
       final jsonStr = utf8.decode(base64Url.decode(_padBase64(encoded)));
-      final map = jsonDecode(jsonStr) as Map<String, dynamic>;
-      final game = Game.fromMap(map);
-      _navigate(game);
+      final game = Game.fromMap(jsonDecode(jsonStr) as Map<String, dynamic>);
+      return isValidGameId(game.id) ? game : null;
     } catch (e) {
       debugPrint('DeepLinkService failed to decode embedded link: $e');
+      return null;
     }
   }
 
@@ -106,7 +139,7 @@ class DeepLinkService {
     Future.microtask(() => Get.toNamed(Routes.detail, arguments: game));
   }
 
-  String _padBase64(String s) {
+  static String _padBase64(String s) {
     final mod = s.length % 4;
     if (mod == 0) return s;
     return s + '=' * (4 - mod);
@@ -118,21 +151,17 @@ class DeepLinkService {
   ///   2. Custom-scheme link with embedded payload (`padelpartner://…?d=…`)
   ///      as a fallback when Firestore is unavailable.
   ///
-  /// Pass [isHost] false when sharing someone else's game: publishing stamps
-  /// the current user as the host, so only the host may do it. A game that is
-  /// already published is linked as it is, never overwritten with this
-  /// device's copy.
+  /// Hosting goes through the server, so a game is normally published already.
+  /// Pass [isHost] false when sharing someone else's game, which came from
+  /// Firestore in the first place.
   static Future<String> buildShareUrl(Game game, {required bool isHost}) async {
     final link = 'https://$_hostingDomain/g/${Uri.encodeComponent(game.id)}';
     if (!isHost) return link;
     const wait = Duration(seconds: 6); // Firestore waits forever when offline
-    final sync = GameSyncService.instance;
-    final existing =
-        await sync.fetchGame(game.id).timeout(wait, onTimeout: () => null);
-    if (existing != null) return link;
-    final published =
-        await sync.publishGame(game).timeout(wait, onTimeout: () => false);
-    return published ? link : _buildEmbeddedUrl(game);
+    final published = await GameSyncService.instance
+        .fetchGame(game.id)
+        .timeout(wait, onTimeout: () => null);
+    return published != null ? link : _buildEmbeddedUrl(game);
   }
 
   /// Synchronous embedded-payload fallback. Useful when callers can't await

@@ -125,7 +125,10 @@ class HostController extends GetxController {
     }
   }
 
-  void publish() {
+  bool _publishing = false;
+
+  Future<void> publish() async {
+    if (_publishing) return;
     if (!PlanService.instance.allows(LimitedAction.host)) {
       showPlanLimitSheet(LimitedAction.host);
       return;
@@ -163,7 +166,10 @@ class HostController extends GetxController {
       mapLink: mapLinkCtrl.text.trim().isEmpty ? null : mapLinkCtrl.text.trim(),
     );
 
-    store.addHostedGame(game);
+    _publishing = true;
+    final published = await store.addHostedGame(game);
+    _publishing = false;
+    if (!published) return;
     Get.offAllNamed(Routes.home);
 
     Get.snackbar(

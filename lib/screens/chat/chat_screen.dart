@@ -411,6 +411,8 @@ class _InputBarState extends State<_InputBar> {
                 controller: widget.ctrl,
                 focusNode: widget.focus,
                 maxLines: null,
+                // firestore.rules rejects anything longer.
+                inputFormatters: [LengthLimitingTextInputFormatter(4000)],
                 textCapitalization: TextCapitalization.sentences,
                 style: AppFonts.body(14, color: AppColors.ink),
                 cursorColor: AppColors.blue800,

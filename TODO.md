@@ -8,12 +8,7 @@ Items are loosely ordered by impact. Anything blocking real users sits at the to
 
 ## P0 — Blocking real-world use
 
-- [ ] **DEPLOY THE NEW `firestore.rules`** — the file in this repo has been relaxed (any authenticated user can read/write everywhere we use). Until you push it to Firebase, cross-device sync is broken. Either:
-   1. **Firebase Console** (no CLI needed): https://console.firebase.google.com/project/padelpartner-74b7d/firestore/rules → paste the contents of `firestore.rules` → **Publish**, OR
-   2. **CLI**: `firebase deploy --only firestore:rules --project padelpartner-74b7d`
-- [ ] **Tighten Firestore rules before production** — current rules are permissive (any authenticated user can read/write anywhere we use). The strict version (host == auth.uid, etc.) was rejecting everything because we pin a deterministic per-email sync UID that doesn't equal the anonymous Firebase auth.uid. Real fix: switch to email-link / phone auth so auth.uid == sync UID by construction, OR validate writes via a Cloud Function that maps auth.uid → email → sync UID.
-- [ ] **Real authentication** — anonymous Firebase Auth + email-OTP via custom service is fine for testing but doesn't survive cross-device sign-in by default. Replace with Firebase email-link auth or phone auth so the same email always resolves to the same Firebase UID without our `email_uids_v1` workaround.
-- [ ] **Production OTP delivery** — `email_otp_service.dart` needs a real SMTP / SendGrid / Firebase Functions endpoint configured. Currently relies on dev keys.
+- [ ] **Take the server and database rules live** — verified sign-in, purchase checks, free limits and owner-only rules are built but not deployed. Steps in [functions/README.md](functions/README.md). Needs the owner's go-ahead and pay-as-you-go billing.
 - [ ] **App store assets** — icon, launch screen, screenshots, description, privacy policy URL, terms URL.
 - [ ] **Privacy policy + terms of service** — required for Play / App Store submission.
 
@@ -21,9 +16,7 @@ Items are loosely ordered by impact. Anything blocking real users sits at the to
 
 - [ ] **Court positions are local-only** — `courtPositions` in `AppController` is in-memory and not synced to Firestore. The host's lineup assignments don't appear on joiners' devices. Should write to `games/{gameId}/positions` and stream back.
 - [ ] **Chat history isn't persisted locally** — messages live in `gameChats` / `friendChats` Rx maps; on app restart they're empty until the Firestore listener catches up. Add `StateStorage.saveChats` / `loadChats` for an instant cold-boot experience.
-- [ ] **Cancel-match cleanup is partial** — `cancelHostedGame` deletes the game doc and pending requests but doesn't delete the `messages/` subcollection. Orphaned chat docs accumulate in Firestore.
 - [ ] **Booking stays in joiner's list after host cancels** — when a host cancels a game, joiners' `bookings` still reference it. They get a "game disappeared" experience. Need a listener on game existence to prune.
-- [ ] **Demo seed UIDs collide** — `demo_manoo_uid` / `demo_taqi_uid` are hard-coded for testing. If two physical devices both seed and one user re-signs-up with a different email, the seed UID stays pinned to the old account on disk. Fine for the two-tester loop; remove before public release.
 - [ ] **`mounted` check missing** in a few async gaps in dialogs (post-`await Navigator.pop()`). Low-impact, but tighten before release.
 - [ ] **Snapshot staleness** — embedded `playerSnapshot` / `hostSnapshot` / `otherSnapshot` documents go stale when a user updates their name, photo, or level. Either invalidate on profile edit, or move to a real `users/{uid}` collection that everyone reads from.
 - [ ] **No avatar upload to Firebase Storage** — `image_picker` returns a local file path, but the path is unique per device. Other users see no photo. Wire up `firebase_storage` upload + remote URL.

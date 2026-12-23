@@ -10,12 +10,15 @@ import '../../core/models/player.dart';
 import '../../core/mock_data.dart';
 import '../../core/services/plan_service.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/services/backend_service.dart';
+import '../../core/services/deep_link_service.dart';
 import '../../core/services/game_sync_service.dart';
 import '../../core/services/identity_service.dart';
 import '../../core/services/safety_service.dart';
 import '../../core/services/state_storage.dart';
 import '../../core/services/user_storage.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/plan_limit_sheet.dart';
 import '../routes.dart';
 
 class AppController extends GetxController {
@@ -100,24 +103,55 @@ class AppController extends GetxController {
       age: age ?? cur.age,
       gender: gender ?? cur.gender,
       tags: tags ?? cur.tags,
-      initials: _initialsOf(newName),
+      initials: initialsOf(newName),
     );
     currentUser.value = next;
     kMe = next; // keep top-level kMe in sync for legacy non-reactive reads
     UserStorage.save(next);
+    GameSyncService.instance.saveProfile(next);
+  }
+
+  /// Opens the app as [profile] once the server has verified their email.
+  /// Returns false, changing nothing, if the profile couldn't be saved.
+  Future<bool> startSession(Player profile) async {
+    if (!await GameSyncService.instance.saveProfile(profile)) return false;
+    await UserStorage.save(profile);
+    kMe = profile;
+    currentUser.value = profile;
+    bootstrapPerAccountStreams();
+    await _restoreGames();
+    Get.offAllNamed(Routes.home);
+    DeepLinkService.instance.openPending();
+    return true;
+  }
+
+  /// Brings back the games this account hosts or plays in, for example after
+  /// signing in on a new phone.
+  Future<void> _restoreGames() async {
+    final myUid = IdentityService.instance.cached;
+    for (final g in await GameSyncService.instance.fetchAllGames()) {
+      if (bookings.any((b) => b.gameId == g.id)) continue;
+      if (g.hostUid == myUid) {
+        hostedGames.add(g);
+        bookings.add(Booking(gameId: g.id, status: 'hosting'));
+      } else if (g.playerIds.contains(myUid)) {
+        bookings.add(Booking(gameId: g.id, status: 'confirmed'));
+      }
+    }
   }
 
   /// Clears all local user state and returns to the sign-up screen.
   Future<void> signOut() async {
     await UserStorage.clear();
     await StateStorage.clearAll();
-    await AuthService.instance.signOut();
-    IdentityService.instance.setOverrideUid(null);
     // Tear down per-account subscriptions so the next account's
     // streams don't merge with the previous one's data.
     await PlanService.instance.stop();
     await _friendsSub?.cancel();
     _friendsSub = null;
+    await _remoteGamesSub?.cancel();
+    _remoteGamesSub = null;
+    remoteGames.clear();
     for (final s in _gameChatSubs.values) {
       await s.cancel();
     }
@@ -126,12 +160,16 @@ class AppController extends GetxController {
       await s.cancel();
     }
     _dmChatSubs.clear();
+    _openChats.clear();
     bookings.clear();
     friends.clear();
     requests.clear();
     gameChats.clear();
     friendChats.clear();
     hostedGames.clear();
+    courtPositions.clear();
+    // Last, so nothing above is still listening without a sign-in.
+    await AuthService.instance.signOut();
     currentUser.value = const Player(
       id: 'me',
       name: 'You',
@@ -151,7 +189,7 @@ class AppController extends GetxController {
     Get.offAllNamed(Routes.signUp);
   }
 
-  static String _initialsOf(String name) {
+  static String initialsOf(String name) {
     final parts = name.trim().split(RegExp(r'\s+')).where((s) => s.isNotEmpty).toList();
     if (parts.isEmpty) return '??';
     if (parts.length == 1) return parts[0].substring(0, 1).toUpperCase();
@@ -214,15 +252,14 @@ class AppController extends GetxController {
     ever<Subscription>(subscription, _syncProBadge);
     // Apply the initial value too in case sub starts as Pro (e.g. restored).
     _syncProBadge(subscription.value);
-    // Friend list / friend requests feed. Resolves identity first so the
-    // subscription is keyed by a real uid; on slow networks falls back
-    // to the cached value once the timeout in IdentityService expires.
-    () async {
-      final uid = await IdentityService.instance.uid();
-      if (uid != null) await PlanService.instance.start(uid);
-      _ensureFriendsSub();
-    }();
-    // Live Firestore games feed (shared by home + browse).
+    // Plan, friends and games. Does nothing until someone is signed in;
+    // startSession calls it again after that.
+    bootstrapPerAccountStreams();
+  }
+
+  /// Live Firestore games feed (shared by home + browse).
+  void _ensureGamesSub() {
+    if (_remoteGamesSub != null) return;
     _remoteGamesSub = GameSyncService.instance.streamAllGames().listen((games) {
       // Register any joiner snapshots embedded in remote games so the
       // line-up picker / court diagram can resolve them by uid on every
@@ -267,21 +304,6 @@ class AppController extends GetxController {
       // Avoid duplicating any bookings already loaded from kInitialBookings.
       final knownIds = bookings.map((b) => b.gameId).toSet();
       bookings.addAll(saved.where((b) => !knownIds.contains(b.gameId)));
-    }
-    // Backfill: legacy games persisted before hostUid/hostSnapshot existed
-    // would otherwise show the wrong host on joiner devices. Stamp the
-    // current values now and republish so Firestore catches up.
-    final uid = IdentityService.instance.cached;
-    final me = currentUser.value;
-    for (var i = 0; i < hostedGames.length; i++) {
-      final g = hostedGames[i];
-      if (g.hostUid != null && g.hostSnapshot != null) continue;
-      final patched = g.copyWith(
-        hostUid: g.hostUid ?? uid,
-        hostSnapshot: g.hostSnapshot ?? me,
-      );
-      hostedGames[i] = patched;
-      GameSyncService.instance.publishGame(patched);
     }
   }
 
@@ -345,6 +367,7 @@ class AppController extends GetxController {
       final idx = bookings.indexWhere((b) => b.gameId == gameId);
       if (idx >= 0 && bookings[idx].status == 'pending') {
         bookings.removeAt(idx);
+        PlanService.instance.forgetJoin(gameId);
         _toast(
           'Request declined',
           'The host couldn\'t fit you in this time.',
@@ -439,20 +462,14 @@ class AppController extends GetxController {
   /// device. Returns false, leaving the account signed in, if the cloud
   /// deletion could not be completed.
   Future<bool> deleteAccount() async {
-    final myUid = await IdentityService.instance.uid();
-    if (myUid == null) return false;
     try {
-      await GameSyncService.instance.deleteAllUserData(
-        myUid: myUid,
-        dmUids: friendChats.keys.toSet(),
-      ).timeout(const Duration(minutes: 1));
-    } catch (e) {
-      debugPrint('AppController.deleteAccount error: $e');
+      await BackendService.instance
+          .call('deleteAccount', {}, const Duration(minutes: 1));
+    } on BackendException {
       return false;
     }
     final email = currentUser.value.email;
     await SafetyService.instance.clear();
-    await AuthService.instance.deleteUser();
     await signOut();
     if (email != null) await UserStorage.forget(email);
     return true;
@@ -558,7 +575,9 @@ class AppController extends GetxController {
   /// dark after sign-in until the next app launch.
   void bootstrapPerAccountStreams() {
     final uid = IdentityService.instance.cached;
-    if (uid != null) PlanService.instance.start(uid);
+    if (uid == null) return;
+    PlanService.instance.start(uid);
+    _ensureGamesSub();
     _ensureFriendsSub();
     for (final g in hostedGames) {
       _ensureGameChatSub(g.id);
@@ -611,16 +630,30 @@ class AppController extends GetxController {
   String getBookingStatus(String gameId) =>
       bookings.firstWhereOrNull((b) => b.gameId == gameId)?.status ?? 'none';
 
-  void requestJoin(String gameId) {
+  /// Asks to join [gameId]. Returns false, after telling the player why, if
+  /// the server refused.
+  Future<bool> requestJoin(String gameId) async {
+    try {
+      await GameSyncService.instance.requestJoin(gameId: gameId);
+    } on BackendException catch (e) {
+      _showRefusal(e);
+      return false;
+    }
     PlanService.instance.record(LimitedAction.join, gameId);
     bookings.removeWhere((b) => b.gameId == gameId);
     bookings.add(Booking(gameId: gameId, status: 'pending'));
-    // Mirror to Firestore so the host (on another device) sees the request.
-    // Fire-and-forget; failures keep the local booking state intact.
-    GameSyncService.instance.requestJoin(
-      gameId: gameId,
-      joiner: currentUser.value,
-    );
+    return true;
+  }
+
+  void _showRefusal(BackendException e) {
+    final action = e.reason == 'free_limit'
+        ? LimitedAction.values.firstWhereOrNull((a) => a.name == e.limit)
+        : null;
+    if (action != null) {
+      showPlanLimitSheet(action);
+    } else {
+      _toast("That didn't work", e.message);
+    }
   }
 
   // ─── Requests ─────────────────────────────────────────────────────────────
@@ -628,6 +661,11 @@ class AppController extends GetxController {
       requests.values.fold(0, (sum, list) => sum + list.length);
 
   void approveJoin(String gameId, String uid) {
+    final gi = hostedGames.indexWhere((g) => g.id == gameId);
+    if (gi >= 0 && hostedGames[gi].spots <= 0) {
+      _toast('Game is full', 'Free up a spot before approving anyone else.');
+      return;
+    }
     requests[gameId] = (requests[gameId] ?? [])
         .where((r) => r.userId != uid)
         .toList();
@@ -639,7 +677,6 @@ class AppController extends GetxController {
     // both the host's own UI and any remote viewer's UI see the player
     // appear in the line-up. Republishes the game so Firestore picks up
     // the change for cross-device sync.
-    final gi = hostedGames.indexWhere((g) => g.id == gameId);
     if (gi >= 0) {
       final g = hostedGames[gi];
       if (!g.playerIds.contains(uid)) {
@@ -654,12 +691,14 @@ class AppController extends GetxController {
           playerIds: [...g.playerIds, uid],
           spots: (g.spots - 1).clamp(0, g.total),
           playerSnapshots: mergedSnapshots,
+          hostSnapshot: currentUser.value,
         );
         hostedGames[gi] = next;
-        GameSyncService.instance.publishGame(next);
+        GameSyncService.instance.approveRequest(next, uid);
+        return;
       }
     }
-    // Mirror to Firestore for cross-device requests.
+    // Already in the line-up, so only the request needs an answer.
     GameSyncService.instance.updateRequestStatus(
       gameId: gameId,
       requesterUid: uid,
@@ -707,24 +746,32 @@ class AppController extends GetxController {
   /// has loaded, so an existing chat is never mistaken for a new one.
   bool isNewFriendChat(String uid) => friendChats[uid]?.isEmpty ?? false;
 
-  void sendFriendMessage(String uid, String text) {
-    if (isNewFriendChat(uid)) {
-      PlanService.instance.record(LimitedAction.chat, uid);
-    }
-    final msg = ChatMessage(from: 'me', text: text, t: _nowTime());
-    final list = List<ChatMessage>.from(friendChats[uid] ?? []);
-    list.add(msg);
-    friendChats[uid] = list;
-    friendChats.refresh();
+  /// Direct chats the server has confirmed exist.
+  final _openChats = <String>{};
+
+  Future<void> sendFriendMessage(String uid, String text) async {
     final myUid = IdentityService.instance.cached;
-    if (myUid != null) {
-      final convoId = GameSyncService.dmConversationId(myUid, uid);
-      GameSyncService.instance.sendDmMessage(
-        conversationId: convoId,
-        message: msg,
-        fromUid: myUid,
-      );
+    if (myUid == null) return;
+    final isNew = isNewFriendChat(uid);
+    final msg = ChatMessage(from: 'me', text: text, t: _nowTime());
+    friendChats[uid] = [...?friendChats[uid], msg];
+    if (!_openChats.contains(uid)) {
+      try {
+        await GameSyncService.instance.startChat(uid);
+      } on BackendException catch (e) {
+        friendChats[uid] =
+            friendChats[uid]!.where((m) => !identical(m, msg)).toList();
+        _showRefusal(e);
+        return;
+      }
+      _openChats.add(uid);
+      if (isNew) PlanService.instance.record(LimitedAction.chat, uid);
     }
+    GameSyncService.instance.sendDmMessage(
+      conversationId: GameSyncService.dmConversationId(myUid, uid),
+      message: msg,
+      fromUid: myUid,
+    );
     _ensureDmChatSub(uid);
   }
 
@@ -767,23 +814,28 @@ class AppController extends GetxController {
   }
 
   // ─── Host games ───────────────────────────────────────────────────────────
-  void addHostedGame(Game game) {
-    // Stamp the cross-device host identity *and* a snapshot of this user's
-    // profile on the game so non-host devices can correctly render the
-    // "Hosted by" card. Without this, `playerById(hostId)` resolves the
-    // joiner's own kMe and the host card shows the wrong name/avatar.
-    final uid = IdentityService.instance.cached;
+  /// Publishes [game]. Returns false, after telling the player why, if the
+  /// server refused.
+  Future<bool> addHostedGame(Game game) async {
+    // Stamp the host's uid *and* a snapshot of their profile on the game so
+    // other devices can render the "Hosted by" card. The server sets its own.
     final stamped = game.copyWith(
-      hostUid: uid ?? game.hostUid,
+      hostUid: IdentityService.instance.cached,
       hostSnapshot: currentUser.value,
     );
+    try {
+      await GameSyncService.instance.createGame(stamped);
+    } on BackendException catch (e) {
+      _showRefusal(e);
+      return false;
+    }
     hostedGames.add(stamped);
     PlanService.instance.record(LimitedAction.host, stamped.id);
     bookings.add(Booking(gameId: stamped.id, status: 'hosting'));
     // Pre-place the host on slot 0 so the court diagram reflects the
     // actual occupied/open ratio from the moment the game is created.
     setCourtPosition(stamped.id, currentUser.value.id, 0);
-    GameSyncService.instance.publishGame(stamped);
+    return true;
   }
 
   /// Removes a hosted game entirely: drops it from local state, deletes
@@ -813,7 +865,8 @@ class AppController extends GetxController {
         ? updated
         : updated.copyWith(hostUid: hostedGames[i].hostUid);
     hostedGames[i] = next;
-    GameSyncService.instance.publishGame(next);
+    GameSyncService.instance.updateGame(
+        next.copyWith(hostSnapshot: currentUser.value));
   }
 
   // ─── Helpers ─────────────────────────────────────────────────────────────

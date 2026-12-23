@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../models/booking.dart' show ChatMessage, JoinRequest;
 import '../models/game.dart';
 import '../models/player.dart';
+import 'backend_service.dart';
 import 'identity_service.dart';
 
 /// Thin wrapper around Firestore for cross-device game sync.
@@ -22,7 +23,7 @@ import 'identity_service.dart';
 /// Firestore layout:
 ///   games/{gameId}
 ///     - all fields from Game.toMap()
-///     - hostUid: <IdentityService uid of the publishing device>
+///     - hostUid: <uid of the host, set by the server>
 ///     - createdAt: server timestamp
 ///   games/{gameId}/requests/{requesterUid}
 ///     - userId: <requester's IdentityService uid>
@@ -50,22 +51,54 @@ class GameSyncService {
 
   bool get _enabled => _firestore != null;
 
-  /// Publish a hosted [game] to Firestore. Returns true on success — used by
-  /// the share-link builder to decide between a short URL and the embedded
-  /// fallback. Fire-and-forget for callers that don't care.
-  Future<bool> publishGame(Game game) async {
-    if (!_enabled) return false;
-    final uid = await IdentityService.instance.uid();
-    if (uid == null) return false;
+  /// Saves [profile] with the signed-in account, so signing in on another
+  /// phone restores it. The server also copies it onto games and requests.
+  Future<bool> saveProfile(Player profile) async {
+    final uid = IdentityService.instance.cached;
+    if (!_enabled || uid == null) return false;
     try {
-      await _firestore!.collection('games').doc(game.id).set({
-        ...game.toMap(),
-        'hostUid': uid,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+      await _firestore!
+          .collection('users')
+          .doc(uid)
+          .set(profile.toProfileMap())
+          .timeout(const Duration(seconds: 15));
       return true;
     } catch (e) {
-      debugPrint('GameSyncService.publishGame error: $e');
+      debugPrint('GameSyncService.saveProfile error: $e');
+      return false;
+    }
+  }
+
+  /// Publishes a new game through the server, which applies the free limit.
+  /// Throws [BackendException] if refused.
+  Future<void> createGame(Game game) =>
+      BackendService.instance.call('createGame', {'game': game.toMap()});
+
+  /// Saves changes to a game the signed-in player hosts.
+  Future<bool> updateGame(Game game) async {
+    if (!_enabled) return false;
+    try {
+      await _firestore!.collection('games').doc(game.id).update(game.toMap());
+      return true;
+    } catch (e) {
+      debugPrint('GameSyncService.updateGame error: $e');
+      return false;
+    }
+  }
+
+  /// Saves [game] with [uid] added to its line-up and approves their request
+  /// in one step, so they can open the chat as soon as they're told.
+  Future<bool> approveRequest(Game game, String uid) async {
+    if (!_enabled) return false;
+    try {
+      final ref = _firestore!.collection('games').doc(game.id);
+      final batch = _firestore!.batch()
+        ..update(ref, game.toMap())
+        ..update(ref.collection('requests').doc(uid), {'status': 'approved'});
+      await batch.commit();
+      return true;
+    } catch (e) {
+      debugPrint('GameSyncService.approveRequest error: $e');
       return false;
     }
   }
@@ -105,15 +138,14 @@ class GameSyncService {
   Future<bool> deleteGame(String gameId) async {
     if (!_enabled) return false;
     try {
-      // Best-effort: clear pending requests first so streamed listeners
-      // don't briefly emit an empty parent + ghost subcollection.
-      final requests = await _firestore!
-          .collection('games')
-          .doc(gameId)
-          .collection('requests')
-          .get();
-      for (final d in requests.docs) {
-        await d.reference.delete();
+      // Clear requests and chat first, because they can't be reached once
+      // the game is gone.
+      final ref = _firestore!.collection('games').doc(gameId);
+      for (final name in ['requests', 'messages']) {
+        final docs = await ref.collection(name).get();
+        for (final d in docs.docs) {
+          await d.reference.delete();
+        }
       }
       await _firestore!.collection('games').doc(gameId).delete();
       return true;
@@ -181,37 +213,12 @@ class GameSyncService {
     }
   }
 
-  /// Submit a join request. Writes to `games/{gameId}/requests/{requesterUid}`.
-  /// The host's listener will pick it up and merge it into their local
-  /// requests state. [joiner] is captured as a snapshot so the host can show
-  /// the requester's name / avatar / level without needing a user lookup.
-  Future<bool> requestJoin({
-    required String gameId,
-    required Player joiner,
-    String note = '',
-  }) async {
-    if (!_enabled) return false;
-    final uid = await IdentityService.instance.uid();
-    if (uid == null) return false;
-    try {
-      await _firestore!
-          .collection('games')
-          .doc(gameId)
-          .collection('requests')
-          .doc(uid)
-          .set({
-        'userId': uid,
-        'playerSnapshot': joiner.toPublicMap(),
-        'note': note,
-        'status': 'pending',
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-      return true;
-    } catch (e) {
-      debugPrint('GameSyncService.requestJoin error: $e');
-      return false;
-    }
-  }
+  /// Asks to join a game through the server, which applies the free limit and
+  /// adds the player's saved profile for the host to see.
+  /// Throws [BackendException] if refused.
+  Future<void> requestJoin({required String gameId, String note = ''}) =>
+      BackendService.instance
+          .call('requestToJoin', {'gameId': gameId, 'note': note});
 
   /// Stream of pending requests for [gameId]. The host subscribes to this
   /// for each game they've hosted; emissions get merged into AppController's
@@ -358,6 +365,11 @@ class GameSyncService {
     final sorted = [a, b]..sort();
     return '${sorted[0]}__${sorted[1]}';
   }
+
+  /// Opens a direct chat through the server, which applies the free limit.
+  /// Does nothing if the chat exists. Throws [BackendException] if refused.
+  Future<void> startChat(String otherUid) =>
+      BackendService.instance.call('startChat', {'otherUid': otherUid});
 
   Future<bool> sendDmMessage({
     required String conversationId,
@@ -557,67 +569,6 @@ class GameSyncService {
       debugPrint('GameSyncService.reportUser error: $e');
       return false;
     }
-  }
-
-  /// Deletes everything [myUid] has stored in Firestore: hosted games, join
-  /// requests, line-up entries, chat messages and friendships.
-  ///
-  /// Unlike the rest of this service it throws on failure, because telling
-  /// someone their data is gone when it isn't would be wrong.
-  Future<void> deleteAllUserData({
-    required String myUid,
-    required Set<String> dmUids,
-  }) async {
-    final db = _firestore;
-    if (db == null) throw StateError('Firestore unavailable');
-
-    Future<void> deleteMessages(CollectionReference<Map<String, dynamic>> c,
-        {bool mineOnly = true}) async {
-      final snap = await (mineOnly ? c.where('fromUid', isEqualTo: myUid) : c)
-          .get(const GetOptions(source: Source.server));
-      await Future.wait(snap.docs.map((d) => d.reference.delete()));
-    }
-
-    final games = await db
-        .collection('games')
-        .get(const GetOptions(source: Source.server));
-    for (final game in games.docs) {
-      final ref = game.reference;
-      final data = game.data();
-      if (data['hostUid'] == myUid) {
-        await deleteMessages(ref.collection('messages'), mineOnly: false);
-        final requests = await ref.collection('requests').get();
-        await Future.wait(requests.docs.map((d) => d.reference.delete()));
-        await ref.delete();
-        continue;
-      }
-      await deleteMessages(ref.collection('messages'));
-      await ref.collection('requests').doc(myUid).delete();
-      final players = List<String>.from(data['playerIds'] ?? const []);
-      if (players.contains(myUid)) {
-        await ref.update({
-          'playerIds': FieldValue.arrayRemove([myUid]),
-          'spots': FieldValue.increment(1),
-          FieldPath(['playerSnapshots', myUid]): FieldValue.delete(),
-        });
-      }
-    }
-
-    final friends = await db
-        .collection('users').doc(myUid)
-        .collection('friends')
-        .get(const GetOptions(source: Source.server));
-    for (final uid in {...dmUids, ...friends.docs.map((d) => d.id)}) {
-      await deleteMessages(db
-          .collection('dms')
-          .doc(dmConversationId(myUid, uid))
-          .collection('messages'));
-      await db
-          .collection('users').doc(uid)
-          .collection('friends').doc(myUid)
-          .delete();
-    }
-    await Future.wait(friends.docs.map((d) => d.reference.delete()));
   }
 
   /// Firestore allows nested Maps but Dart's `Map<String, dynamic>` may
