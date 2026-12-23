@@ -203,6 +203,10 @@ class _ProfileHeaderSliver extends StatelessWidget {
               ],
             ),
 
+            const SizedBox(height: 10),
+            Text(gamesPlayed(player.games),
+                style: AppFonts.body(13, color: Colors.white, weight: FontWeight.w700)),
+
             const SizedBox(height: 16),
 
             // Level progress bar

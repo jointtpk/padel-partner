@@ -39,6 +39,7 @@ class AppController extends GetxController {
   /// elsewhere are discoverable. Empty when Firestore is unavailable.
   final remoteGames = <Game>[].obs;
   StreamSubscription<List<Game>>? _remoteGamesSub;
+  StreamSubscription<int>? _gamesPlayedSub;
 
   /// Per-game court position claims: gameId -> { userId: slotIndex (0..3) }.
   /// A user can only hold one slot per game; a slot can only hold one user.
@@ -151,6 +152,8 @@ class AppController extends GetxController {
     _friendsSub = null;
     await _remoteGamesSub?.cancel();
     _remoteGamesSub = null;
+    await _gamesPlayedSub?.cancel();
+    _gamesPlayedSub = null;
     remoteGames.clear();
     for (final s in _gameChatSubs.values) {
       await s.cancel();
@@ -281,6 +284,14 @@ class AppController extends GetxController {
     final isPro = sub.plan == 'pro';
     if (currentUser.value.isPro == isPro) return;
     final next = currentUser.value.copyWith(isPro: isPro);
+    currentUser.value = next;
+    kMe = next;
+    UserStorage.save(next);
+  }
+
+  void _setGamesPlayed(int games) {
+    if (currentUser.value.games == games) return;
+    final next = currentUser.value.copyWith(games: games);
     currentUser.value = next;
     kMe = next;
     UserStorage.save(next);
@@ -579,6 +590,9 @@ class AppController extends GetxController {
     PlanService.instance.start(uid);
     _ensureGamesSub();
     _ensureFriendsSub();
+    _gamesPlayedSub ??= GameSyncService.instance.watchGamesPlayed(uid).listen(
+        _setGamesPlayed,
+        onError: (e) => debugPrint('AppController games played error: $e'));
     for (final g in hostedGames) {
       _ensureGameChatSub(g.id);
     }

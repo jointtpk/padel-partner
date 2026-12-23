@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../app/routes.dart';
 import '../models/game.dart';
 import 'backend_service.dart';
+import '../theme/tokens.dart';
 import 'game_sync_service.dart';
 import 'identity_service.dart';
 import 'tournament_service.dart';
@@ -107,6 +109,14 @@ class DeepLinkService {
     final game = await GameSyncService.instance.fetchGame(gameId);
     if (game == null) {
       debugPrint('DeepLinkService: no Firestore game for id=$gameId');
+      Get.snackbar(
+        "Couldn't open that game",
+        'The host may have cancelled it. Check your connection and try the link again.',
+        backgroundColor: AppColors.ink,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(16),
+        duration: const Duration(seconds: 5),
+      );
       return;
     }
     _navigate(game);

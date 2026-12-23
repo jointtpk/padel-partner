@@ -314,3 +314,10 @@ a.store:active { transform: scale(.98); }
   .live .meter { display: none; }
 }
 a[href^="tel:"] { white-space: nowrap; }
+
+/* the shared game page */
+.center [hidden] { display: none; }
+.invite { width: min(100%, 400px); margin: 0 auto; padding: 22px; text-align: left; font-size: 1rem; }
+.invite b { font-size: 1.5rem; overflow-wrap: anywhere; }
+.invite dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 18px; margin: 16px 0 0; }
+.invite dt { color: var(--muted); } .invite dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }

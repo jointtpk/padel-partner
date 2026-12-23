@@ -35,6 +35,7 @@ export async function deleteAccount({ db, auth }, uid) {
   await Promise.all(purchases.docs.map((d) => d.ref.update({ uid: null })));
   await db.recursiveDelete(db.doc(`users/${uid}`));
   await db.doc(`entitlements/${uid}`).delete();
+  await db.doc(`stats/${uid}`).delete();
 
   // Last, so that a failure above can be retried from the same account.
   const accounts = await db.collection('accounts').where('uid', '==', uid).get();

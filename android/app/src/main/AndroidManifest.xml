@@ -31,6 +31,18 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="padelpartner" />
             </intent-filter>
+            <!-- Shared game links. Android opens them here without asking once
+                 /.well-known/assetlinks.json on the site lists the Play signing key. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="padelpartner-74b7d.web.app" android:pathPrefix="/g/" />
+                <data android:scheme="https" android:host="padelpartner-74b7d.web.app" android:pathPrefix="/t/" />
+            </intent-filter>
+            <!-- app_links handles links. Flutter's own handler would also try
+                 to open them, as a screen that doesn't exist. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

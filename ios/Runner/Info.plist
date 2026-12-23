@@ -55,6 +55,8 @@
 	<string>Padel Partner saves a game's picture to your photos when you choose Save Image.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>The photo picker includes a camera option. Padel Partner only uses photos you choose from your library.</string>
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

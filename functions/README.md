@@ -13,7 +13,9 @@ Cloud Functions that do what the app can't be trusted to do itself: check sign-i
 | `tournament` | Everything about tournaments except adding points: creating (needs Pro), entering, invites, the draw and schedule, results. `data.action` says which; see `src/tournaments.js` |
 | `verifyPurchase` | Checks a purchase with the store and links it to one account |
 | `appStoreNotifications`, `playNotifications` | Renewals, cancellations and refunds |
+| `countGames` | Every hour, adds finished games to `stats/{uid}`. A game counts once, for the host and each approved player, if at least two people were in it. Cancelled games don't count, nor do games from app versions that don't send a start time |
 | `deleteAccount` | Deletes the account's data |
+| `gameInvite` | Public. The game details a shared link shows in a browser, through the website's `/api/game/<id>`. Names nobody |
 
 How the limits count: cancelling a hosted game doesn't give it back. A join request counts when it is sent and is given back if the host declines or cancels. Replying in a chat someone else opened never counts. New accounts have no limits for 23 days.
 

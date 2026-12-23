@@ -56,12 +56,14 @@ export function planOf(entitlement, now) {
 }
 
 const PUBLIC_FIELDS = ['name', 'handle', 'level', 'tier', 'badge', 'avatarColor',
-  'initials', 'city', 'wins', 'games', 'age', 'gender', 'bio', 'tags'];
+  'initials', 'city', 'age', 'gender', 'bio', 'tags'];
 
 /** The part of a stored profile other players may see. */
-export function publicSnapshot(profile, plan) {
+export function publicSnapshot(profile, plan, stats) {
   if (!profile) fail('failed-precondition', 'Finish your profile first.');
   const out = { id: 'me', isPro: plan === 'pro' };
   for (const f of PUBLIC_FIELDS) if (profile[f] !== undefined) out[f] = profile[f];
+  out.wins = 0; // nobody records results
+  out.games = stats?.games ?? 0; // counted by the server, never taken from the app
   return out;
 }

@@ -8,7 +8,8 @@ A plain HTML, CSS and JavaScript site. There is nothing to install or build: ope
 | `privacy.html`, `terms.html`, `guidelines.html` | Policies |
 | `delete-account.html` | Account deletion page (Google Play asks for this link) |
 | `support.html` | Help and contact |
-| `g.html` | Opens shared game links (`/g/<id>`) and tournament links (`/t/<id>`) in the app |
+| `g.html` | Shared game links (`/g/<id>`): shows the game and opens it in the app. Details come from the server's `gameInvite`. Also opens tournament links (`/t/<id>`) |
+| `.well-known/` | Lets iPhone and Android open those links straight in the app. Holds the Apple team ID and all of Google Play's app signing fingerprints |
 | `js/config.js` | **App Store and Google Play links. Paste them here at launch.** |
 | `js/scene.js` | The 3D court, rackets and ball. `p` (0 to 1) is the scroll position |
 | `js/site.js` | Menu, filters, cost slider and scroll handling |

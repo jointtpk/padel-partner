@@ -5,12 +5,14 @@ import { defineSecret } from 'firebase-functions/params';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
 import { onMessagePublished } from 'firebase-functions/v2/pubsub';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { deleteAccount as removeAccount } from './account.js';
 import { appleVerifier } from './apple.js';
 import { requestCode, verifyCode } from './auth.js';
 import { sendCodeEmail } from './email.js';
 import * as games from './games.js';
 import { fetchSubscription } from './google.js';
+import { serveInvite } from './invite.js';
 import * as places from './places.js';
 import { APP_ID, applyPurchase } from './purchases.js';
 import { fail } from './shared.js';
@@ -109,6 +111,9 @@ export const verifyPurchase = signedIn(async (uid, { platform, proof }) => {
   return applyPurchase(context(), purchase, uid);
 });
 
+/** Public: what a shared game link shows in a browser. */
+export const gameInvite = onRequest((req, res) => serveInvite(db, req, res));
+
 /** App Store Server Notifications V2: renewals, cancellations and refunds. */
 export const appStoreNotifications = onRequest(async (req, res) => {
   try {
@@ -144,3 +149,8 @@ export const playNotifications = onMessagePublished(
       throw e;
     }
   });
+
+/** Every hour: adds finished games to their players' totals. */
+export const countGames = onSchedule('every 60 minutes', async () => {
+  console.log(`Counted ${await games.countFinishedGames(context())} games`);
+});

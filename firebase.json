@@ -4,10 +4,15 @@
     "ignore": [
       "firebase.json",
       "README.md",
-      "**/.*",
+      "**/.DS_Store",
+      "**/.git*",
       "**/node_modules/**"
     ],
     "rewrites": [
+      {
+        "source": "/api/game/**",
+        "function": { "functionId": "gameInvite", "region": "us-central1" }
+      },
       {
         "source": "/g/**",
         "destination": "/g.html"
