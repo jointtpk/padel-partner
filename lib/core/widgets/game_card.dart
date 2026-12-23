@@ -1,10 +1,18 @@
 import 'package:flutter/material.dart';
 import '../theme/tokens.dart';
 import '../models/game.dart';
+import '../models/player.dart';
 import '../mock_data.dart';
 import 'avatar_widget.dart';
 import 'chip_widget.dart';
 import 'level_badge.dart';
+
+/// The player behind [id] in [game]'s line-up. The host's id is `'me'` in
+/// every game, so looking it up directly would show the viewer as the host.
+Player? lineUpPlayer(Game game, String id) =>
+    id == game.hostId && game.hostSnapshot != null
+        ? game.hostSnapshot
+        : playerById(id);
 
 class GameCard extends StatelessWidget {
   const GameCard({
@@ -108,8 +116,6 @@ class _CardBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final players = game.playerIds.map(playerById).whereType<Object>().toList();
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -165,7 +171,7 @@ class _CardBody extends StatelessWidget {
               width: (game.playerIds.length * 20 + 8).toDouble().clamp(28, 100),
               child: Stack(
                 children: List.generate(game.playerIds.length.clamp(0, 3), (i) {
-                  final p = playerById(game.playerIds[i]);
+                  final p = lineUpPlayer(game, game.playerIds[i]);
                   if (p == null) return const SizedBox.shrink();
                   return Positioned(
                     left: (i * 18).toDouble(),
