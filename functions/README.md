@@ -14,7 +14,9 @@ Cloud Functions that do what the app can't be trusted to do itself: check sign-i
 | `appStoreNotifications`, `playNotifications` | Renewals, cancellations and refunds |
 | `claimCoupon` | Gives 14 days of Pro for a coupon. Once per person, 10 tries an hour |
 | `createCoupon`, `listCoupons`, `stopCoupon` | The owner's Coupons screen. Refused for everyone else |
+| `countGames` | Every hour, adds finished games to `stats/{uid}`. A game counts once, for the host and each approved player, if at least two people were in it. Cancelled games don't count, nor do games from app versions that don't send a start time |
 | `deleteAccount` | Deletes the account's data |
+| `gameInvite` | Public. The game details a shared link shows in a browser, through the website's `/api/game/<id>`. Names nobody |
 
 How the limits count: cancelling a hosted game doesn't give it back. A join request counts when it is sent and is given back if the host declines or cancels. Replying in a chat someone else opened never counts. New accounts have no limits for 23 days.
 

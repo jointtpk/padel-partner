@@ -9,6 +9,7 @@ import '../../core/widgets/plan_limit_sheet.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
 import '../../core/models/game.dart';
+import '../../core/models/game_time.dart';
 import '../../app/controllers/app_controller.dart';
 import '../../app/routes.dart' show Routes;
 import 'court_location_picker.dart';
@@ -30,7 +31,9 @@ class HostController extends GetxController {
   final pin        = Rx<LatLng?>(null);
 
   // Step 2 – Time
-  final selectedWhen = 0.obs; // index into _whenOptions
+  // Index into whenOptions. Late at night the first free slot is tomorrow.
+  final selectedWhen =
+      (_nextHalfHourSlot().hour < TimeOfDay.now().hour ? 1 : 0).obs;
   final selectedTime = _nextHalfHourSlot().obs;
   final duration     = 90.obs; // minutes: 60 | 90 | 120
 
@@ -80,7 +83,10 @@ class HostController extends GetxController {
       area.value.isNotEmpty &&
       court.value.trim().isNotEmpty;
 
-  bool get step2Valid => true; // always valid — defaults set
+  int get startsAt => GameTime.startOf(whenOptions[selectedWhen.value],
+      selectedTime.value.hour, selectedTime.value.minute, DateTime.now())!;
+
+  bool get step2Valid => startsAt > DateTime.now().millisecondsSinceEpoch;
 
   bool get step3Valid {
     final t = int.tryParse(totalCost.value) ?? 0;
@@ -98,6 +104,8 @@ class HostController extends GetxController {
         if (court.value.trim().isEmpty) missing.add('court name');
         if (missing.isEmpty) return null;
         return 'Please add ${missing.join(', ')}.';
+      case 2:
+        return step2Valid ? null : 'That time has already passed.';
       case 3:
         final t = int.tryParse(totalCost.value) ?? 0;
         if (t <= 0) return 'Enter the total court cost.';
@@ -158,6 +166,7 @@ class HostController extends GetxController {
       when: whenLabel,
       time: timeStr,
       duration: '${duration.value} min',
+      startsAt: startsAt,
       level: levelByKey(kMe.tier).label,
       levelKey: kMe.tier,
       price: pricePerHead,

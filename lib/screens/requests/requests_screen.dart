@@ -343,6 +343,9 @@ class _CardContent extends StatelessWidget {
                       player?.name ?? 'Unknown player',
                       style: AppFonts.body(15, color: AppColors.ink, weight: FontWeight.w700),
                     ),
+                    if (player != null)
+                      Text(gamesPlayed(player!.games),
+                          style: AppFonts.body(11, color: AppColors.ink.withOpacity(0.6))),
                     const SizedBox(height: 2),
                     Row(
                       children: [

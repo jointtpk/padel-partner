@@ -253,6 +253,23 @@ describe('attacks are rejected', () => {
     await assertFails(setDoc(doc(other, `users/${HOST}/friends/${OTHER}`), entry('friends', OTHER)));
     await assertFails(setDoc(doc(other, `users/${HOST}/friends/${PRO}`), entry('pending_in', PRO)));
   });
+  test('raising my own count of games played, or counting a game early', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), `stats/${HOST}`), { games: 2 });
+      await setDoc(doc(ctx.firestore(), 'games/g_done'), game({ id: 'g_done', counted: true }));
+    });
+    const mine = doc(host, 'games/g_1');
+    await assertSucceeds(getDoc(doc(host, `stats/${HOST}`)));
+    await assertFails(getDoc(doc(other, `stats/${HOST}`)));
+    await assertFails(setDoc(doc(host, `stats/${HOST}`), { games: 99 }));
+    const { hostSnapshot } = game();
+    await assertSucceeds(updateDoc(mine, { hostSnapshot: { ...hostSnapshot, games: 2 } }));
+    await assertFails(updateDoc(mine, { hostSnapshot: { ...hostSnapshot, games: 3 } }));
+    await assertSucceeds(updateDoc(mine, { startsAt: Date.now() + 1e7 }));
+    await assertFails(updateDoc(mine, { startsAt: Date.now() - 1e7 }));
+    await assertFails(updateDoc(mine, { counted: true }));
+    await assertFails(updateDoc(doc(host, 'games/g_done'), { club: 'A new game' }));
+  });
   test('filing reports as someone else, or reading them', async () => {
     await assertFails(addDoc(collection(other, 'reports'), report()));
     await assertFails(getDocs(collection(host, 'reports')));
