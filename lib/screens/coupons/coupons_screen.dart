@@ -145,7 +145,7 @@ class _CouponsScreenState extends State<CouponsScreen> {
 
   void _share(Coupon c) => Share.share(
         'Here\'s ${c.days} days of Padel Partner Pro: ${c.displayCode}\n'
-        'In the Android app, open Profile, Settings, Subscription, then Claim '
+        'In the Android app, open Profile, Settings, then Claim '
         'coupon. Claim it by '
         '${_date(c.expiresAt.subtract(const Duration(seconds: 1)))}.',
       );

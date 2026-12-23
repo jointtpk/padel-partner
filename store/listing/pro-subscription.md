@@ -42,7 +42,7 @@ Rules checked on 23 December 2026.
 | | Android | iPhone |
 |---|---|---|
 | Who makes the code | The owner, in the app: Profile, Settings, Coupons | The owner, in App Store Connect |
-| Where players enter it | Profile, Settings, Subscription, Claim coupon | Same place, on Apple's own sheet ("Redeem App Store code") |
+| Where players enter it | Profile, Settings, Claim coupon | Profile, Settings, Subscription, once Pro is on sale, on Apple's own sheet ("Redeem App Store code") |
 | Works from | When the server and the new app are live | When the app and the Pro subscription are approved and on sale |
 
 Why they differ: Apple's [App Review Guideline 3.1.1](https://developer.apple.com/app-store/review/guidelines/#in-app-purchase) says apps may not use their own mechanisms, such as license keys, to unlock features. Google's [Payments policy](https://support.google.com/googleplay/android-developer/answer/9858738) covers charging for features, and these coupons are free. **Never sell them**, or Google Play billing is required. Google's own promo codes don't fit: they need a payment method and renew into a paid subscription.
