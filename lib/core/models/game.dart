@@ -28,6 +28,7 @@ class Game {
     this.hostUid,
     this.hostSnapshot,
     this.playerSnapshots = const {},
+    this.startsAt,
   });
 
   final String id;
@@ -72,6 +73,10 @@ class Game {
   /// can render the line-up's names / avatars without a user lookup.
   final Map<String, Player> playerSnapshots;
 
+  /// Start time in milliseconds. The server counts the game as played once it
+  /// is over. Null for games made by older app versions.
+  final int? startsAt;
+
   Game copyWith({
     String? id, String? club, String? area, String? when, String? time,
     String? duration, String? level, String? levelKey, int? price,
@@ -79,7 +84,7 @@ class Game {
     String? vibe, String? court, String? weather, bool? hot,
     int? totalCost, String? address, double? pinLat, double? pinLng,
     String? mapLink, bool? autoApprove, String? hostUid, Player? hostSnapshot,
-    Map<String, Player>? playerSnapshots,
+    Map<String, Player>? playerSnapshots, int? startsAt,
   }) =>
       Game(
         id: id ?? this.id,
@@ -108,6 +113,7 @@ class Game {
         hostUid: hostUid ?? this.hostUid,
         hostSnapshot: hostSnapshot ?? this.hostSnapshot,
         playerSnapshots: playerSnapshots ?? this.playerSnapshots,
+        startsAt: startsAt ?? this.startsAt,
       );
 
   Map<String, dynamic> toMap() => {
@@ -123,6 +129,7 @@ class Game {
         'hostSnapshot': hostSnapshot?.toPublicMap(),
         'playerSnapshots':
             playerSnapshots.map((k, v) => MapEntry(k, v.toPublicMap())),
+        if (startsAt != null) 'startsAt': startsAt,
       };
 
   factory Game.fromMap(Map<String, dynamic> m) => Game(
@@ -150,6 +157,7 @@ class Game {
         mapLink: m['mapLink'] as String?,
         autoApprove: m['autoApprove'] ?? false,
         hostUid: m['hostUid'] as String?,
+        startsAt: (m['startsAt'] as num?)?.toInt(),
         hostSnapshot: m['hostSnapshot'] is Map
             ? Player.fromMap(Map<String, dynamic>.from(m['hostSnapshot'] as Map))
             : null,

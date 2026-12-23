@@ -1,74 +1,65 @@
 import 'game.dart';
 
-/// Helpers for reasoning about a [Game]'s scheduled start time.
+/// Works out when games start. Days and times are in Pakistan time, whatever
+/// the phone is set to.
 ///
-/// Games store their start as two strings: a relative day (`'Today'`,
-/// `'Tomorrow'`, `'Saturday'`, …) and a 12-hour clock time (`'6:30 PM'`).
-/// This file converts that pair to an absolute [DateTime] so we can answer
-/// questions like "has this game already started?" — used to gate joining
-/// past-time games.
+/// A game stores what the host picked as text (`'Tomorrow'`, `'6:30 PM'`) and,
+/// since the server counts games played, the moment it starts in [Game.startsAt].
 class GameTime {
   GameTime._();
 
   static final RegExp _timeRe =
       RegExp(r'^\s*(\d{1,2}):(\d{2})\s*([AaPp][Mm])\s*$');
 
-  static const _weekdayIndex = {
-    'monday': 1,
-    'tuesday': 2,
-    'wednesday': 3,
-    'thursday': 4,
-    'friday': 5,
-    'saturday': 6,
-    'sunday': 7,
-  };
+  static const _weekdays = [
+    'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday',
+  ];
 
-  /// Parses [game.when] + [game.time] into the next occurring [DateTime].
-  /// Returns null if either field can't be understood.
-  ///
-  /// Day resolution rules:
-  ///   - 'Today'  → today's date
-  ///   - 'Tomorrow' / 'Tmrw' → today + 1
-  ///   - Day name (e.g. 'Saturday') → the *next* future occurrence. If today
-  ///     is Saturday and the time is still in the future, today is used;
-  ///     otherwise the following Saturday.
-  static DateTime? resolve(Game game) {
-    final m = _timeRe.firstMatch(game.time);
-    if (m == null) return null;
-    var hour = int.parse(m.group(1)!);
-    final minute = int.parse(m.group(2)!);
-    final period = m.group(3)!.toUpperCase();
-    if (period == 'PM' && hour < 12) hour += 12;
-    if (period == 'AM' && hour == 12) hour = 0;
+  static const _pakistan = Duration(hours: 5); // no daylight saving
 
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final whenLower = game.when.trim().toLowerCase();
-    DateTime? day;
-    if (whenLower == 'today') {
-      day = today;
-    } else if (whenLower == 'tomorrow' || whenLower == 'tmrw') {
-      day = today.add(const Duration(days: 1));
-    } else if (_weekdayIndex.containsKey(whenLower)) {
-      final target = _weekdayIndex[whenLower]!;
-      var diff = (target - now.weekday) % 7;
-      if (diff < 0) diff += 7;
-      // If today matches the target weekday, keep today only if the start
-      // time is still ahead of now; otherwise jump a week forward.
-      if (diff == 0) {
-        final candidate = today.add(Duration(hours: hour, minutes: minute));
-        if (!candidate.isAfter(now)) diff = 7;
-      }
-      day = today.add(Duration(days: diff));
-    }
-    if (day == null) return null;
-    return DateTime(day.year, day.month, day.day, hour, minute);
+  /// The start picked as [when] ('Today', 'Tomorrow' or a weekday) and a time,
+  /// in milliseconds. A weekday means its next occurrence that hasn't passed.
+  /// Null if [when] can't be understood.
+  static int? startOf(String when, int hour, int minute, DateTime now) {
+    final today = now.toUtc().add(_pakistan);
+    final label = when.trim().toLowerCase();
+    int on(int ahead) =>
+        _at(today.year, today.month, today.day + ahead, hour, minute);
+    if (label == 'today') return on(0);
+    if (label == 'tomorrow' || label == 'tmrw') return on(1);
+    final weekday = _weekdays.indexOf(label) + 1;
+    if (weekday == 0) return null;
+    final start = on((weekday - today.weekday) % 7);
+    return start > now.millisecondsSinceEpoch
+        ? start
+        : on((weekday - today.weekday) % 7 + 7);
   }
+
+  /// [startsAt] moved to another time on the same day.
+  static int sameDayAt(int startsAt, int hour, int minute) {
+    final d = DateTime.fromMillisecondsSinceEpoch(startsAt, isUtc: true)
+        .add(_pakistan);
+    return _at(d.year, d.month, d.day, hour, minute);
+  }
+
+  static int _at(int y, int m, int d, int hour, int minute) =>
+      DateTime.utc(y, m, d, hour, minute)
+          .subtract(_pakistan)
+          .millisecondsSinceEpoch;
 
   /// True if the game's start time has already passed.
   static bool hasStarted(Game game) {
-    final start = resolve(game);
-    if (start == null) return false;
-    return !start.isAfter(DateTime.now());
+    final now = DateTime.now();
+    final start = game.startsAt ?? _fromText(game, now);
+    return start != null && start <= now.millisecondsSinceEpoch;
+  }
+
+  /// For games made by older app versions, which only have the text.
+  static int? _fromText(Game game, DateTime now) {
+    final m = _timeRe.firstMatch(game.time);
+    if (m == null) return null;
+    final hour = int.parse(m.group(1)!) % 12 +
+        (m.group(3)!.toUpperCase() == 'PM' ? 12 : 0);
+    return startOf(game.when, hour, int.parse(m.group(2)!), now);
   }
 }

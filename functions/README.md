@@ -11,6 +11,7 @@ Cloud Functions that do what the app can't be trusted to do itself: check sign-i
 | `createGame`, `requestToJoin`, `startChat` | Apply the free limits: host 2, join 4, start 5 chats per calendar month, Pakistan time |
 | `verifyPurchase` | Checks a purchase with the store and links it to one account |
 | `appStoreNotifications`, `playNotifications` | Renewals, cancellations and refunds |
+| `countGames` | Every hour, adds finished games to `stats/{uid}`. A game counts once, for the host and each approved player, if at least two people were in it. Cancelled games don't count, nor do games from app versions that don't send a start time |
 | `deleteAccount` | Deletes the account's data |
 
 How the limits count: cancelling a hosted game doesn't give it back. A join request counts when it is sent and is given back if the host declines or cancels. Replying in a chat someone else opened never counts. New accounts have no limits for 23 days.
