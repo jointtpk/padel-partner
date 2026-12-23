@@ -45,7 +45,18 @@ const reason = (r) => (e) => e.details?.reason === r;
 const LOVE = 'aaaa'.repeat(6);
 
 describe('creating', () => {
-  test('needs Pro, checked on the server; the trial is not Pro', async () => {
+  test('is open to everyone until the owner says it needs Pro', async () => {
+    await player('free');
+    await act('free', 'save', { details: details() });
+    const t = await read();
+    assert.deepEqual([t.organiserUid, t.organiser.isPro], ['free', false]);
+    // Whoever started before the change can finish.
+    await db.doc('config/app').set({ tournamentsNeedPro: true });
+    await act('free', 'save', { details: details({ name: 'New name' }) });
+    await assert.rejects(act('free', 'save', { id: 'cup2', details: details() }), reason('needs_pro'));
+  });
+  test('can need Pro, checked on the server; the trial is not Pro', async () => {
+    await db.doc('config/app').set({ tournamentsNeedPro: true });
     await player('free');
     await player('trial', { trialEndsAt: new Date(ctx.now.getTime() + DAY) });
     await player('lapsed', { proExpiresAt: new Date(ctx.now.getTime() - 1) });

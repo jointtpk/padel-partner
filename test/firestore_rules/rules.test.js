@@ -286,6 +286,13 @@ describe('attacks are rejected', () => {
   });
 });
 
+test("the owner's switches: players can read them, never change them", async () => {
+  await assertSucceeds(getDoc(doc(host, 'config/app')));
+  await assertFails(setDoc(doc(host, 'config/app'), { tournamentsNeedPro: false }));
+  await assertFails(getDoc(doc(host, 'config/other')));
+  for (const db of [anon, guest]) await assertFails(getDoc(doc(db, 'config/app')));
+});
+
 describe('tournaments', () => {
   const tournament = (over = {}) => ({
     organiserUid: HOST, status: 'live', registration: 'open', startsOn: '2027-01-02',

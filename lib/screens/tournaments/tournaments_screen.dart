@@ -10,9 +10,9 @@ import '../../core/widgets/chip_widget.dart';
 import 'tournament_widgets.dart';
 
 /// Opens the form, or explains Pro first. The server checks again.
-void createTournament() {
+void createTournament({required bool needsPro}) {
   final plan = PlanService.instance..refreshPlan();
-  if (plan.plan.value.plan == 'pro') {
+  if (!needsPro || plan.plan.value.plan == 'pro') {
     Get.toNamed(Routes.tournamentForm);
   } else {
     showNeedsProSheet();
@@ -29,6 +29,7 @@ class TournamentsScreen extends StatefulWidget {
 class _TournamentsScreenState extends State<TournamentsScreen> {
   final _mine = TournamentService.instance.watchMine();
   final _open = TournamentService.instance.watchOpen();
+  final _needsPro = TournamentService.instance.watchNeedsPro();
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -43,14 +44,19 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
               stream: _mine,
               builder: (_, mine) => StreamBuilder<List<Tournament>>(
                 stream: _open,
-                builder: (_, open) => _list(mine, open),
+                builder: (_, open) => StreamBuilder<bool>(
+                  stream: _needsPro,
+                  // If it can't be read, offer creating: the server checks again.
+                  builder: (_, needsPro) => _list(mine, open, needsPro: needsPro.data ?? false),
+                ),
               ),
             ),
           ),
         ]),
       );
 
-  Widget _list(AsyncSnapshot<List<Tournament>> mine, AsyncSnapshot<List<Tournament>> open) {
+  Widget _list(AsyncSnapshot<List<Tournament>> mine, AsyncSnapshot<List<Tournament>> open,
+      {required bool needsPro}) {
     final now = DateTime.now();
     final my = mine.data ?? const <Tournament>[];
     final myIds = {for (final t in my) t.id};
@@ -69,19 +75,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
-        Obx(() => Row(children: [
-              if (canOfferCreating) ...[
-                Expanded(
-                  child: ActionButton('Create',
-                      icon: Icons.add_rounded, onPressed: () async => createTournament()),
-                ),
-                const SizedBox(width: 10),
-              ],
-              Expanded(
-                child: ActionButton('Enter a code',
-                    icon: Icons.key_rounded, primary: false, onPressed: _enterCode),
-              ),
-            ])),
+        _buttons(needsPro: needsPro),
         if (failed)
           const StatusMessage("Couldn't load tournaments. Check your connection and open this page again.")
         else if (loading && empty)
@@ -103,6 +97,21 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
       ],
     );
   }
+
+  Widget _buttons({required bool needsPro}) => Obx(() => Row(children: [
+        if (canOfferCreating(needsPro: needsPro)) ...[
+          Expanded(
+            child: ActionButton('Create',
+                icon: Icons.add_rounded,
+                onPressed: () async => createTournament(needsPro: needsPro)),
+          ),
+          const SizedBox(width: 10),
+        ],
+        Expanded(
+          child: ActionButton('Enter a code',
+              icon: Icons.key_rounded, primary: false, onPressed: _enterCode),
+        ),
+      ]));
 
   Future<void> _enterCode() async {
     final code = TextEditingController();

@@ -13,6 +13,8 @@ import { fail, isId, planOf, publicSnapshot, rateLimit, text } from './shared.js
 //                                  firestore.rules allow that and nothing more
 // tournaments/{id}/private/organiser   { code, removedUids }
 // tournamentCodes/{code}           { tournamentId }, server only
+// config/app                       { tournamentsNeedPro }, set by hand in the Firebase
+//                                  console. Until it is true, anyone can create
 
 const DAY = 86400e3;
 const MAX_TEAMS = { knockout: 32, league: 12, groups: 32 };
@@ -149,15 +151,15 @@ function roomFor(t) {
   if (t.teams.length >= t.maxTeams) fail('failed-precondition', 'This tournament is full.');
 }
 
-/** Creates a tournament, which needs Pro, or changes one before its draw. */
+/** Creates a tournament, or changes one before its draw. */
 async function save({ db, now }, uid, { id, details }) {
   const clean = cleanDetails(details);
   const { doc, secret } = refs(db, id);
   if (!(await doc.get()).exists) await rateLimit(db, `tournament:${uid}`, 20, DAY, now);
   const code = newCode();
   await db.runTransaction(async (tx) => {
-    const [old, profile, entitlement] = await tx.getAll(
-      doc, db.doc(`users/${uid}`), db.doc(`entitlements/${uid}`));
+    const [old, profile, entitlement, config] = await tx.getAll(
+      doc, db.doc(`users/${uid}`), db.doc(`entitlements/${uid}`), db.doc('config/app'));
     if (old.exists) {
       const t = organisedBy(old, uid);
       beforeDraw(t);
@@ -168,7 +170,7 @@ async function save({ db, now }, uid, { id, details }) {
       return;
     }
     const plan = planOf(entitlement.data(), now);
-    if (plan !== 'pro') {
+    if (config.data()?.tournamentsNeedPro === true && plan !== 'pro') {
       fail('permission-denied', 'Creating tournaments is part of Pro.', { reason: 'needs_pro' });
     }
     if (clean.startsOn < today(now)) {

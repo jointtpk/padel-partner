@@ -134,6 +134,15 @@ void main() {
       expect(tester.takeException(), null);
     });
 
+    testWidgets('anyone can create, until the server says it needs Pro', (tester) async {
+      await show(tester, const TournamentsScreen());
+      expect(find.text('Create'), findsOneWidget);
+      fake.setNeedsPro(true);
+      await tester.pumpAndSettle();
+      expect(find.text('Create'), findsNothing); // Pro isn't on sale here
+      expect(find.text('Enter a code'), findsOneWidget);
+    });
+
     testWidgets('list, form and registration fit with large text', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = 1.5;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);

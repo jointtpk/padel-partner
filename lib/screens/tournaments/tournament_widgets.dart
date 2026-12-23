@@ -17,10 +17,12 @@ void showNeedsProSheet() => showProSheet(
       notOnSale: 'You can enter and follow tournaments that others organise.',
     );
 
-/// Whether to offer creating a tournament at all.
-bool get canOfferCreating =>
+/// Whether to offer creating a tournament at all. [needsPro] comes last
+/// because the Obx around this has to read an observable each time.
+bool canOfferCreating({required bool needsPro}) =>
     BillingService.instance.isProOnSale ||
-    PlanService.instance.plan.value.plan == 'pro';
+    PlanService.instance.plan.value.plan == 'pro' ||
+    !needsPro;
 
 void tournamentToast(String message) => Get.rawSnackbar(
       message: message,

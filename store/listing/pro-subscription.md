@@ -9,6 +9,8 @@ Checked against the code on 23 December 2026.
 - Introductory prices: Rs 100 a month or Rs 960 a year.
 - New accounts have no limits for their first 23 days.
 
+Until Pro is on sale, everyone can create tournaments for free. When it goes on sale, open Firestore in the Firebase console and add the document `config/app` with the boolean field `tournamentsNeedPro` set to `true`. It works at once, without an app update, and tournaments that already exist carry on. Set it to `false` to open creating again.
+
 ## How the 23 days work
 
 Apple only offers fixed free-trial lengths (3 days, 1 or 2 weeks, 1, 2, 3 or 6 months, 1 year), so 23 days can't be set up as a store trial. The app gives them itself: no payment method is asked for, nothing is charged, and the account then moves to the free plan. Don't call it a free trial of the subscription in the listings. Apple's rules don't say whether an app may do this, so if review objects, switch to a 1-month store trial.
