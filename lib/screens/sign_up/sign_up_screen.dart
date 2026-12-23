@@ -433,7 +433,7 @@ class _StepOtp extends StatelessWidget {
               GestureDetector(
                 onTap: ctrl.resendCode,
                 child: Obx(() => Text(
-                  ctrl.isLoading.value ? 'SENDING…' : 'RESEND CODE',
+                  ctrl.isLoading.value ? 'PLEASE WAIT…' : 'RESEND CODE',
                   style: AppFonts.mono(11,
                     color: AppColors.ball,
                     letterSpacing: 0.15,

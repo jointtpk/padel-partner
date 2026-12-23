@@ -270,7 +270,7 @@ class _SignInScreenState extends State<SignInScreen> {
           child: GestureDetector(
             onTap: _loading ? null : _sendCode,
             child: Text(
-              _loading ? 'SENDING…' : 'RESEND CODE',
+              _loading ? 'PLEASE WAIT…' : 'RESEND CODE',
               style: AppFonts.mono(11, color: AppColors.ball, letterSpacing: 0.15)
                   .copyWith(decoration: TextDecoration.underline),
             ),
