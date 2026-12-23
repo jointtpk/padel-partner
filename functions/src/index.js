@@ -17,6 +17,7 @@ import { serveInvite } from './invite.js';
 import * as places from './places.js';
 import { APP_ID, applyPurchase } from './purchases.js';
 import { fail } from './shared.js';
+import { tournament as runTournament } from './tournaments.js';
 
 initializeApp();
 const db = getFirestore();
@@ -86,6 +87,9 @@ export const startChat = signedIn(async (uid, data) => {
   await games.startChat(context(), uid, data);
   return {};
 });
+
+/** data: { action, ... }, see tournaments.js */
+export const tournament = signedIn((uid, data) => runTournament(context(), uid, data));
 
 /** data: { input, session, lat?, lng? } */
 export const searchPlaces = signedIn((uid, data) => places.searchPlaces(context(), uid, data));

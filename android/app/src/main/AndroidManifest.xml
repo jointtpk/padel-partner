@@ -38,6 +38,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="padelpartner-74b7d.web.app" android:pathPrefix="/g/" />
+                <data android:scheme="https" android:host="padelpartner-74b7d.web.app" android:pathPrefix="/t/" />
             </intent-filter>
             <!-- app_links handles links. Flutter's own handler would also try
                  to open them, as a screen that doesn't exist. -->

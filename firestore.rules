@@ -190,6 +190,49 @@ service cloud.firestore {
       }
     }
 
+    // Everything about a tournament is decided by the server, except scoring:
+    // the organiser's app writes each point itself so that it is instant.
+    // Whoever has the link may watch; only open ones can be found by others.
+    match /tournaments/{tournamentId} {
+      function tournament() {
+        return get(/databases/$(database)/documents/tournaments/$(tournamentId)).data;
+      }
+
+      allow get: if signedIn();
+      allow list: if signedIn() && (resource.data.registration == 'open'
+        || request.auth.uid in resource.data.memberUids);
+
+      match /matches/{matchId} {
+        allow read: if signedIn();
+        allow update: if signedIn()
+          && tournament().organiserUid == request.auth.uid
+          && tournament().status == 'live'
+          && validScoring(resource.data, request.resource.data);
+      }
+
+      // The invite code.
+      match /private/organiser {
+        allow get: if isMe(tournament().organiserUid);
+      }
+
+      // Points are added or undone one at a time, so a second phone with an
+      // old score can't overwrite a newer one.
+      function validScoring(old, new) {
+        return new.diff(old).affectedKeys().hasOnly(['points', 'live', 'court', 'startsAt'])
+          && old.result == null && old.a != null && old.b != null
+          && new.live is bool
+          && new.court is int && new.court >= 1 && new.court <= 50
+          && new.startsAt is timestamp
+          && new.points is string && new.points.size() <= 2000
+          && new.points.matches('[ab]*')
+          && (new.points == old.points
+            || (new.points.size() == old.points.size() + 1
+              && new.points[0:old.points.size()] == old.points)
+            || (new.points.size() == old.points.size() - 1
+              && old.points[0:new.points.size()] == new.points));
+      }
+    }
+
     // Games played. Written only by the server.
     match /stats/{uid} {
       allow get: if isMe(uid);

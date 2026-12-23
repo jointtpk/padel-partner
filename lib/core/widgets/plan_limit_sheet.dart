@@ -13,6 +13,15 @@ void showPlanLimitSheet(LimitedAction action) {
     LimitedAction.join => "You've joined $n games this month",
     LimitedAction.chat => "You've started $n new chats this month",
   };
+  showProSheet(
+    used,
+    "That's the limit on the free plan. It resets on the 1st, or you "
+    'can go Pro and play without limits.',
+  );
+}
+
+/// Explains something that Pro is needed for.
+void showProSheet(String title, String body) {
   Get.bottomSheet<void>(
     SafeArea(
       child: Padding(
@@ -21,12 +30,11 @@ void showPlanLimitSheet(LimitedAction action) {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(used,
+            Text(title,
                 style: AppFonts.display(20, color: AppColors.ink, letterSpacing: -0.4)),
             const SizedBox(height: 8),
             Text(
-              "That's the limit on the free plan. It resets on the 1st, or you "
-              'can go Pro and play without limits.',
+              body,
               style: AppFonts.body(14, color: AppColors.ink.withOpacity(0.65), height: 1.4),
             ),
             const SizedBox(height: 20),

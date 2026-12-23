@@ -25,6 +25,7 @@ test('sign in with an emailed code, then use the server', async () => {
   const { idToken } = await identity('signInWithCustomToken', { token: result.token });
   assert.ok(idToken);
   assert.equal((await call('startChat', { otherUid: 'nobody' }, idToken)).status, 404);
+  assert.equal((await call('tournament', { action: 'useCode', code: 'AAAAAAAA' }, idToken)).status, 404);
   assert.equal((await call('verifyPurchase', { platform: 'ios', proof: 'fake' }, idToken)).status, 400);
   assert.equal((await call('claimCoupon', { code: 'WRONG' }, idToken)).status, 404);
   assert.equal((await call('listCoupons', {}, idToken)).status, 403);
@@ -35,7 +36,7 @@ test('callers without a verified email are refused', async () => {
   const { idToken } = await identity('signUp', {}); // anonymous
   assert.ok(idToken);
   for (const name of ['createGame', 'requestToJoin', 'startChat', 'searchPlaces', 'placeLocation',
-    'deleteAccount', 'verifyPurchase', 'claimCoupon', 'createCoupon', 'listCoupons', 'stopCoupon']) {
+    'deleteAccount', 'verifyPurchase', 'tournament', 'claimCoupon', 'createCoupon', 'listCoupons', 'stopCoupon']) {
     assert.equal((await call(name, {}, idToken)).status, 401, name);
     assert.equal((await call(name, {})).status, 401, name);
   }

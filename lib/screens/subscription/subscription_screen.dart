@@ -112,7 +112,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                   Text(
                     isPro
                         ? 'Thanks for supporting Padel Partner. Play as much as you like.'
-                        : 'Host, join and chat without monthly limits. Cancel anytime.',
+                        : 'Host, join and chat without monthly limits, and create tournaments. Cancel anytime.',
                     style: AppFonts.body(14, color: Colors.white.withOpacity(0.60), height: 1.5),
                   ),
 
@@ -295,7 +295,7 @@ class _PlanCard extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(
                   'You have no limits for ${sub.daysLeft} more '
-                  '${sub.daysLeft == 1 ? 'day' : 'days'}, so you don\'t need Pro yet.',
+                  '${sub.daysLeft == 1 ? 'day' : 'days'}. Until then you only need Pro to create tournaments.',
                   style: AppFonts.body(12, color: AppColors.ball.withOpacity(0.75)),
                 ),
               ],
@@ -428,8 +428,10 @@ class _FeatureList extends StatelessWidget {
     (icon: '🏟', title: 'Host as many games as you like', sub: 'Free plan: ${LimitedAction.host.freePerMonth} a month', pro: true),
     (icon: '🎾', title: 'Join as many games as you like', sub: 'Free plan: ${LimitedAction.join.freePerMonth} a month', pro: true),
     (icon: '💬', title: 'Start as many chats as you like', sub: 'Free plan: ${LimitedAction.chat.freePerMonth} new chats a month', pro: true),
+    (icon: '🏆', title: 'Create tournaments', sub: 'With the draw, schedule and live scores', pro: true),
     (icon: '🏷', title: 'Pro badge', sub: 'A gold tick next to your name', pro: true),
     (icon: '🔍', title: 'Browse games', sub: 'Always free', pro: false),
+    (icon: '📣', title: 'Enter and follow tournaments', sub: 'Always free', pro: false),
     (icon: '👥', title: 'Add friends', sub: 'Always free', pro: false),
     (icon: '📨', title: 'Reply in your chats', sub: 'Always free', pro: false),
   ];
