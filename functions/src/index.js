@@ -11,6 +11,7 @@ import { requestCode, verifyCode } from './auth.js';
 import { sendCodeEmail } from './email.js';
 import * as games from './games.js';
 import { fetchSubscription } from './google.js';
+import * as places from './places.js';
 import { APP_ID, applyPurchase } from './purchases.js';
 import { fail } from './shared.js';
 import { tournament as runTournament } from './tournaments.js';
@@ -86,6 +87,11 @@ export const startChat = signedIn(async (uid, data) => {
 
 /** data: { action, ... }, see tournaments.js */
 export const tournament = signedIn((uid, data) => runTournament(context(), uid, data));
+/** data: { input, session, lat?, lng? } */
+export const searchPlaces = signedIn((uid, data) => places.searchPlaces(context(), uid, data));
+
+/** data: { id, session } */
+export const placeLocation = signedIn((uid, data) => places.placeLocation(context(), uid, data));
 
 export const deleteAccount = signedIn(async (uid) => {
   await removeAccount(context(), uid);
