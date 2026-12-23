@@ -11,6 +11,7 @@ import { requestCode, verifyCode } from './auth.js';
 import { sendCodeEmail } from './email.js';
 import * as games from './games.js';
 import { fetchSubscription } from './google.js';
+import { serveInvite } from './invite.js';
 import * as places from './places.js';
 import { APP_ID, applyPurchase } from './purchases.js';
 import { fail } from './shared.js';
@@ -104,6 +105,9 @@ export const verifyPurchase = signedIn(async (uid, { platform, proof }) => {
   else fail('invalid-argument', 'Invalid platform.');
   return applyPurchase(context(), purchase, uid);
 });
+
+/** Public: what a shared game link shows in a browser. */
+export const gameInvite = onRequest((req, res) => serveInvite(db, req, res));
 
 /** App Store Server Notifications V2: renewals, cancellations and refunds. */
 export const appStoreNotifications = onRequest(async (req, res) => {
