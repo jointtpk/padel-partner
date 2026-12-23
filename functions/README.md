@@ -12,6 +12,7 @@ Cloud Functions that do what the app can't be trusted to do itself: check sign-i
 | `verifyPurchase` | Checks a purchase with the store and links it to one account |
 | `appStoreNotifications`, `playNotifications` | Renewals, cancellations and refunds |
 | `deleteAccount` | Deletes the account's data |
+| `gameInvite` | Public. The game details a shared link shows in a browser, through the website's `/api/game/<id>`. Names nobody |
 
 How the limits count: cancelling a hosted game doesn't give it back. A join request counts when it is sent and is given back if the host declines or cancels. Replying in a chat someone else opened never counts. New accounts have no limits for 23 days.
 

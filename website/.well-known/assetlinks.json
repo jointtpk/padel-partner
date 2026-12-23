@@ -1,0 +1,16 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "pk.jointt.padelpartner",
+      "sha256_cert_fingerprints": [
+        "1E:AE:05:89:67:B2:F5:15:9B:AF:60:AA:6A:DE:DA:22:7E:92:4C:7D:BF:E9:A2:D0:5A:66:36:6C:A3:C8:25:70",
+        "65:F5:82:B2:E0:5F:9A:43:A7:9D:34:A0:E1:9A:59:9F:00:7A:D5:A8:87:CE:2D:A9:98:31:28:1E:E5:B2:C3:FF",
+        "3F:97:B0:0B:34:9F:52:77:7A:E1:BE:7F:A0:67:C8:5E:43:5E:D3:29:1B:62:B6:60:42:75:BA:A6:E2:EB:9D:5F"
+      ]
+    }
+  }
+]
