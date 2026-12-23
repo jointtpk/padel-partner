@@ -1,3 +1,5 @@
+import { forgetPlayer } from './tournaments.js';
+
 /**
  * Deletes everything stored about `uid`. Kept on purpose: abuse reports, a
  * hash of the email with its trial end date so a trial can't be repeated, and
@@ -23,6 +25,7 @@ export async function deleteAccount({ db, auth }, uid) {
     });
   })));
 
+  await forgetPlayer({ db }, uid);
   await removeAll(db.collectionGroup('requests').where('userId', '==', uid));
   await removeAll(db.collectionGroup('messages').where('fromUid', '==', uid));
   await removeAll(db.collectionGroup('friends').where('otherUid', '==', uid));

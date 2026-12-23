@@ -13,6 +13,7 @@ import * as games from './games.js';
 import { fetchSubscription } from './google.js';
 import { APP_ID, applyPurchase } from './purchases.js';
 import { fail } from './shared.js';
+import { tournament as runTournament } from './tournaments.js';
 
 initializeApp();
 const db = getFirestore();
@@ -82,6 +83,9 @@ export const startChat = signedIn(async (uid, data) => {
   await games.startChat(context(), uid, data);
   return {};
 });
+
+/** data: { action, ... }, see tournaments.js */
+export const tournament = signedIn((uid, data) => runTournament(context(), uid, data));
 
 export const deleteAccount = signedIn(async (uid) => {
   await removeAccount(context(), uid);
