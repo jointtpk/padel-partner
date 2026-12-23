@@ -359,21 +359,6 @@ class _CardContent extends StatelessWidget {
                   ],
                 ),
               ),
-              // Stats
-              if (player != null)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      '${player!.wins}W',
-                      style: AppFonts.display(15, color: AppColors.ink, letterSpacing: -0.2),
-                    ),
-                    Text(
-                      '${player!.games} games',
-                      style: AppFonts.mono(9, color: AppColors.ink.withOpacity(0.40)),
-                    ),
-                  ],
-                ),
               SafetyMenuButton(
                   uid: request.userId, name: player?.name ?? 'this player'),
             ],
