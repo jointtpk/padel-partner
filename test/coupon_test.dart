@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:padel_partner/core/services/backend_service.dart';
 import 'package:padel_partner/core/services/coupon_service.dart';
 import 'package:padel_partner/core/widgets/claim_coupon_sheet.dart';
+import 'package:padel_partner/core/widgets/pp_button.dart';
 
 void main() {
   final now = DateTime(2026, 12, 23, 12);
@@ -50,7 +51,7 @@ void main() {
   testWidgets('claiming nothing asks for a code', (tester) async {
     await tester.pumpWidget(
         const MaterialApp(home: Scaffold(body: ClaimCouponSheet())));
-    await tester.tap(find.widgetWithText(FilledButton, 'Claim coupon'));
+    await tester.tap(find.widgetWithText(PPButton, 'Claim coupon'));
     await tester.pump();
     expect(find.text('Enter your coupon code.'), findsOneWidget);
   });

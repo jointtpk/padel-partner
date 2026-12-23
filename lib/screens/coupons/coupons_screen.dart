@@ -7,6 +7,9 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/services/backend_service.dart';
 import '../../core/services/coupon_service.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/circle_icon_button.dart';
+import '../../core/widgets/dark_form.dart';
+import '../../core/widgets/pp_button.dart';
 
 /// Where the owner of Padel Partner makes coupons. Only shown to the owner,
 /// and the server refuses anyone else.
@@ -88,18 +91,37 @@ class _CouponsScreenState extends State<CouponsScreen> {
       firstDate: _today,
       lastDate: _today.add(const Duration(days: 364)),
       helpText: 'Last day to claim',
+      builder: (ctx, child) => Theme(
+        data: Theme.of(ctx).copyWith(
+          colorScheme: const ColorScheme.dark(
+            primary: AppColors.ball,
+            onPrimary: AppColors.ink,
+            surface: AppColors.blue800,
+            onSurface: Colors.white,
+          ),
+        ),
+        child: child!,
+      ),
     );
     if (picked != null && mounted) setState(() => _lastDay = picked);
   }
 
   void _confirmStop(Coupon c) {
     Get.dialog<void>(AlertDialog(
-      backgroundColor: Colors.white,
-      title: Text('Stop ${c.displayCode}?'),
-      content: const Text('Nobody else can claim it, and it can\'t be turned '
-          'back on. Players who already claimed it keep their 14 days.'),
+      backgroundColor: AppColors.blue900,
+      title: Text('Stop ${c.displayCode}?',
+          style: AppFonts.display(20, color: Colors.white)),
+      content: Text(
+        'Nobody else can claim it, and it can\'t be turned back on. Players '
+        'who already claimed it keep their 14 days.',
+        style: AppFonts.body(13, color: Colors.white.withOpacity(0.70)),
+      ),
       actions: [
-        TextButton(onPressed: Get.back, child: const Text('Cancel')),
+        TextButton(
+          onPressed: Get.back,
+          child: Text('Cancel',
+              style: AppFonts.body(13, color: Colors.white.withOpacity(0.70))),
+        ),
         TextButton(
           onPressed: () {
             Get.back();
@@ -108,7 +130,9 @@ class _CouponsScreenState extends State<CouponsScreen> {
               await _load();
             });
           },
-          child: const Text('Stop coupon', style: TextStyle(color: AppColors.hot)),
+          child: Text('Stop coupon',
+              style: AppFonts.body(13,
+                  color: AppColors.hotSoft, weight: FontWeight.w700)),
         ),
       ],
     ));
@@ -129,89 +153,115 @@ class _CouponsScreenState extends State<CouponsScreen> {
   @override
   Widget build(BuildContext context) {
     final coupons = _coupons;
+    final faded = Colors.white.withOpacity(0.60);
     return Scaffold(
-      backgroundColor: AppColors.paper,
-      appBar: AppBar(
-        backgroundColor: AppColors.blue900,
-        foregroundColor: Colors.white,
-        title: Text('Coupons', style: AppFonts.display(18, color: Colors.white)),
-      ),
-      body: RefreshIndicator(
-        onRefresh: () => _run(_load),
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(
-              20, 20, 20, 24 + MediaQuery.of(context).padding.bottom),
+      backgroundColor: AppColors.blue900,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
           children: [
-            _card([
-              Text('New coupon', style: AppFonts.display(16)),
-              const SizedBox(height: 4),
-              Text('Gives each player 14 days of Pro.',
-                  style: AppFonts.body(13, color: AppColors.ink.withOpacity(0.65))),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _uses,
-                keyboardType: TextInputType.number,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(5),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+              child: Row(
+                children: [
+                  CircleIconButton.back(onTap: Get.back),
+                  const SizedBox(width: 14),
+                  Text('Coupons',
+                      style: AppFonts.display(22,
+                          color: Colors.white, letterSpacing: -0.4)),
                 ],
-                decoration: _field('How many players can use it'),
               ),
-              const SizedBox(height: 12),
-              InkWell(
-                onTap: _pickDate,
-                borderRadius: BorderRadius.circular(14),
-                child: InputDecorator(
-                  decoration: _field('Last day to claim')
-                      .copyWith(suffixIcon: const Icon(Icons.calendar_today_outlined)),
-                  child: Text(_date(_lastDay), style: AppFonts.body(14)),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _note,
-                maxLength: 60,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: _field('Note for yourself (optional)'),
-              ),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(_error!,
-                      style: AppFonts.body(13, color: AppColors.hot)),
-                ),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.ink,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
-                  ),
-                  onPressed: _busy ? null : _create,
-                  child: Text(_busy ? 'Please wait…' : 'Generate coupon',
-                      style: AppFonts.body(15,
-                          color: Colors.white, weight: FontWeight.w700)),
-                ),
-              ),
-            ]),
-            const SizedBox(height: 12),
-            Text(
-              'These codes work in the Android app. Apple only allows its own '
-              'codes on iPhone, which you make in App Store Connect.',
-              style: AppFonts.body(12,
-                  color: AppColors.ink.withOpacity(0.65), height: 1.4),
             ),
-            const SizedBox(height: 20),
-            if (coupons != null && coupons.isEmpty)
-              Text('No coupons yet.',
-                  style: AppFonts.body(14, color: AppColors.ink.withOpacity(0.65))),
-            for (final c in coupons ?? const <Coupon>[]) ...[
-              _couponCard(c),
-              const SizedBox(height: 12),
-            ],
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: () => _run(_load),
+                child: ListView(
+                  padding: EdgeInsets.fromLTRB(
+                      20, 8, 20, 40 + MediaQuery.of(context).padding.bottom),
+                  children: [
+                    Text('Give players 14 days of Pro with a code.',
+                        style: AppFonts.body(14, color: faded, height: 1.5)),
+                    const SizedBox(height: 24),
+                    const DarkLabel('HOW MANY PLAYERS CAN USE IT'),
+                    DarkField(
+                      controller: _uses,
+                      label: 'How many players can use it',
+                      hint: 'e.g. 50',
+                      keyboardType: TextInputType.number,
+                      formatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(5),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    const DarkLabel('LAST DAY TO CLAIM'),
+                    Semantics(
+                      button: true,
+                      label: 'Last day to claim',
+                      child: GestureDetector(
+                        onTap: _pickDate,
+                        child: DarkPanel(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 14),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(_date(_lastDay),
+                                    style: AppFonts.body(15,
+                                        color: Colors.white)),
+                              ),
+                              Icon(Icons.calendar_today_outlined,
+                                  size: 18, color: faded),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const DarkLabel('NOTE FOR YOURSELF (OPTIONAL)'),
+                    DarkField(
+                      controller: _note,
+                      label: 'Note for yourself, optional',
+                      hint: 'e.g. Launch week',
+                      formatters: [LengthLimitingTextInputFormatter(60)],
+                    ),
+                    if (_error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text(_error!,
+                            style:
+                                AppFonts.body(13, color: AppColors.hotSoft)),
+                      ),
+                    const SizedBox(height: 20),
+                    PPButton(
+                      variant: PPButtonVariant.ball,
+                      disabled: _busy,
+                      onTap: _create,
+                      child: Text(_busy ? 'Please wait…' : 'Generate coupon'),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'These codes work in the Android app. Apple only allows '
+                      'its own codes on iPhone, which you make in App Store '
+                      'Connect.',
+                      style: AppFonts.body(11, color: faded, height: 1.5),
+                    ),
+                    const SizedBox(height: 28),
+                    Text('Your coupons',
+                        style: AppFonts.display(16,
+                            color: Colors.white, letterSpacing: -0.3)),
+                    const SizedBox(height: 14),
+                    if (coupons != null && coupons.isEmpty)
+                      Text('No coupons yet.',
+                          style: AppFonts.body(13, color: faded)),
+                    for (final c in coupons ?? const <Coupon>[]) ...[
+                      _couponCard(c),
+                      const SizedBox(height: 12),
+                    ],
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -229,47 +279,60 @@ class _CouponsScreenState extends State<CouponsScreen> {
             : active
                 ? 'Claim by $lastDay'
                 : 'Fully used';
-    return _card([
-      Text(c.displayCode,
-          style: AppFonts.display(20,
-              letterSpacing: 1,
-              color: active ? AppColors.ink : AppColors.ink.withOpacity(0.70))),
-      const SizedBox(height: 4),
-      Text('${c.claims} of ${c.maxClaims} used · $state',
-          style: AppFonts.body(13, color: AppColors.ink.withOpacity(0.65))),
-      if (c.note.isNotEmpty)
-        Text(c.note,
-            style: AppFonts.body(13, color: AppColors.ink.withOpacity(0.65))),
-      if (active)
-        Wrap(
-          children: [
-            TextButton(onPressed: () => _copy(c), child: const Text('Copy')),
-            TextButton(onPressed: () => _share(c), child: const Text('Share')),
-            TextButton(
-              onPressed: _busy ? null : () => _confirmStop(c),
-              child: const Text('Stop', style: TextStyle(color: AppColors.hot)),
+    final small = AppFonts.body(12, color: Colors.white.withOpacity(0.60));
+    return DarkPanel(
+      radius: 20,
+      borderColor: active ? AppColors.ball.withOpacity(0.40) : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(c.displayCode,
+              style: AppFonts.display(20,
+                  letterSpacing: 1,
+                  color: active
+                      ? AppColors.ball
+                      : Colors.white.withOpacity(0.60))),
+          const SizedBox(height: 4),
+          Text('${c.claims} of ${c.maxClaims} used · $state', style: small),
+          if (c.note.isNotEmpty) Text(c.note, style: small),
+          if (active) ...[
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _pill('Copy', () => _copy(c), filled: true),
+                _pill('Share', () => _share(c)),
+                _pill('Stop', () => _confirmStop(c), color: AppColors.hotSoft),
+              ],
             ),
           ],
-        ),
-    ]);
+        ],
+      ),
+    );
   }
 
-  static InputDecoration _field(String label) => InputDecoration(
-        labelText: label,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-      );
-
-  static Widget _card(List<Widget> children) => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(kBorderRadius),
-          border: Border.all(color: AppColors.line),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: children,
+  static Widget _pill(String label, VoidCallback onTap,
+          {bool filled = false, Color color = Colors.white}) =>
+      Semantics(
+        button: true,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+            decoration: BoxDecoration(
+              color: filled ? AppColors.ball : Colors.white.withOpacity(0.08),
+              borderRadius: BorderRadius.circular(kBorderRadiusPill),
+              border: Border.all(
+                  color: filled
+                      ? AppColors.ball
+                      : Colors.white.withOpacity(0.14)),
+            ),
+            child: Text(label,
+                style: AppFonts.body(12,
+                    color: filled ? AppColors.ink : color,
+                    weight: FontWeight.w700)),
+          ),
         ),
       );
 }

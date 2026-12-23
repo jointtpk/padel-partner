@@ -5,11 +5,13 @@ import 'package:intl/intl.dart';
 import '../services/backend_service.dart';
 import '../services/coupon_service.dart';
 import '../theme/tokens.dart';
+import 'dark_form.dart';
+import 'pp_button.dart';
 
 /// Asks for a coupon code and claims it.
 void showClaimCouponSheet() => Get.bottomSheet<void>(
       const ClaimCouponSheet(),
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.blue900,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -60,73 +62,81 @@ class _ClaimCouponSheetState extends State<ClaimCouponSheet> {
     final until = _proUntil;
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: until != null ? _done(until) : _form(),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40, height: 4,
+                margin: const EdgeInsets.only(bottom: 18),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.20),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            ...until != null ? _done(until) : _form(),
+          ],
         ),
       ),
     );
   }
 
   List<Widget> _form() => [
-        Text('Claim coupon',
-            style: AppFonts.display(20, letterSpacing: -0.4)),
-        const SizedBox(height: 8),
-        Text(
+        ..._intro(
+          'Claim coupon',
           'Pro starts as soon as you claim and ends by itself. You won\'t be '
-          'charged.',
-          style: AppFonts.body(14,
-              color: AppColors.ink.withOpacity(0.65), height: 1.4),
+              'charged.',
         ),
-        const SizedBox(height: 16),
-        TextField(
+        const DarkLabel('COUPON CODE'),
+        DarkField(
           controller: _code,
+          label: 'Coupon code',
+          hint: 'ABCD-2345',
           autofocus: true,
           enabled: !_busy,
-          autocorrect: false,
-          enableSuggestions: false,
-          textCapitalization: TextCapitalization.characters,
-          textInputAction: TextInputAction.done,
+          isCode: true,
+          hasError: _error != null,
           onSubmitted: (_) => _claim(),
-          style: AppFonts.body(16, weight: FontWeight.w600, letterSpacing: 1.5),
-          decoration: InputDecoration(
-            labelText: 'Coupon code',
-            errorText: _error,
-            errorMaxLines: 3,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-          ),
         ),
-        const SizedBox(height: 16),
-        _button(_busy ? 'Claiming…' : 'Claim coupon', _busy ? null : _claim),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(_error!,
+                style: AppFonts.body(12, color: AppColors.hotSoft)),
+          ),
+        const SizedBox(height: 20),
+        PPButton(
+          variant: PPButtonVariant.ball,
+          disabled: _busy,
+          onTap: _claim,
+          child: Text(_busy ? 'Claiming…' : 'Claim coupon'),
+        ),
       ];
 
   List<Widget> _done(DateTime until) => [
-        Text("You're on Pro ⭐",
-            style: AppFonts.display(20, letterSpacing: -0.4)),
-        const SizedBox(height: 8),
-        Text(
+        ..._intro(
+          "You're on Pro ⭐",
           'Pro ends on ${DateFormat('d MMM yyyy, h:mm a').format(until.toLocal())}. '
-          'It turns off by itself, and you won\'t be charged.',
-          style: AppFonts.body(14,
-              color: AppColors.ink.withOpacity(0.65), height: 1.4),
+              'It turns off by itself, and you won\'t be charged.',
         ),
-        const SizedBox(height: 16),
-        _button('Done', Get.back),
+        PPButton(
+          variant: PPButtonVariant.ball,
+          onTap: Get.back,
+          child: const Text('Done'),
+        ),
       ];
 
-  Widget _button(String label, VoidCallback? onPressed) => FilledButton(
-        style: FilledButton.styleFrom(
-          backgroundColor: AppColors.ink,
-          foregroundColor: Colors.white,
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        ),
-        onPressed: onPressed,
-        child: Text(label,
-            style: AppFonts.body(15,
-                color: Colors.white, weight: FontWeight.w700)),
-      );
+  List<Widget> _intro(String title, String text) => [
+        Text(title,
+            style: AppFonts.display(22,
+                color: Colors.white, letterSpacing: -0.4)),
+        const SizedBox(height: 6),
+        Text(text,
+            style: AppFonts.body(13,
+                color: Colors.white.withOpacity(0.60), height: 1.5)),
+        const SizedBox(height: 18),
+      ];
 }
