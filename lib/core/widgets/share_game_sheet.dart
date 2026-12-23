@@ -25,18 +25,19 @@ Future<void> showShareGameSheet(Game game, {required bool isHost}) =>
       backgroundColor: Colors.transparent,
     );
 
-/// The invitation text that goes out with the link.
+/// The invitation text that goes out with the link. Plain text on purpose:
+/// WhatsApp's web page turns emoji in a shared link into question marks.
 String shareGameMessage(Game game, String url, {required bool isHost}) {
   final spots = game.spots > 0
       ? '${game.spots} spot${game.spots == 1 ? '' : 's'} open'
       : 'Line-up is full';
   return [
-    isHost ? "🎾 I'm hosting a padel game!" : '🎾 Check out this padel game!',
+    isHost ? "I'm hosting a padel game!" : 'Check out this padel game!',
     '',
-    '📍 ${game.club}, ${game.area}',
-    '🕒 ${game.when}, ${game.time} (${game.duration})',
-    '💰 Rs ${_fmt(game.price)} per head',
-    '👥 $spots',
+    '${game.club}, ${game.area}',
+    '${game.when}, ${game.time} (${game.duration})',
+    'Rs ${_fmt(game.price)} per head',
+    '$spots',
     '',
     '${game.spots > 0 ? 'Tap to join' : 'See the game'}: $url',
   ].join('\n');

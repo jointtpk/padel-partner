@@ -18,6 +18,7 @@ void main() {
     expect(text, contains('Tomorrow, 11:00 PM'));
     expect(text, contains('Rs 1,875 per head'));
     expect(text, contains('3 spots open'));
+    expect(text.runes.every((r) => r < 128), isTrue, reason: 'no emoji');
     expect(text, endsWith('Tap to join: https://x.test/g/1'));
   });
 
