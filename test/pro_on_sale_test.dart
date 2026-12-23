@@ -7,7 +7,7 @@ import 'package:padel_partner/core/services/plan_service.dart';
 import 'package:padel_partner/core/widgets/plan_limit_sheet.dart';
 
 void main() {
-  tearDown(BillingService.instance.products.clear);
+  tearDown(() => BillingService.instance.products.clear());
 
   Future<void> openSheet(WidgetTester tester) async {
     await tester.pumpWidget(const GetMaterialApp(home: Scaffold()));

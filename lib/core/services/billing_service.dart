@@ -24,7 +24,7 @@ class BillingService {
   static const monthlySku = 'padel_pro_monthly';
   static const annualSku = 'padel_pro_annual';
 
-  final _iap = InAppPurchase.instance;
+  late final _iap = InAppPurchase.instance;
   StreamSubscription<List<PurchaseDetails>>? _sub;
   final _resultsCtrl = StreamController<PurchaseResult>.broadcast();
   int _verifying = 0;
