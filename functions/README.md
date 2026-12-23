@@ -50,16 +50,16 @@ The order matters: the current app stops working once the new rules are publishe
    ```bash
    firebase functions:secrets:set CODE_SECRET --config firebase.server.json
    ```
-4. **Sign-in permission.** Give the functions' service account the role "Service Account Token Creator" on itself. Without it, correct codes fail.
+4. **Permissions.** The functions run as `97454348674-compute@developer.gserviceaccount.com`. In this project only, give it Cloud Build Service Account, Cloud Datastore User, Firebase Authentication Admin, and Service Account Token Creator on itself. Without the last one, correct codes fail.
 5. **Google Play.** Enable the Google Play Android Developer API, invite the same service account in Play Console with permission to view financial data and manage orders, and point real-time developer notifications at the `play-billing` topic. Let `google-play-developer-notifications@system.gserviceaccount.com` publish to it.
 6. **App Store.** In App Store Connect, set the version 2 server notification address, for production and sandbox, to the `appStoreNotifications` URL.
-7. **Deploy the server.**
+7. **Deploy the server** with the project's own Firebase tool on Node 22. The one installed on the Mac carries an older Node and fails. `--force` accepts that failed Google Play notifications are retried.
    ```bash
-   firebase deploy --config firebase.server.json --only functions,firestore:indexes
+   test/firestore_rules/node_modules/.bin/firebase deploy --config firebase.server.json --only functions,firestore:indexes --force
    ```
 8. **Release the new app** to testers, then publish the rules. From here old versions stop working, and testers sign in again. Games and chats from before stay under the old ids, so they no longer belong to anyone: delete them after a backup.
    ```bash
-   firebase deploy --config firebase.server.json --only firestore:rules
+   test/firestore_rules/node_modules/.bin/firebase deploy --config firebase.server.json --only firestore:rules
    ```
 9. **Close the old way in.** Turn off anonymous sign-in in Firebase Authentication, and make EmailJS require the private key.
 10. **Check with real purchases:** buy, renew, cancel and refund with a sandbox tester on iPhone and a licence tester on Android.
