@@ -6,7 +6,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { deleteAccount } from '../src/account.js';
 import { requestCode, verifyCode } from '../src/auth.js';
-import { createGame, requestToJoin, startChat } from '../src/games.js';
+import { countFinishedGames, createGame, requestToJoin, startChat } from '../src/games.js';
 import { placeLocation, searchPlaces } from '../src/places.js';
 import { applyPurchase } from '../src/purchases.js';
 import { sha256 } from '../src/shared.js';
@@ -366,4 +366,62 @@ test('deleting an account removes its data, and the trial does not restart', asy
   assert.notEqual(again.uid, uid);
   assert.equal(again.profile, null);
   assert.equal((await db.doc(`entitlements/${again.uid}`).get()).data().trialEndsAt.toMillis(), trial);
+});
+
+describe('games played', () => {
+  const HOUR = 3600e3;
+  const host = async (id, uid, extra) =>
+    createGame(ctx, uid, { ...game(id), startsAt: now.getTime() + HOUR, ...extra });
+  const join = async (id, uid, answer = 'approved') => {
+    await requestToJoin(ctx, uid, { gameId: id });
+    await db.doc(`games/${id}/requests/${uid}`).update({ status: answer });
+    if (answer !== 'approved') return;
+    const g = (await db.doc(`games/${id}`).get()).data();
+    await db.doc(`games/${id}`).update({ playerIds: [...g.playerIds, uid], spots: g.spots - 1 });
+  };
+  const played = async (uid) => (await db.doc(`stats/${uid}`).get()).data()?.games ?? 0;
+
+  test('a finished game counts once for the host and each approved player', async () => {
+    const [a, b, c] = [await player('a'), await player('b'), await player('c')];
+    await host('g1', a);
+    await join('g1', b);
+    await join('g1', c, 'declined');
+    later(2 * HOUR); // the 90 minute game has started but isn't over
+    assert.equal(await countFinishedGames(ctx), 0);
+    later(HOUR);
+    await Promise.all([countFinishedGames(ctx), countFinishedGames(ctx)]);
+    assert.equal(await countFinishedGames(ctx), 0);
+    assert.deepEqual([await played(a), await played(b), await played(c)], [1, 1, 0]);
+
+    // Other players see the server's number, whatever the profile says.
+    await db.doc(`users/${a}`).update({ games: 999, wins: 999 });
+    await host('g2', a);
+    const { hostSnapshot } = (await db.doc('games/g2').get()).data();
+    assert.deepEqual([hostSnapshot.games, hostSnapshot.wins], [1, 0]);
+  });
+
+  test('games with nobody else, cancelled, or without a start time do not count', async () => {
+    const [a, b] = [await player('a'), await player('b')];
+    await host('alone', a);
+    await host('added', a); // the host's app lists a player who never asked
+    await db.doc('games/added').update({ playerIds: ['me', b] });
+    await host('cancelled', a);
+    await join('cancelled', b);
+    await db.doc('games/cancelled').delete();
+    await createGame(ctx, a, game('old-app'));
+    await join('old-app', b);
+    later(DAY);
+    assert.equal(await countFinishedGames(ctx), 0);
+    assert.deepEqual([await played(a), await played(b)], [0, 0]);
+  });
+
+  test('games cannot start in the past or far ahead; deleting an account removes its count', async () => {
+    const a = await player('a');
+    for (const ms of [-HOUR, 31 * DAY]) {
+      await assert.rejects(host('g1', a, { startsAt: now.getTime() + ms }), status('invalid-argument'));
+    }
+    await db.doc(`stats/${a}`).set({ games: 3 });
+    await deleteAccount(ctx, a);
+    assert.equal((await db.doc(`stats/${a}`).get()).exists, false);
+  });
 });

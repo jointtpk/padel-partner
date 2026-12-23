@@ -5,6 +5,7 @@ import { defineSecret } from 'firebase-functions/params';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
 import { onMessagePublished } from 'firebase-functions/v2/pubsub';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { deleteAccount as removeAccount } from './account.js';
 import { appleVerifier } from './apple.js';
 import { requestCode, verifyCode } from './auth.js';
@@ -144,3 +145,8 @@ export const playNotifications = onMessagePublished(
       throw e;
     }
   });
+
+/** Every hour: adds finished games to their players' totals. */
+export const countGames = onSchedule('every 60 minutes', async () => {
+  console.log(`Counted ${await games.countFinishedGames(context())} games`);
+});

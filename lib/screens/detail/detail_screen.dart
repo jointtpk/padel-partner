@@ -795,7 +795,7 @@ class _HostSection extends StatelessWidget {
                           LevelBadge(levelKey: host.tier),
                           const SizedBox(width: 8),
                           Text(
-                            '${host.wins}W · ${host.games} games',
+                            gamesPlayed(host.games),
                             style: AppFonts.mono(10, color: AppColors.ink.withOpacity(0.45)),
                           ),
                         ],
@@ -1229,9 +1229,27 @@ class _EditGameSheetState extends State<_EditGameSheet> {
       );
       return;
     }
+    final g = widget.game;
+    final sameDay = _when.toLowerCase() == g.when.toLowerCase();
+    final sameTime = _formatTime(_time) == g.time;
+    final startsAt = g.startsAt != null && sameDay
+        ? (sameTime ? g.startsAt! : GameTime.sameDayAt(g.startsAt!, _time.hour, _time.minute))
+        : GameTime.startOf(
+            _when, _time.hour, _time.minute, DateTime.now())!;
+    if (!(sameDay && sameTime) &&
+        startsAt <= DateTime.now().millisecondsSinceEpoch) {
+      Get.snackbar('Hold up 👋', 'That time has already passed.',
+          backgroundColor: AppColors.ball,
+          borderRadius: 14,
+          margin: const EdgeInsets.all(16),
+          duration: const Duration(seconds: 2));
+      return;
+    }
     setState(() => _saving = true);
     HapticFeedback.lightImpact();
     final updated = widget.game.copyWith(
+      // A game without a start time only gets one when its time is changed.
+      startsAt: sameDay && sameTime ? null : startsAt,
       club: club,
       area: _area,
       court: '$courtName · $_courtType',

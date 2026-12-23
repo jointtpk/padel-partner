@@ -12,5 +12,7 @@ export async function sendCodeEmail(privateKey, to, code) {
     }),
     signal: AbortSignal.timeout(15e3),
   });
-  if (!res.ok) throw new Error(`EmailJS answered ${res.status}`);
+  if (!res.ok) {
+    throw new Error(`EmailJS answered ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  }
 }

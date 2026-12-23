@@ -69,6 +69,14 @@ class GameSyncService {
     }
   }
 
+  /// How many games the signed-in player has played, as counted by the server.
+  Stream<int> watchGamesPlayed(String uid) => !_enabled
+      ? const Stream.empty()
+      : _firestore!
+          .doc('stats/$uid')
+          .snapshots()
+          .map((s) => (s.data()?['games'] as num?)?.toInt() ?? 0);
+
   /// Publishes a new game through the server, which applies the free limit.
   /// Throws [BackendException] if refused.
   Future<void> createGame(Game game) =>

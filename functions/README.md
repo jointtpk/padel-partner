@@ -12,6 +12,7 @@ Cloud Functions that do what the app can't be trusted to do itself: check sign-i
 | `searchPlaces`, `placeLocation` | Google Maps search when hosting. Limits per hour: 200 searches and 60 picks a player, 3,000 and 1,000 in total |
 | `verifyPurchase` | Checks a purchase with the store and links it to one account |
 | `appStoreNotifications`, `playNotifications` | Renewals, cancellations and refunds |
+| `countGames` | Every hour, adds finished games to `stats/{uid}`. A game counts once, for the host and each approved player, if at least two people were in it. Cancelled games don't count, nor do games from app versions that don't send a start time |
 | `deleteAccount` | Deletes the account's data |
 | `gameInvite` | Public. The game details a shared link shows in a browser, through the website's `/api/game/<id>`. Names nobody |
 
