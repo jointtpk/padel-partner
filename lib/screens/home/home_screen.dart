@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../app/controllers/app_controller.dart';
 import '../../app/routes.dart';
 import '../../core/models/game.dart';
+import '../../core/services/billing_service.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/ad_banner.dart';
 import '../../core/widgets/avatar_widget.dart';
@@ -556,7 +557,9 @@ class _TrialBannerSection extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
         child: TrialBanner(
           daysLeft: store.subscription.value.daysLeft,
-          onUpgrade: () => Get.toNamed(Routes.subscription),
+          onUpgrade: BillingService.instance.isProOnSale
+              ? () => Get.toNamed(Routes.subscription)
+              : null,
         ),
       );
     });

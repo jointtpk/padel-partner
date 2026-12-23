@@ -2,15 +2,25 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../core/services/backend_service.dart';
+import '../../core/services/billing_service.dart';
+import '../../core/services/plan_service.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/circle_icon_button.dart';
 import '../../core/widgets/plan_limit_sheet.dart';
 
 void showNeedsProSheet() => showProSheet(
-      'Create tournaments with Pro',
+      BillingService.instance.isProOnSale
+          ? 'Create tournaments with Pro'
+          : "You can't create tournaments yet",
       'Pro gives you the draw, the match schedule and live scores. '
           'Entering and following tournaments is always free.',
+      notOnSale: 'You can enter and follow tournaments that others organise.',
     );
+
+/// Whether to offer creating a tournament at all.
+bool get canOfferCreating =>
+    BillingService.instance.isProOnSale ||
+    PlanService.instance.plan.value.plan == 'pro';
 
 void tournamentToast(String message) => Get.rawSnackbar(
       message: message,
