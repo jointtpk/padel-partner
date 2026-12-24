@@ -5,9 +5,11 @@ import 'package:padel_partner/app/controllers/app_controller.dart';
 import 'package:padel_partner/core/mock_data.dart';
 import 'package:padel_partner/core/models/game.dart';
 import 'package:padel_partner/core/models/line_up.dart';
+import 'package:padel_partner/core/services/state_storage.dart';
 import 'package:padel_partner/core/widgets/avatar_widget.dart';
 import 'package:padel_partner/core/widgets/court_diagram.dart';
 import 'package:padel_partner/screens/detail/detail_screen.dart';
+import 'package:padel_partner/screens/join/join_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 final _host = kMe.copyWith(name: 'Sana Host', initials: 'SH');
@@ -117,6 +119,49 @@ void main() {
       await tester.pumpAndSettle();
       expect(store.courtLineUp(game), [null, 'ali', null, 'me']);
       expect(names(tester), ['Ali Joiner', 'Sana Host']);
+    });
+
+    test('a game hosted with an older version loads with its players', () async {
+      final saved = _game(joined: ['ali']).toMap();
+      expect(saved, isNot(contains('positions')));
+      await StateStorage.saveHostedGames([Game.fromMap(saved)]);
+      final game = (await StateStorage.loadHostedGames()).single;
+      expect(lineUpOf(game), ['me', 'ali', null, null]);
+    });
+
+    testWidgets('the host sees who joined on their own, also when editing', (tester) async {
+      final game = _game(published: false);
+      store.hostedGames.add(game);
+      await open(tester, game);
+      expect(names(tester), ['Sana Host']);
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+
+      store.syncHostedLineUps([_game(joined: ['ali'])]);
+      await tester.scrollUntilVisible(find.text('Save changes'), 200,
+          scrollable: find.byType(Scrollable).last);
+      await tester.tap(find.text('Save changes'));
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+      final after = store.hostedGames.single;
+      expect(after.playerIds, ['me', 'ali']);
+      expect([after.spots, after.total], [2, 4]);
+      expect(names(tester), ['Sana Host', 'Ali Joiner']);
+    });
+
+    testWidgets("the ticket shows the host and me once I'm in", (tester) async {
+      tester.view.physicalSize = const Size(1179, 2556);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(GetMaterialApp(
+        home: const SizedBox(),
+        getPages: [GetPage(name: '/join', page: () => const JoinScreen())],
+      ));
+      Get.toNamed('/join', arguments: _game());
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 4));
+      expect(find.text('Sana'), findsOneWidget);
+      expect(find.text('You'), findsOneWidget);
+      expect(find.text('Open'), findsNWidgets(2));
     });
 
     testWidgets("editing a game keeps the approved players' places", (tester) async {

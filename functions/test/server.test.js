@@ -475,6 +475,38 @@ test('deleting an account removes its data, and the trial does not restart', asy
   assert.equal((await db.doc(`entitlements/${again.uid}`).get()).data().trialEndsAt.toMillis(), trial);
 });
 
+describe('auto-approve', () => {
+  test('players join at once until the game is full, and it counts as played', async () => {
+    const people = [];
+    for (const n of ['h', 'a', 'b', 'c', 'd']) people.push(await player(n));
+    const [h, ...rest] = people;
+    await createGame(ctx, h, { ...game('g'), autoApprove: true, startsAt: now.getTime() + 3600e3 });
+    // All at the same moment, for three open places.
+    const results = await Promise.allSettled(rest.map((u) => requestToJoin(ctx, u, { gameId: 'g' })));
+    const inside = rest.filter((_, i) => results[i].status === 'fulfilled');
+    assert.equal(inside.length, 3);
+    assert.ok(results.every((r) => r.status === 'rejected' || r.value === 'approved'));
+    const g = (await db.doc('games/g').get()).data();
+    assert.deepEqual([g.spots, [...g.playerIds].sort()], [0, ['me', ...inside].sort()]);
+    assert.deepEqual(Object.keys(g.playerSnapshots).sort(), [...inside].sort());
+    assert.ok(Object.values(g.playerSnapshots).every((p) => !('email' in p)));
+    later(DAY);
+    assert.equal(await countFinishedGames(ctx), 1);
+    assert.equal((await db.doc(`stats/${inside[0]}`).get()).data().games, 1);
+  });
+
+  test('off, the host decides; on, nobody joins after the start', async () => {
+    const [h, a] = [await player('h'), await player('a')];
+    const startsAt = now.getTime() + 3600e3;
+    await createGame(ctx, h, { ...game('manual'), startsAt });
+    await createGame(ctx, h, { ...game('auto'), autoApprove: true, startsAt });
+    assert.equal(await requestToJoin(ctx, a, { gameId: 'manual' }), 'pending');
+    assert.deepEqual((await db.doc('games/manual').get()).data().playerIds, ['me']);
+    later(2 * 3600e3);
+    await assert.rejects(requestToJoin(ctx, a, { gameId: 'auto' }), status('failed-precondition'));
+  });
+});
+
 describe('games played', () => {
   const HOUR = 3600e3;
   const host = async (id, uid, extra) =>

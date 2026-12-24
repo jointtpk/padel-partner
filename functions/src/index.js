@@ -79,8 +79,7 @@ export const createGame = signedIn(async (uid, data) => {
 });
 
 export const requestToJoin = signedIn(async (uid, data) => {
-  await games.requestToJoin(context(), uid, data);
-  return {};
+  return { status: await games.requestToJoin(context(), uid, data) };
 });
 
 export const startChat = signedIn(async (uid, data) => {

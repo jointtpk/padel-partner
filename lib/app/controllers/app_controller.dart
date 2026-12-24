@@ -261,7 +261,30 @@ class AppController extends GetxController {
         }
       }
       remoteGames.assignAll(_withoutBlockedHosts(games));
+      syncHostedLineUps(games);
     });
+  }
+
+  /// Brings the players in my hosted games up to date with [games] from the
+  /// server, because with auto-approve they join without this phone.
+  @visibleForTesting
+  void syncHostedLineUps(List<Game> games) {
+    for (final latest in games) {
+      final i = hostedGames.indexWhere((g) => g.id == latest.id);
+      if (i < 0) continue;
+      final mine = hostedGames[i];
+      if (mine.spots == latest.spots &&
+          mine.total == latest.total &&
+          listEquals(mine.playerIds, latest.playerIds)) {
+        continue;
+      }
+      hostedGames[i] = mine.copyWith(
+        spots: latest.spots,
+        total: latest.total,
+        playerIds: latest.playerIds,
+        playerSnapshots: latest.playerSnapshots,
+      );
+    }
   }
 
   void _syncProBadge(Subscription sub) {
@@ -294,6 +317,8 @@ class AppController extends GetxController {
           registerRemotePlayer(entry.value.copyWith(id: entry.key));
         }
       }
+      // The live games may have arrived first.
+      syncHostedLineUps(remoteGames);
     }
     final saved = await StateStorage.loadBookings();
     if (saved.isNotEmpty) {
@@ -551,6 +576,7 @@ class AppController extends GetxController {
             }
           }
           remoteGames.assignAll(_withoutBlockedHosts(games));
+          syncHostedLineUps(games);
         }
       }),
       // Friend list one-shot — the override UID may have just been
@@ -629,19 +655,21 @@ class AppController extends GetxController {
   String getBookingStatus(String gameId) =>
       bookings.firstWhereOrNull((b) => b.gameId == gameId)?.status ?? 'none';
 
-  /// Asks to join [gameId]. Returns false, after telling the player why, if
-  /// the server refused.
-  Future<bool> requestJoin(String gameId) async {
+  /// Asks to join [gameId]. Returns the booking's status, 'confirmed' or
+  /// 'pending', or null, after telling the player why, if the server refused.
+  Future<String?> requestJoin(String gameId) async {
+    final bool isIn;
     try {
-      await GameSyncService.instance.requestJoin(gameId: gameId);
+      isIn = await GameSyncService.instance.requestJoin(gameId: gameId);
     } on BackendException catch (e) {
       _showRefusal(e);
-      return false;
+      return null;
     }
+    final status = isIn ? 'confirmed' : 'pending';
     PlanService.instance.record(LimitedAction.join, gameId);
     bookings.removeWhere((b) => b.gameId == gameId);
-    bookings.add(Booking(gameId: gameId, status: 'pending'));
-    return true;
+    bookings.add(Booking(gameId: gameId, status: status));
+    return status;
   }
 
   void _showRefusal(BackendException e) {

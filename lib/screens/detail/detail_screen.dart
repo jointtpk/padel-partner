@@ -959,8 +959,9 @@ class _StickyCtaBar extends StatelessWidget {
               return;
             }
             HapticFeedback.mediumImpact();
-            if (!await store.requestJoin(game.id)) return;
-            if (game.autoApprove) {
+            final status = await store.requestJoin(game.id);
+            if (status == null) return;
+            if (status == 'confirmed') {
               Get.toNamed(Routes.join, arguments: game);
             } else {
               Get.snackbar(
@@ -1206,7 +1207,11 @@ class _EditGameSheetState extends State<_EditGameSheet> {
     }
     setState(() => _saving = true);
     HapticFeedback.lightImpact();
-    final updated = widget.game.copyWith(
+    // Someone may have joined since the sheet opened. They take an open spot.
+    final latest = AppController.to.latestGame(widget.game);
+    final joined = latest.playerIds.length;
+    final total = _players < joined ? joined : _players;
+    final updated = latest.copyWith(
       // A game without a start time only gets one when its time is changed.
       startsAt: sameDay && sameTime ? null : startsAt,
       club: club,
@@ -1216,8 +1221,8 @@ class _EditGameSheetState extends State<_EditGameSheet> {
       when: _when,
       time: _formatTime(_time),
       duration: '$_duration min',
-      spots: _spots,
-      total: _players,
+      spots: total - joined,
+      total: total,
       vibe: _vibe,
       autoApprove: _autoApprove,
       price: _pricePerHead,
