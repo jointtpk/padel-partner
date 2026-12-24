@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../core/services/alert_service.dart';
 import '../../core/services/billing_service.dart';
 import '../../core/services/coupon_service.dart';
 import '../../core/services/plan_service.dart';
+import '../../core/services/push_service.dart';
 import '../../core/widgets/claim_coupon_sheet.dart';
 import '../../core/widgets/circle_icon_button.dart';
 import '../../core/theme/tokens.dart';
@@ -89,8 +91,9 @@ class _ProfileScreenState extends State<ProfileScreen>
           if (passedPlayer == null)
             Positioned(
               bottom: 0, left: 0, right: 0,
-              child: FloatingNavBar(
+              child: Obx(() => FloatingNavBar(
                 active: NavTab.profile,
+                unreadCount: store.unreadMessages.clamp(0, 9),
                 onTab: (tab) {
                   switch (tab) {
                     case NavTab.home:    Get.offAllNamed(Routes.home);
@@ -100,7 +103,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                     case NavTab.profile: break;
                   }
                 },
-              ),
+              )),
             ),
         ],
       ),
@@ -331,6 +334,18 @@ class _SettingsMenu extends StatelessWidget {
               Text('Account',
                   style: AppFonts.display(20, color: AppColors.ink, letterSpacing: -0.4)),
               const SizedBox(height: 14),
+              _SettingsTile(
+                icon: Icons.notifications_none_rounded,
+                label: 'Alerts',
+                sub: PushService.instance.isAllowed.value
+                    ? 'News about your games and friends'
+                    : 'Notifications are off on this phone',
+                badge: AlertService.instance.unread,
+                onTap: () {
+                  Get.back();
+                  Get.toNamed(Routes.alerts);
+                },
+              ),
               _SettingsTile(
                 icon: Icons.group_outlined,
                 label: 'Friends',

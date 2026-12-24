@@ -1,6 +1,8 @@
 // The deployed shape: real HTTP calls to the functions emulator.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
 
 const PROJECT = 'demo-padel-partner';
 const call = async (name, data, idToken) => {
@@ -36,7 +38,8 @@ test('callers without a verified email are refused', async () => {
   const { idToken } = await identity('signUp', {}); // anonymous
   assert.ok(idToken);
   for (const name of ['createGame', 'requestToJoin', 'startChat', 'searchPlaces', 'placeLocation',
-    'deleteAccount', 'verifyPurchase', 'tournament', 'claimCoupon', 'createCoupon', 'listCoupons', 'stopCoupon']) {
+    'deleteAccount', 'verifyPurchase', 'tournament', 'claimCoupon', 'createCoupon', 'listCoupons', 'stopCoupon',
+    'registerDevice', 'forgetDevice']) {
     assert.equal((await call(name, {}, idToken)).status, 401, name);
     assert.equal((await call(name, {})).status, 401, name);
   }
@@ -47,4 +50,22 @@ test('forged App Store notifications are refused', async () => {
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"signedPayload":"a.b.c"}' });
   assert.equal(res.status, 400);
   assert.equal((await fetch(url)).status, 400);
+});
+
+test('writing to the database adds the alerts', async () => {
+  initializeApp({ projectId: PROJECT });
+  const db = getFirestore();
+  for (const uid of ['host', 'ali']) await db.doc(`users/${uid}`).set({ name: uid });
+  await db.doc('games/g').set({ club: 'Padel Up', when: 'Today', time: '7:00 PM', hostUid: 'host', playerIds: ['me'] });
+  await db.doc('games/g/requests/ali').set({ userId: 'ali', status: 'pending' });
+  await db.doc('users/ali/friends/host').set({ status: 'pending_in', otherUid: 'host' });
+  const first = async (uid) => {
+    for (let i = 0; i < 100; i++) {
+      const [d] = (await db.collection(`users/${uid}/alerts`).get()).docs;
+      if (d) return d.data().kind;
+      await new Promise((r) => { setTimeout(r, 200); });
+    }
+    return null;
+  };
+  assert.deepEqual([await first('host'), await first('ali')], ['joinRequest', 'friendRequest']);
 });

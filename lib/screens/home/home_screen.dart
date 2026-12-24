@@ -4,12 +4,15 @@ import 'package:get/get.dart';
 import '../../app/controllers/app_controller.dart';
 import '../../app/routes.dart';
 import '../../core/models/game.dart';
+import '../../core/services/alert_service.dart';
 import '../../core/services/billing_service.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/ad_banner.dart';
 import '../../core/widgets/avatar_widget.dart';
 import '../../core/widgets/ball_widget.dart';
 import '../../core/widgets/chip_widget.dart';
+import '../../core/widgets/circle_icon_button.dart';
+import '../../core/widgets/count_badge.dart';
 import '../../core/widgets/share_game_sheet.dart';
 import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/verified_tick.dart';
@@ -55,7 +58,7 @@ class HomeScreen extends StatelessWidget {
             bottom: 0, left: 0, right: 0,
             child: Obx(() => FloatingNavBar(
               active: NavTab.home,
-              unreadCount: store.unreadGameMessages.clamp(0, 9),
+              unreadCount: store.unreadMessages.clamp(0, 9),
               onTab: (tab) => _onNavTap(tab),
             )),
           ),
@@ -125,7 +128,8 @@ class _HeroHeader extends StatelessWidget {
               // Top bar: logo + requests badge + avatar
               Row(
                 children: [
-                  Container(
+                  // Shrinks on narrow phones to leave room for the rest
+                  Expanded(child: Align(alignment: Alignment.centerLeft, child: FittedBox(fit: BoxFit.scaleDown, child: Container(
                     padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
                     decoration: BoxDecoration(
                       color: AppColors.ink,
@@ -134,8 +138,8 @@ class _HeroHeader extends StatelessWidget {
                       boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.28), blurRadius: 14, offset: const Offset(0, 4))],
                     ),
                     child: const PPLogo(size: 20, dark: true),
-                  ),
-                  const Spacer(),
+                  )))),
+                  const SizedBox(width: 8),
                   // Pending requests badge
                   Obx(() {
                     final count = store.totalPendingRequests;
@@ -156,6 +160,8 @@ class _HeroHeader extends StatelessWidget {
                       ),
                     );
                   }),
+                  const _AlertsBell(),
+                  const SizedBox(width: 8),
                   GestureDetector(
                     onTap: () => Get.toNamed(Routes.profile),
                     child: Obx(() => AvatarWidget(player: store.currentUser.value, size: 40, ring: true)),
@@ -252,6 +258,31 @@ class _HeroHeader extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Opens the alerts, with how many are new.
+class _AlertsBell extends StatelessWidget {
+  const _AlertsBell();
+
+  @override
+  Widget build(BuildContext context) => Obx(() {
+        final unread = AlertService.instance.unread;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            CircleIconButton(
+              icon: Icons.notifications_none_rounded,
+              label: unread > 0 ? 'Alerts, $unread new' : 'Alerts',
+              onTap: () => Get.toNamed(Routes.alerts),
+            ),
+            if (unread > 0)
+              Positioned(
+                top: -2, right: -2,
+                child: IgnorePointer(child: ExcludeSemantics(child: CountBadge(unread))),
+              ),
+          ],
+        );
+      });
 }
 
 // ─── Upcoming matches strip ───────────────────────────────────────────────────

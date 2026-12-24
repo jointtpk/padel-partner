@@ -16,6 +16,11 @@ Cloud Functions that do what the app can't be trusted to do itself: check sign-i
 | `claimCoupon` | Gives 14 days of Pro for a coupon. Once per person, 10 tries an hour |
 | `createCoupon`, `listCoupons`, `stopCoupon` | The owner's Coupons screen. Refused for everyone else |
 | `countGames` | Every hour, adds finished games to `stats/{uid}`. A game counts once, for the host and each approved player, if at least two people were in it. Cancelled games don't count, nor do games from app versions that don't send a start time |
+| `registerDevice`, `forgetDevice` | Which phone gets a player's push notifications, and who is blocked on it. See `src/push.js` |
+| `onGameMessage`, `onDirectMessage` | Push a chat message to the other players |
+| `onJoinRequest`, `onGame`, `onFriend` | Add an alert when someone asks to join, joins, is accepted or declined, when a game changes or is cancelled, and for friend requests. See `src/alerts.js`; tournaments add theirs in `src/tournaments.js` |
+| `onAlert` | Pushes each new alert to the player's phones |
+| `remindPlayers` | Every 10 minutes, reminds everyone in a game that starts within the hour, once |
 | `deleteAccount` | Deletes the account's data |
 | `gameInvite` | Public. The game details a shared link shows in a browser, through the website's `/api/game/<id>`. Names nobody |
 
@@ -48,6 +53,25 @@ To use the app against the local copy, start it, then run a debug build. Codes a
 ```bash
 flutter run --dart-define=FIREBASE_EMULATORS=true
 ```
+
+## Turning on notifications
+
+Everything here only adds to the server, so app versions without notifications keep working.
+
+1. **Permissions.** Enable the Firebase Cloud Messaging API, and give `97454348674-compute@developer.gserviceaccount.com` these roles in this project: Firebase Cloud Messaging API Admin, Eventarc Event Receiver, Cloud Run Invoker. Without the first, alerts appear in the app but nothing is pushed, and the log says `Push failed`.
+2. **Indexes and rules** first.
+   ```bash
+   test/firestore_rules/node_modules/.bin/firebase deploy --config firebase.server.json --only firestore:indexes,firestore:rules
+   ```
+   In the Firebase console, open Firestore, Indexes, and wait until `alerts.fromUid` is enabled. Until then the new `deleteAccount` fails.
+3. **Functions.** The nine new ones, and the two that changed. No `--force` needed.
+   ```bash
+   test/firestore_rules/node_modules/.bin/firebase deploy --config firebase.server.json --only functions:registerDevice,functions:forgetDevice,functions:onAlert,functions:onGameMessage,functions:onDirectMessage,functions:onJoinRequest,functions:onGame,functions:onFriend,functions:remindPlayers,functions:deleteAccount,functions:tournament
+   ```
+   The ones that follow the database can fail the first time, while Google sets up Eventarc. Wait a few minutes and run it again.
+4. **iPhone.** In Firebase, Project settings, Cloud Messaging, upload an Apple push key (APNs) for the iOS app. The App ID `pk.jointt.padelpartner` needs the Push Notifications capability; Xcode's automatic signing adds it. Android needs neither.
+5. **Website.** Publish the privacy policy and deletion page before the app version goes out.
+6. **Check on real phones:** a message, a join request and a friend request, each with the app closed. Tap each one.
 
 ## Going live
 

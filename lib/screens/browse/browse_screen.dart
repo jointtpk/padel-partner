@@ -101,8 +101,9 @@ class BrowseScreen extends StatelessWidget {
           ),
           Positioned(
             left: 0, right: 0, bottom: 0,
-            child: FloatingNavBar(
+            child: Obx(() => FloatingNavBar(
               active: NavTab.browse,
+              unreadCount: AppController.to.unreadMessages.clamp(0, 9),
               onTab: (NavTab tab) {
                 switch (tab) {
                   case NavTab.home: Get.offAllNamed(Routes.home); break;
@@ -112,7 +113,7 @@ class BrowseScreen extends StatelessWidget {
                   default: break;
                 }
               },
-            ),
+            )),
           ),
         ],
       ),

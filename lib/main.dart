@@ -13,6 +13,7 @@ import 'core/services/auth_service.dart';
 import 'core/services/billing_service.dart';
 import 'core/services/deep_link_service.dart';
 import 'core/services/local_emulators.dart';
+import 'core/services/push_service.dart';
 import 'core/services/safety_service.dart';
 import 'core/services/state_storage.dart';
 import 'core/services/user_storage.dart';
@@ -83,6 +84,9 @@ void main() async {
             ? Routes.signIn
             : Routes.signUp,
   ));
+
+  // Last, because a tapped notification opens a screen.
+  PushService.instance.init();
 }
 
 class PadelPartnerApp extends StatelessWidget {

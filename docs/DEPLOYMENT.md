@@ -121,8 +121,8 @@ GitHub → Settings → Secrets and variables → Actions → **Variables** tab:
 
 ## Part 2 — iOS / App Store
 
-### Step 8. Firebase phone auth for iOS
-The iOS Firebase app was registered in Step 3b. For **phone auth on iOS** also:
+### Step 8. Push notifications and phone auth on iOS
+The iOS Firebase app was registered in Step 3b. Push notifications need the first of these, phone auth both:
 - Firebase → Project settings → Cloud Messaging → upload an **APNs auth key** (Apple Developer →
   Keys → + → *Apple Push Notifications service*).
 - Add the *Encoded App ID* from Firebase (iOS app settings, looks like `app-1-97454348674-ios-...`)
@@ -135,7 +135,7 @@ restricted to *Maps SDK for iOS* + bundle ID `pk.jointt.padelpartner` in Google 
 ### Step 10. Register the App ID
 https://developer.apple.com/account → **Certificates, IDs & Profiles → Identifiers → +** →
 App IDs → App → Description *Padel Partner*, **Bundle ID (Explicit)** `pk.jointt.padelpartner`.
-Enable capabilities: **Push Notifications** (phone auth), **In-App Purchase** (on by default),
+Enable capabilities: **Push Notifications**, **In-App Purchase** (on by default),
 **Associated Domains** if you later add universal links. Save.
 
 Also note your **Team ID** (top-right of the developer portal, 10 characters) — you don't need it as a

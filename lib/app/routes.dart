@@ -11,6 +11,7 @@ abstract class Routes {
   static const join        = '/join';
   static const inbox       = '/inbox';
   static const chat        = '/chat';
+  static const alerts      = '/alerts';
   static const friends     = '/friends';
   static const profile     = '/profile';
   static const editProfile = '/edit-profile';

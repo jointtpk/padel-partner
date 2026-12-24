@@ -15,6 +15,9 @@ import '../../app/routes.dart' show Routes;
 class FriendsScreen extends StatefulWidget {
   const FriendsScreen({super.key});
 
+  /// Pass as the route's arguments to open on the friend requests.
+  static const requestsTab = 1;
+
   @override
   State<FriendsScreen> createState() => _FriendsScreenState();
 }
@@ -26,7 +29,8 @@ class _FriendsScreenState extends State<FriendsScreen>
   @override
   void initState() {
     super.initState();
-    _tab = TabController(length: 3, vsync: this);
+    _tab = TabController(
+        length: 3, vsync: this, initialIndex: Get.arguments as int? ?? 0);
     _tab.addListener(() => setState(() {}));
   }
 

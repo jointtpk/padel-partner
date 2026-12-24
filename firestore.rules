@@ -163,6 +163,15 @@ service cloud.firestore {
         allow get: if isMe(uid);
       }
 
+      // What the bell in the app lists. Written by the server; the player can
+      // only mark them as read.
+      match /alerts/{alertId} {
+        allow read: if isMe(uid);
+        allow update: if isMe(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+          && request.resource.data.read == true;
+      }
+
       // Each friendship is two mirrored entries, one per player. Either
       // player may remove both, but only the person asked can say yes.
       match /friends/{otherUid} {
