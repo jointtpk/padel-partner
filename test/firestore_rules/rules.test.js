@@ -377,3 +377,25 @@ describe('tournaments', () => {
     await assertFails(add());
   });
 });
+
+describe('alerts', () => {
+  const alert = (over = {}) => ({ kind: 'friendRequest', title: 'T', body: 'B', read: false, ...over });
+  test('are only for the player, who can only mark them as read', async () => {
+    await seed(`users/${HOST}/alerts/a`, alert());
+    const mine = doc(host, `users/${HOST}/alerts/a`);
+    await assertSucceeds(getDocs(collection(host, `users/${HOST}/alerts`)));
+    await assertFails(getDocs(collection(joiner, `users/${HOST}/alerts`)));
+    await assertFails(updateDoc(doc(joiner, `users/${HOST}/alerts/a`), { read: true }));
+    await assertFails(updateDoc(mine, { title: 'New' }));
+    await assertFails(updateDoc(mine, { read: true, title: 'New' }));
+    await assertSucceeds(updateDoc(mine, { read: true }));
+    await assertFails(updateDoc(mine, { read: false }));
+    await assertFails(setDoc(doc(host, `users/${HOST}/alerts/b`), alert()));
+    await assertFails(setDoc(doc(joiner, `users/${HOST}/alerts/b`), alert()));
+  });
+  test('nobody can read or add phones', async () => {
+    await seed('devices/d', { uid: HOST, token: 'secret' });
+    await assertFails(getDoc(doc(host, 'devices/d')));
+    await assertFails(setDoc(doc(host, 'devices/e'), { uid: HOST, token: 'x' }));
+  });
+});

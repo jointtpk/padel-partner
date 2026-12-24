@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
+import { tell, whenText } from './alerts.js';
 import {
   makeDraw as drawFor, minutesOf, PAKISTAN_OFFSET, schedule, standingsOf,
 } from './draw.js';
@@ -130,6 +131,10 @@ function entrant(uid, profile, plan) {
 }
 const guest = (name) => ({ uid: null, name: required(name, 60, "player's name") });
 const uidsOf = (team) => team.players.map((p) => p.uid).filter(Boolean);
+const playersOf = (t) => t.teams.flatMap(uidsOf);
+const namesOf = (team) => team.players.map((p) => p.name).join(' and ');
+const about = (id, t, uid, kind, title, body) =>
+  ({ kind, title, body: body ?? t.name, tournamentId: id, fromUid: uid });
 const teamId = () => `t${randomInt(2 ** 47).toString(36)}`;
 
 function existing(snapshot) {
@@ -152,12 +157,13 @@ function roomFor(t) {
 }
 
 /** Creates a tournament, or changes one before its draw. */
-async function save({ db, now }, uid, { id, details }) {
+async function save(ctx, uid, { id, details }) {
+  const { db, now } = ctx;
   const clean = cleanDetails(details);
   const { doc, secret } = refs(db, id);
   if (!(await doc.get()).exists) await rateLimit(db, `tournament:${uid}`, 20, DAY, now);
   const code = newCode();
-  await db.runTransaction(async (tx) => {
+  const changed = await db.runTransaction(async (tx) => {
     const [old, profile, entitlement, config] = await tx.getAll(
       doc, db.doc(`users/${uid}`), db.doc(`entitlements/${uid}`), db.doc('config/app'));
     if (old.exists) {
@@ -167,7 +173,8 @@ async function save({ db, now }, uid, { id, details }) {
         fail('failed-precondition', `${t.teams.length} teams have already entered.`);
       }
       tx.update(doc, clean);
-      return;
+      const moved = ['startsOn', 'endsOn', 'dayStart', 'dayEnd', 'club'].some((f) => t[f] !== clean[f]);
+      return moved ? t : null;
     }
     const plan = planOf(entitlement.data(), now);
     if (config.data()?.tournamentsNeedPro === true && plan !== 'pro') {
@@ -192,25 +199,33 @@ async function save({ db, now }, uid, { id, details }) {
     });
     tx.create(secret, { code, removedUids: [] });
     tx.create(db.doc(`tournamentCodes/${code}`), { tournamentId: id });
+    return null;
   });
+  if (changed) {
+    await tell(ctx, playersOf(changed), about(id, clean, uid, 'tournamentChanged', 'New date, time or place', clean.name));
+  }
 }
 
-async function cancel({ db }, uid, { id }) {
+async function cancel(ctx, uid, { id }) {
+  const { db } = ctx;
   const { doc } = refs(db, id);
-  await db.runTransaction(async (tx) => {
+  const cancelled = await db.runTransaction(async (tx) => {
     const t = organisedBy(await tx.get(doc), uid);
     if (t.status === 'finished') fail('failed-precondition', 'This tournament is already finished.');
     tx.update(doc, { status: 'cancelled' });
+    return t.status === 'cancelled' ? null : t;
   });
+  if (cancelled) await tell(ctx, playersOf(cancelled), about(id, cancelled, uid, 'tournamentCancelled', 'Tournament cancelled'));
 }
 
 /** Enters the caller with a friend, or with a partner given by name. */
-async function enter({ db, now }, uid, { id, partnerUid = null, partnerName = null }) {
+async function enter(ctx, uid, { id, partnerUid = null, partnerName = null }) {
+  const { db, now } = ctx;
   const { doc, secret } = refs(db, id);
   if (partnerUid !== null && (!isId(partnerUid) || partnerUid === uid)) {
     fail('invalid-argument', 'Invalid partner.');
   }
-  await db.runTransaction(async (tx) => {
+  const [t, team] = await db.runTransaction(async (tx) => {
     const people = partnerUid ? [uid, partnerUid] : [uid];
     const [snapshot, hidden, friendship, ...docs] = await tx.getAll(
       doc, secret, db.doc(`users/${uid}/friends/${partnerUid ?? 'none'}`),
@@ -236,11 +251,17 @@ async function enter({ db, now }, uid, { id, partnerUid = null, partnerName = nu
     const players = people.map((p, i) =>
       entrant(p, docs[2 * i].data(), planOf(docs[2 * i + 1].data(), now)));
     if (!partnerUid) players.push(guest(partnerName));
+    const entry = { id: teamId(), players };
     tx.update(doc, {
-      teams: [...t.teams, { id: teamId(), players }],
+      teams: [...t.teams, entry],
       memberUids: [...new Set([...t.memberUids, ...people])],
     });
+    return [t, entry];
   });
+  await tell(ctx, [partnerUid], about(id, t, uid, 'tournamentEntered', `${team.players[0].name} entered you both`));
+  if (partnerUid !== t.organiserUid) {
+    await tell(ctx, [t.organiserUid], about(id, t, uid, 'tournamentNewTeam', 'New team', `${namesOf(team)} entered ${t.name}`));
+  }
 }
 
 /** For players who aren't in the app. Works after the deadline too. */
@@ -257,13 +278,14 @@ async function addTeam({ db }, uid, { id, names }) {
 }
 
 /** The organiser removes a team, or one of its players withdraws it. */
-async function removeTeam({ db }, uid, { id, teamId: gone }) {
+async function removeTeam(ctx, uid, { id, teamId: gone }) {
+  const { db } = ctx;
   const { doc, secret } = refs(db, id);
-  await db.runTransaction(async (tx) => {
+  const removed = await db.runTransaction(async (tx) => {
     const [snapshot, hidden] = await tx.getAll(doc, secret);
     const t = existing(snapshot);
     const team = t.teams.find((x) => x.id === gone);
-    if (!team) return;
+    if (!team) return null;
     const own = uidsOf(team).includes(uid);
     if (!own && t.organiserUid !== uid) fail('permission-denied', 'Only the organiser can do that.');
     beforeDraw(t);
@@ -274,7 +296,13 @@ async function removeTeam({ db }, uid, { id, teamId: gone }) {
       tx.update(secret, { removedUids: [...new Set([...hidden.data().removedUids, ...out])] });
     }
     tx.update(doc, change);
+    return { t, team, own };
   });
+  if (!removed) return;
+  const { t, team, own } = removed;
+  const to = own ? [...uidsOf(team), t.organiserUid] : uidsOf(team);
+  await tell(ctx, to, about(id, t, uid, 'tournamentTeamOut', own ? 'Team withdrawn' : 'Your team was removed',
+    `${namesOf(team)}, ${t.name}`));
 }
 
 function withFollowers(t, uids) {
@@ -286,12 +314,13 @@ function withFollowers(t, uids) {
 }
 
 /** Invites friends of the organiser. It appears in their "My tournaments". */
-async function invite({ db }, uid, { id, uids }) {
+async function invite(ctx, uid, { id, uids }) {
+  const { db } = ctx;
   const { doc, secret } = refs(db, id);
   if (!Array.isArray(uids) || !uids.length || uids.length > 50 || !uids.every(isId)) {
     fail('invalid-argument', 'Choose who to invite.');
   }
-  await db.runTransaction(async (tx) => {
+  const t = await db.runTransaction(async (tx) => {
     const [snapshot, hidden, ...friends] = await tx.getAll(
       doc, secret, ...uids.map((f) => db.doc(`users/${uid}/friends/${f}`)));
     const t = organisedBy(snapshot, uid);
@@ -301,7 +330,10 @@ async function invite({ db }, uid, { id, uids }) {
     }
     tx.update(doc, { memberUids: withFollowers(t, uids) });
     tx.update(secret, { removedUids: hidden.data().removedUids.filter((x) => !uids.includes(x)) });
+    return t;
   });
+  await tell(ctx, uids.filter((x) => !t.memberUids.includes(x)),
+    about(id, t, uid, 'tournamentInvite', `${t.organiser.name} invited you to a tournament`));
 }
 
 /** Anyone holding the organiser's code counts as invited. */
@@ -325,9 +357,10 @@ async function useCode({ db, now }, uid, { code }) {
 }
 
 /** Closes registration, makes a random draw and schedules every match. */
-async function makeDraw({ db, now }, uid, { id }) {
+async function makeDraw(ctx, uid, { id }) {
+  const { db, now } = ctx;
   const { doc, matches: matchesRef } = refs(db, id);
-  await db.runTransaction(async (tx) => {
+  const t = await db.runTransaction(async (tx) => {
     const t = organisedBy(await tx.get(doc), uid);
     beforeDraw(t);
     if (t.teams.length < MIN_TEAMS[t.format]) {
@@ -346,7 +379,9 @@ async function makeDraw({ db, now }, uid, { id }) {
       status: 'live',
       standings: groups.map((teams, group) => ({ group, rows: standingsOf(teams, [], t.scoring) })),
     });
+    return t;
   });
+  await tell(ctx, playersOf(t), about(id, t, uid, 'tournamentDraw', 'The draw is out', `See when you play in ${t.name}`));
 }
 
 const untouched = (m) => !m.result && !m.live && m.points === '';
@@ -418,10 +453,11 @@ export function settle(t, all) {
   return { standings, champion, status: champion ? 'finished' : 'live' };
 }
 
-async function changeMatch(db, uid, { id, matchId }, change) {
+async function changeMatch(ctx, uid, { id, matchId }, change) {
+  const { db } = ctx;
   const { doc, matches } = refs(db, id);
   if (!isId(matchId)) fail('invalid-argument', 'Invalid match.');
-  await db.runTransaction(async (tx) => {
+  const done = await db.runTransaction(async (tx) => {
     const t = organisedBy(await tx.get(doc), uid);
     if (!['live', 'finished'].includes(t.status)) {
       fail('failed-precondition', "This tournament isn't being played.");
@@ -431,24 +467,39 @@ async function changeMatch(db, uid, { id, matchId }, change) {
     const match = all.find((m) => m.id === matchId);
     if (!match) fail('not-found', 'This match is no longer available.');
     const before = new Map(all.map((m) => [m.id, { ...m }]));
-    if (change(t, match) === false) return;
+    if (change(t, match) === false) return null;
     const update = settle(t, all);
+    const next = [];
     for (const m of all) {
       const old = before.get(m.id);
       const moved = m.a !== old.a || m.b !== old.b;
       if (moved && !untouched(old)) {
         fail('failed-precondition', "The next match has already started, so this result can't be changed.");
       }
+      if (moved && m.a && m.b) next.push(m);
       if (moved || m === match) {
         tx.update(matches.doc(m.id), { a: m.a, b: m.b, points: m.points, live: m.live, result: m.result });
       }
     }
     tx.update(doc, update);
+    return { t, next, champion: t.status === 'finished' ? null : update.champion };
   });
+  if (!done) return;
+  const { t, next, champion } = done;
+  const teamOf = (x) => t.teams.find((team) => team.id === x);
+  for (const m of next) {
+    await tell(ctx, [m.a, m.b].flatMap((x) => uidsOf(teamOf(x))), about(id, t, uid, 'tournamentMatch',
+      `Your next match in ${t.name}`,
+      `${namesOf(teamOf(m.a))} against ${namesOf(teamOf(m.b))}. Court ${m.court}, ${whenText(m.startsAt.toMillis())}`));
+  }
+  if (champion) {
+    await tell(ctx, playersOf(t), about(id, t, uid, 'tournamentFinished', `${t.name} is finished`,
+      `${namesOf(teamOf(champion))} won`));
+  }
 }
 
 /** Confirms a result: from the points, a typed-in score, a walkover or a retirement. */
-const finishMatch = ({ db }, uid, data) => changeMatch(db, uid, data, (t, m) => {
+const finishMatch = (ctx, uid, data) => changeMatch(ctx, uid, data, (t, m) => {
   if (m.result) return false; // a retry of the same call
   if (!m.a || !m.b) fail('failed-precondition', "The teams for this match aren't known yet.");
   Object.assign(m, resultFrom(m, t.scoring, data), { live: false });
@@ -456,7 +507,7 @@ const finishMatch = ({ db }, uid, data) => changeMatch(db, uid, data, (t, m) => 
 });
 
 /** Takes a result back so that it can be corrected. */
-const reopenMatch = ({ db }, uid, data) => changeMatch(db, uid, data, (t, m) => {
+const reopenMatch = (ctx, uid, data) => changeMatch(ctx, uid, data, (t, m) => {
   if (!m.result) return false;
   m.result = null;
   m.live = m.points !== '';

@@ -1,12 +1,15 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
+import { getMessaging } from 'firebase-admin/messaging';
 import { defineSecret } from 'firebase-functions/params';
 import { setGlobalOptions } from 'firebase-functions/v2';
+import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
 import { onMessagePublished } from 'firebase-functions/v2/pubsub';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { deleteAccount as removeAccount } from './account.js';
+import * as alerts from './alerts.js';
 import { appleVerifier } from './apple.js';
 import { requestCode, verifyCode } from './auth.js';
 import * as coupons from './coupons.js';
@@ -16,6 +19,7 @@ import { fetchSubscription } from './google.js';
 import { serveInvite } from './invite.js';
 import * as places from './places.js';
 import { APP_ID, applyPurchase } from './purchases.js';
+import * as push from './push.js';
 import { fail } from './shared.js';
 import { tournament as runTournament } from './tournaments.js';
 
@@ -35,7 +39,16 @@ const EMAILJS_PRIVATE_KEY = defineSecret('EMAILJS_PRIVATE_KEY');
 const REVIEWER_EMAIL = defineSecret('REVIEWER_EMAIL');
 const REVIEWER_CODE = defineSecret('REVIEWER_CODE');
 
-const context = () => ({ db, auth, now: new Date() });
+const context = () => ({
+  db,
+  auth,
+  now: new Date(),
+  sendEach: async (messages) => {
+    if (!inEmulator) return getMessaging().sendEach(messages);
+    for (const m of messages) console.log(`Emulator only: push "${m.notification.title}: ${m.notification.body}"`);
+    return { responses: messages.map(() => ({ success: true })) };
+  },
+});
 
 const signInContext = () => ({
   ...context(),
@@ -163,3 +176,44 @@ export const playNotifications = onMessagePublished(
 export const countGames = onSchedule('every 60 minutes', async () => {
   console.log(`Counted ${await games.countFinishedGames(context())} games`);
 });
+
+// ─── Notifications ─────────────────────────────────────────────────────────
+// Most of these follow the database, because the app writes messages, friend
+// requests and approvals itself. Tournaments add their alerts directly.
+
+/** data: { token, platform: 'ios' | 'android', blocked: uids } */
+export const registerDevice = signedIn(async (uid, data) => {
+  await push.registerDevice(context(), uid, data);
+  return {};
+});
+
+/** data: { token } */
+export const forgetDevice = signedIn(async (uid, data) => {
+  await push.forgetDevice(context(), uid, data);
+  return {};
+});
+
+const changeOf = (event) => [event.data.before.data(), event.data.after.data()];
+/** The same event can arrive twice, so its id names the alert. */
+const idOf = (event) => event.id.replaceAll('/', '_');
+
+export const onAlert = onDocumentCreated('users/{uid}/alerts/{id}', (event) =>
+  alerts.pushAlert(context(), event.params.uid, event.params.id, event.data.data()));
+
+export const onGameMessage = onDocumentCreated('games/{gameId}/messages/{id}', (event) =>
+  alerts.gameMessage(context(), event.params.gameId, event.params.id, event.data.data()));
+
+export const onDirectMessage = onDocumentCreated('dms/{conversationId}/messages/{id}', (event) =>
+  alerts.directMessage(context(), event.params.conversationId, event.params.id, event.data.data()));
+
+export const onJoinRequest = onDocumentWritten('games/{gameId}/requests/{uid}', (event) =>
+  alerts.requestChanged(context(), { ...event.params, eventId: idOf(event) }, ...changeOf(event)));
+
+export const onGame = onDocumentWritten('games/{gameId}', (event) =>
+  alerts.gameChanged(context(), { ...event.params, eventId: idOf(event) }, ...changeOf(event)));
+
+export const onFriend = onDocumentWritten('users/{uid}/friends/{otherUid}', (event) =>
+  alerts.friendChanged(context(), { ...event.params, eventId: idOf(event) }, ...changeOf(event)));
+
+/** Tells players that their game starts within the hour. */
+export const remindPlayers = onSchedule('every 10 minutes', () => alerts.remindPlayers(context()));

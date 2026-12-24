@@ -31,6 +31,8 @@ export async function deleteAccount({ db, auth }, uid) {
   await removeAll(db.collectionGroup('requests').where('userId', '==', uid));
   await removeAll(db.collectionGroup('messages').where('fromUid', '==', uid));
   await removeAll(db.collectionGroup('friends').where('otherUid', '==', uid));
+  await removeAll(db.collectionGroup('alerts').where('fromUid', '==', uid));
+  await removeAll(db.collection('devices').where('uid', '==', uid));
   // Unlinked, not deleted, so that a running subscription can move to a new
   // account but a refunded one can't be used again.
   const purchases = await db.collection('purchases').where('uid', '==', uid).get();
