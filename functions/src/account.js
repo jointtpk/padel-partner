@@ -31,13 +31,16 @@ export async function deleteAccount({ db, auth }, uid) {
   await removeAll(db.collectionGroup('requests').where('userId', '==', uid));
   await removeAll(db.collectionGroup('messages').where('fromUid', '==', uid));
   await removeAll(db.collectionGroup('friends').where('otherUid', '==', uid));
-  await removeAll(db.collectionGroup('alerts').where('fromUid', '==', uid));
   await removeAll(db.collection('devices').where('uid', '==', uid));
   // Unlinked, not deleted, so that a running subscription can move to a new
   // account but a refunded one can't be used again.
   const purchases = await db.collection('purchases').where('uid', '==', uid).get();
   await Promise.all(purchases.docs.map((d) => d.ref.update({ uid: null })));
+  // The profile goes first: from then on no alert is added for or about this
+  // player (see alert in alerts.js), so the clean-up after it misses none.
+  await db.doc(`users/${uid}`).delete();
   await db.recursiveDelete(db.doc(`users/${uid}`));
+  await removeAll(db.collectionGroup('alerts').where('fromUid', '==', uid));
   await db.doc(`entitlements/${uid}`).delete();
   await db.doc(`stats/${uid}`).delete();
 

@@ -10,7 +10,6 @@ import { monthKey, rateLimit } from './shared.js';
 
 const DAY = 86400e3;
 const HOUR = 3600e3;
-const ALREADY_EXISTS = 6;
 
 const short = (value, max = 150) => {
   const letters = [...String(value ?? '').replace(/\s+/g, ' ').trim()];
@@ -28,25 +27,36 @@ const startText = (g) => (g.startsAt ? whenText(g.startsAt) : `${g.when}, ${g.ti
 /** From the saved profile, because the copies on games are written by the host's app. */
 const nameOf = async (db, uid) => short((await db.doc(`users/${uid}`).get()).data()?.name, 40) || 'A player';
 
-/** Adds an alert for each of `uids`. The same `id` is only ever added once. */
+/**
+ * Adds an alert for each of `uids`. The same `id` is only ever added once.
+ *
+ * Both profiles are read in the transaction that adds it, because either player
+ * may be deleting their account right now. Deleting removes the profile first
+ * and the alerts after it, so an alert is either not added or cleaned up.
+ */
 export async function alert({ db, now }, uids, alertOf, id = randomUUID()) {
-  const to = [...new Set(uids)].filter((uid) => uid && uid !== alertOf.fromUid);
-  if (!to.length) return;
-  const players = await db.getAll(...to.map((uid) => db.doc(`users/${uid}`)));
-  await Promise.all(players.filter((p) => p.exists).map((p) =>
-    p.ref.collection('alerts').doc(id).create({
+  const from = alertOf.fromUid ?? null;
+  const to = [...new Set(uids)].filter((uid) => uid && uid !== from);
+  await Promise.all(to.map((uid) => db.runTransaction(async (tx) => {
+    const player = db.doc(`users/${uid}`);
+    const ref = player.collection('alerts').doc(id);
+    const [profile, old, sender] = await tx.getAll(player, ref, ...(from ? [db.doc(`users/${from}`)] : []));
+    if (!profile.exists || old.exists) return;
+    const senderGone = sender?.exists === false;
+    // Players still need to know that a game is off when its host has left.
+    if (senderGone && alertOf.kind !== 'gameCancelled') return;
+    tx.create(ref, {
       kind: alertOf.kind,
       title: short(alertOf.title, 80),
       body: short(alertOf.body),
-      fromUid: alertOf.fromUid ?? null,
+      fromUid: senderGone ? null : from,
       gameId: alertOf.gameId ?? null,
       tournamentId: alertOf.tournamentId ?? null,
       read: false,
       createdAt: now,
       expiresAt: new Date(now.getTime() + 30 * DAY),
-    }).catch((e) => {
-      if (e.code !== ALREADY_EXISTS) throw e;
-    })));
+    });
+  })));
 }
 
 /** For what has already happened: a failed alert must not make it look undone. */

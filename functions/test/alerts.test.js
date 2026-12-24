@@ -252,12 +252,14 @@ describe('tournaments', () => {
     assert.deepEqual(await kinds('ali'), ['tournamentCancelled']);
   });
   test('go through even if the alert fails', async () => {
+    let transactions = 0;
     const broken = { ...ctx, db: new Proxy(db, { get: (t, k) => {
-      if (k === 'getAll') return async () => { throw new Error('down'); };
+      if (k === 'runTransaction' && transactions++ > 0) return async () => { throw new Error('down'); };
       return typeof t[k] === 'function' ? t[k].bind(t) : t[k];
     } }) };
     await tournament(broken, 'ali', { action: 'enter', id: 'cup', partnerName: 'Guest' });
     assert.equal((await db.doc('tournaments/cup').get()).data().teams.length, 1);
+    assert.deepEqual(await listOf('host'), []);
   });
 });
 
@@ -277,4 +279,24 @@ test('deleting an account removes its phones, its alerts and alerts about it', a
   // Something that arrives afterwards leaves nothing behind.
   await alerts.friendChanged(ctx, { uid: 'sara', otherUid: 'omar', eventId: 'e3' }, undefined, { status: 'pending_in' });
   assert.deepEqual(await listOf('sara'), []);
+});
+
+test("alerts that race with the sender's account deletion never keep their id", async () => {
+  await db.doc('users/ali/usage/2026-12').set({ joins: ['g'] });
+  const cancel = (eventId) => alerts.gameChanged(ctx, { gameId: 'g', eventId }, game());
+  const befriend = (eventId) => alerts.friendChanged(
+    ctx, { uid: 'ali', otherUid: 'host', eventId }, { status: 'pending_out' }, { status: 'friends' });
+  // Some land before the profile is gone, some during the clean-up, some after.
+  const deleting = deleteAccount({ ...ctx, auth: { deleteUser: async () => {} } }, 'host');
+  const racing = [];
+  for (let i = 0; i < 40; i++) {
+    racing.push(cancel(`c${i}`), befriend(`f${i}`));
+    await new Promise((r) => { setTimeout(r, 5); });
+  }
+  await Promise.all([deleting, ...racing]);
+  await cancel('last');
+  await befriend('last');
+  const left = await listOf('ali');
+  assert.deepEqual(left.filter((a) => a.fromUid !== null), []);
+  assert.ok(left.length > 0 && left.every((a) => a.kind === 'gameCancelled'));
 });

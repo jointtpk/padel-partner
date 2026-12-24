@@ -59,13 +59,19 @@ flutter run --dart-define=FIREBASE_EMULATORS=true
 Everything here only adds to the server, so app versions without notifications keep working.
 
 1. **Permissions.** Enable the Firebase Cloud Messaging API, and give `97454348674-compute@developer.gserviceaccount.com` these roles in this project: Firebase Cloud Messaging API Admin, Eventarc Event Receiver, Cloud Run Invoker. Without the first, alerts appear in the app but nothing is pushed, and the log says `Push failed`.
-2. **Deploy** the functions, indexes and rules. The first function that follows the database can fail while Google sets up Eventarc. Wait a few minutes and run it again.
+2. **Indexes and rules** first.
    ```bash
-   test/firestore_rules/node_modules/.bin/firebase deploy --config firebase.server.json --only functions,firestore:indexes,firestore:rules --force
+   test/firestore_rules/node_modules/.bin/firebase deploy --config firebase.server.json --only firestore:indexes,firestore:rules
    ```
-3. **iPhone.** In Firebase, Project settings, Cloud Messaging, upload an Apple push key (APNs) for the iOS app. The App ID `pk.jointt.padelpartner` needs the Push Notifications capability; Xcode's automatic signing adds it. Android needs neither.
-4. **Website.** Publish the privacy policy and deletion page before the app version goes out.
-5. **Check on real phones:** a message, a join request and a friend request, each with the app closed. Tap each one.
+   In the Firebase console, open Firestore, Indexes, and wait until `alerts.fromUid` is enabled. Until then the new `deleteAccount` fails.
+3. **Functions.** The nine new ones, and the two that changed. No `--force` needed.
+   ```bash
+   test/firestore_rules/node_modules/.bin/firebase deploy --config firebase.server.json --only functions:registerDevice,functions:forgetDevice,functions:onAlert,functions:onGameMessage,functions:onDirectMessage,functions:onJoinRequest,functions:onGame,functions:onFriend,functions:remindPlayers,functions:deleteAccount,functions:tournament
+   ```
+   The ones that follow the database can fail the first time, while Google sets up Eventarc. Wait a few minutes and run it again.
+4. **iPhone.** In Firebase, Project settings, Cloud Messaging, upload an Apple push key (APNs) for the iOS app. The App ID `pk.jointt.padelpartner` needs the Push Notifications capability; Xcode's automatic signing adds it. Android needs neither.
+5. **Website.** Publish the privacy policy and deletion page before the app version goes out.
+6. **Check on real phones:** a message, a join request and a friend request, each with the app closed. Tap each one.
 
 ## Going live
 
