@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -14,6 +16,7 @@ import '../../core/services/identity_service.dart';
 import '../../core/widgets/avatar_widget.dart';
 import '../../core/widgets/chip_widget.dart';
 import '../../core/widgets/court_diagram.dart';
+import '../../core/widgets/friend_button.dart';
 import '../../core/widgets/game_card.dart' show lineUpPlayer;
 import '../../core/widgets/safety_menu.dart';
 import '../../core/widgets/share_game_sheet.dart';
@@ -256,18 +259,28 @@ class _CourtSection extends StatelessWidget {
           Obx(() {
             final lineUp = store.courtLineUp(game);
             final assignments = <int, Player>{};
+            final friendButtons = <int, Widget>{};
+            final myUid = IdentityService.instance.cached;
+            final amLocalHost = store.hostedGames.any((g) => g.id == game.id);
             for (var slot = 0; slot < lineUp.length; slot++) {
               final id = lineUp[slot];
               final p = id == null ? null : _playerInGame(game, id, store);
-              if (p != null) assignments[slot] = p;
+              if (p == null) continue;
+              assignments[slot] = p;
+              final isHostSlot = id == game.hostId;
+              final uid = isHostSlot ? game.hostUid : id;
+              final isMe = uid == myUid || (isHostSlot && amLocalHost);
+              if (uid != null && !isMe) {
+                friendButtons[slot] =
+                    FriendButton(uid: uid, name: p.name, compact: true);
+              }
             }
-            final myUid = IdentityService.instance.cached;
-            final amLocalHost = store.hostedGames.any((g) => g.id == game.id);
             final isHost = (game.hostUid != null && game.hostUid == myUid) ||
                 (game.hostUid == null && amLocalHost);
             return CourtDiagram(
               slotAssignments: assignments,
               slotCount: lineUp.length,
+              badges: friendButtons,
               // Only the host can shuffle the line-up — every other viewer
               // gets a read-only diagram.
               onClaimSlot: isHost
@@ -504,7 +517,8 @@ class _PlayersSection extends StatelessWidget {
         rows.add((uid: isHostSlot ? game.hostUid : id, player: p, isHost: isHostSlot, isMe: isMeSlot || (isHostSlot && amLocalHost)));
       }
     }
-    final emptyCount = game.total - rows.length;
+    // Old app versions could save a total smaller than the number of players.
+    final emptyCount = max(0, game.total - rows.length);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
@@ -571,7 +585,11 @@ class _PlayerRow extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text(player.name, style: AppFonts.body(14, color: AppColors.ink, weight: FontWeight.w600)),
+                    Flexible(
+                      child: Text(player.name,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppFonts.body(14, color: AppColors.ink, weight: FontWeight.w600)),
+                    ),
                     if (player.isPro) ...[
                       const SizedBox(width: 5),
                       const VerifiedTick(size: 13),
@@ -608,58 +626,9 @@ class _PlayerRow extends StatelessWidget {
               ],
             ),
           ),
-          if (!isMe && !isHost)
-            Obx(() {
-              final status = store.getFriendStatus(player.id);
-              return _FriendBtn(uid: player.id, status: status, store: store);
-            }),
+          if (!isMe && uid != null) FriendButton(uid: uid!, name: player.name),
           if (!isMe && uid != null) SafetyMenuButton(uid: uid!, name: player.name),
         ],
-      ),
-    );
-  }
-}
-
-class _FriendBtn extends StatelessWidget {
-  const _FriendBtn({required this.uid, required this.status, required this.store});
-  final String uid;
-  final String status;
-  final AppController store;
-
-  @override
-  Widget build(BuildContext context) {
-    if (status == 'friends') {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: AppColors.success.withOpacity(0.12),
-          borderRadius: BorderRadius.circular(kBorderRadiusPill),
-        ),
-        child: Text('Friends', style: AppFonts.body(11, color: AppColors.success, weight: FontWeight.w600)),
-      );
-    }
-    if (status == 'pending_out') {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: AppColors.mist,
-          borderRadius: BorderRadius.circular(kBorderRadiusPill),
-        ),
-        child: Text('Pending', style: AppFonts.body(11, color: AppColors.ink.withOpacity(0.50))),
-      );
-    }
-    return GestureDetector(
-      onTap: () => store.addFriend(uid),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: AppColors.ink,
-          borderRadius: BorderRadius.circular(kBorderRadiusPill),
-        ),
-        child: Text(
-          status == 'pending_in' ? 'Accept' : '+ Add',
-          style: AppFonts.body(11, color: Colors.white, weight: FontWeight.w600),
-        ),
       ),
     );
   }
@@ -760,11 +729,9 @@ class _HostSection extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (!amLocalHost)
-                  Obx(() {
-                    final status = store.getFriendStatus(host.id);
-                    return _FriendBtn(uid: host.id, status: status, store: store);
-                  }),
+                // The snapshot's own id is 'me' for every host.
+                if (!amLocalHost && game.hostUid != null)
+                  FriendButton(uid: game.hostUid!, name: host.name),
               ],
             ),
           ),

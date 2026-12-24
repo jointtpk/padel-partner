@@ -60,10 +60,13 @@ class AppController extends GetxController {
 
   /// Moves a player to [slot], swapping with whoever is there, and shares the
   /// line-up with the other players. Only for the host.
-  void setCourtPosition(Game game, String playerId, int slot) {
+  Future<void> setCourtPosition(Game game, String playerId, int slot) async {
     final positions = movedInLineUp(courtLineUp(game), playerId, slot);
     courtPositions[game.id] = positions;
-    GameSyncService.instance.savePositions(game.id, positions);
+    if (!await GameSyncService.instance.savePositions(game.id, positions)) {
+      _toast("Couldn't save the line-up",
+          "Other players won't see this change. Please try again.");
+    }
   }
 
   void updateCurrentUser({
