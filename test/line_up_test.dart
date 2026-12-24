@@ -3,11 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:padel_partner/app/controllers/app_controller.dart';
 import 'package:padel_partner/core/mock_data.dart';
+import 'package:padel_partner/core/models/friend.dart';
 import 'package:padel_partner/core/models/game.dart';
 import 'package:padel_partner/core/models/line_up.dart';
 import 'package:padel_partner/core/services/state_storage.dart';
 import 'package:padel_partner/core/widgets/avatar_widget.dart';
 import 'package:padel_partner/core/widgets/court_diagram.dart';
+import 'package:padel_partner/core/widgets/friend_button.dart';
 import 'package:padel_partner/screens/detail/detail_screen.dart';
 import 'package:padel_partner/screens/join/join_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -119,6 +121,50 @@ void main() {
       await tester.pumpAndSettle();
       expect(store.courtLineUp(game), [null, 'ali', null, 'me']);
       expect(names(tester), ['Ali Joiner', 'Sana Host']);
+      // There is no database here, and the host is told.
+      expect(find.text("Couldn't save the line-up"), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('players stay where the host put them after a restart', (tester) async {
+      final game = _game(joined: ['ali']);
+      store.hostedGames.add(game); // from the phone, without places
+      store.remoteGames.add(game.copyWith(positions: {'me': 3, 'ali': 2}));
+      await open(tester, game);
+      expect(store.courtLineUp(game), [null, null, 'ali', 'me']);
+      expect(names(tester), ['Ali Joiner', 'Sana Host']);
+    });
+
+    testWidgets('a friend icon on other players, also the host, but not on me', (tester) async {
+      store.friends.add(const FriendEntry(userId: 'ali', status: 'friends'));
+      store.remoteGames.add(_game(joined: ['ali']));
+      await open(tester, _game());
+      expect(onCourt(FriendButton), findsNWidgets(2));
+
+      final add = find.descendant(
+          of: find.byType(CourtDiagram),
+          matching: find.byIcon(Icons.person_add_alt_1_rounded));
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      expect(store.getFriendStatus('host-uid'), 'pending_out');
+      expect(store.getFriendStatus('me'), 'none');
+      expect(add, findsNothing);
+      expect(find.text('Friend request sent to Sana Host.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets("the host's own place has no friend icon, and moving still works",
+        (tester) async {
+      final game = _game(joined: ['ali'], published: false);
+      store.hostedGames.add(game);
+      await open(tester, game);
+      expect(onCourt(FriendButton), findsOneWidget);
+      await tester.tap(onCourt(AvatarWidget).last); // the middle of the avatar
+      await tester.pumpAndSettle();
+      expect(find.text('Assign player to position 2'), findsOneWidget);
+      expect(store.getFriendStatus('ali'), 'none');
     });
 
     test('a game hosted with an older version loads with its players', () async {

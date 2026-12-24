@@ -9,6 +9,7 @@ class CourtDiagram extends StatelessWidget {
     this.slotAssignments = const {},
     this.slotCount = 4,
     this.onClaimSlot,
+    this.badges = const {},
   });
 
   /// slotIndex (0..3) -> Player who has claimed it.
@@ -24,6 +25,10 @@ class CourtDiagram extends StatelessWidget {
   /// Tapped on a slot (filled or empty). When null, slots are not
   /// interactive. Hosts pass a handler that opens the player picker.
   final ValueChanged<int>? onClaimSlot;
+
+  /// Slot index → what to show on the corner of the player there. Beside the
+  /// middle of the avatar, so that tapping the player still moves them.
+  final Map<int, Widget> badges;
 
   static const _positions = [
     Alignment(-0.56, -0.64), // 0: top-left
@@ -49,7 +54,7 @@ class CourtDiagram extends StatelessWidget {
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(14),
-          child: Stack(
+          child: LayoutBuilder(builder: (context, court) => Stack(
             children: [
               CustomPaint(painter: _CourtLinePainter(), size: Size.infinite),
               for (int i = 0; i < slots; i++)
@@ -57,8 +62,19 @@ class CourtDiagram extends StatelessWidget {
                   alignment: _positions[i],
                   child: _slotAt(i),
                 ),
+              for (final MapEntry(key: i, value: badge) in badges.entries)
+                if (i < slots)
+                  Positioned(
+                    // The avatar is 40 wide, and its middle is where the
+                    // alignment puts it.
+                    left: (court.maxWidth + _positions[i].x * (court.maxWidth - 40)) / 2 + 2,
+                    top: (court.maxHeight + _positions[i].y * (court.maxHeight - 40)) / 2 + 2,
+                    width: 38,
+                    height: 38,
+                    child: badge,
+                  ),
             ],
-          ),
+          )),
         ),
       ),
     );

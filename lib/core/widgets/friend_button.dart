@@ -1,0 +1,97 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:get/get.dart';
+
+import '../../app/controllers/app_controller.dart';
+import '../theme/tokens.dart';
+
+/// Adds the player with [uid] as a friend, or accepts them if they asked first.
+/// Shows where things stand once a request is sent. With [compact] it is only
+/// a small round icon, to sit on the corner of an avatar.
+class FriendButton extends StatelessWidget {
+  const FriendButton({
+    super.key,
+    required this.uid,
+    required this.name,
+    this.compact = false,
+  });
+
+  final String uid;
+  final String name;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) => Obx(() {
+        final status = AppController.to.getFriendStatus(uid);
+        final (icon, text, label, back, front) = switch (status) {
+          'friends' => (Icons.check_rounded, 'Friends',
+              'You and $name are friends', AppColors.success, Colors.white),
+          'pending_out' => (Icons.schedule_rounded, 'Pending',
+              'Friend request to $name is waiting', AppColors.mist, AppColors.ink),
+          'pending_in' => (Icons.person_add_alt_1_rounded, 'Accept',
+              "Accept $name's friend request", AppColors.hot, Colors.white),
+          _ => (Icons.person_add_alt_1_rounded, 'Add',
+              'Add $name as a friend', AppColors.ink, Colors.white),
+        };
+        return Semantics(
+          button: true,
+          label: label,
+          excludeSemantics: true,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _tap(status, label),
+            child: compact
+                ? Align(
+                    alignment: Alignment.topLeft,
+                    child: Container(
+                      margin: const EdgeInsets.all(3),
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: back,
+                        border: Border.all(color: Colors.white, width: 1.5),
+                      ),
+                      child: Icon(icon, size: 12, color: front),
+                    ),
+                  )
+                : Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: back,
+                      borderRadius: BorderRadius.circular(kBorderRadiusPill),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(icon, size: 15, color: front),
+                        const SizedBox(width: 5),
+                        Text(text,
+                            style: AppFonts.body(11, color: front, weight: FontWeight.w600)),
+                      ],
+                    ),
+                  ),
+          ),
+        );
+      });
+
+  void _tap(String status, String label) {
+    if (status == 'none' || status == 'pending_in') {
+      HapticFeedback.lightImpact();
+      AppController.to.addFriend(uid);
+    }
+    final message = switch (status) {
+      'none' => 'Friend request sent to $name.',
+      'pending_in' => 'You and $name are friends now.',
+      _ => '$label.',
+    };
+    Get.rawSnackbar(
+      messageText: Text(message, style: AppFonts.body(13, color: AppColors.ink)),
+      backgroundColor: AppColors.ball,
+      borderRadius: 14,
+      margin: const EdgeInsets.all(16),
+      snackPosition: SnackPosition.TOP,
+      duration: const Duration(seconds: 2),
+    );
+  }
+}
