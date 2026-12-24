@@ -35,10 +35,15 @@ class ChatMessage {
     required this.from,
     required this.text,
     required this.t,
+    this.sentAt = 0,
   });
   final String from; // userId or 'me'
   final String text;
   final String t; // display time
+
+  /// When the server received it, in microseconds since the epoch, or 0 while
+  /// it is still being sent.
+  final int sentAt;
   Map<String, dynamic> toMap() => {'from': from, 'text': text, 't': t};
   factory ChatMessage.fromMap(Map<String, dynamic> m) => ChatMessage(
         from: m['from'] ?? '',

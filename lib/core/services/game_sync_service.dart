@@ -385,6 +385,7 @@ class GameSyncService {
             from: from == myUid ? 'me' : from,
             text: (data['text'] as String?) ?? '',
             t: (data['t'] as String?) ?? '',
+            sentAt: (data['createdAt'] as Timestamp?)?.microsecondsSinceEpoch ?? 0,
           ));
         }
         return out;
@@ -454,6 +455,7 @@ class GameSyncService {
             from: from == myUid ? 'me' : from,
             text: (data['text'] as String?) ?? '',
             t: (data['t'] as String?) ?? '',
+            sentAt: (data['createdAt'] as Timestamp?)?.microsecondsSinceEpoch ?? 0,
           ));
         }
         return out;
