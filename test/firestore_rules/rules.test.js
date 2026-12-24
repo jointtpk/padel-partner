@@ -7,8 +7,8 @@ import {
   assertFails, assertSucceeds, initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
-  addDoc, collection, collectionGroup, deleteDoc, deleteField, doc, getDoc,
-  getDocs, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch,
+  addDoc, arrayUnion, collection, collectionGroup, deleteDoc, deleteField, doc, getDoc,
+  getDocs, increment, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 
 const rulesFile = process.env.RULES_FILE ?? '../../firestore.rules';
@@ -121,7 +121,9 @@ describe('app flows keep working', () => {
   test('host reviews and approves a request in one step', async () => {
     await assertSucceeds(getDocs(query(collection(host, 'games/g_1/requests'), where('status', '==', 'pending'))));
     const b = writeBatch(host);
-    b.update(doc(host, 'games/g_1'), { playerIds: ['me', JOINER, OTHER], spots: 1 });
+    b.update(doc(host, 'games/g_1'), {
+      playerIds: arrayUnion(OTHER), spots: increment(-1), [`playerSnapshots.${OTHER}`]: player, hostSnapshot: player,
+    });
     b.update(doc(host, `games/g_1/requests/${OTHER}`), { status: 'approved' });
     await assertSucceeds(b.commit());
     await assertSucceeds(getDoc(doc(other, `games/g_1/requests/${OTHER}`)));

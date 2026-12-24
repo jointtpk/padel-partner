@@ -83,13 +83,15 @@ export async function createGame({ db, now }, uid, input) {
   });
 }
 
+/** Asks to join a game, or joins it at once if the host turned on auto-approve.
+ *  Returns the request's status: 'pending' or 'approved'. */
 export async function requestToJoin({ db, now }, uid, { gameId, note = '' }) {
   if (!isId(gameId)) fail('invalid-argument', 'Invalid game id.');
   text(note, 1000, 'note');
   const gameRef = db.doc(`games/${gameId}`);
   const requestRef = gameRef.collection('requests').doc(uid);
   const usage = usageRef(db, uid, now);
-  await db.runTransaction(async (tx) => {
+  return db.runTransaction(async (tx) => {
     const [game, request, profile, entitlement, used, stats] = await tx.getAll(
       gameRef, requestRef, db.doc(`users/${uid}`), db.doc(`entitlements/${uid}`), usage,
       db.doc(`stats/${uid}`));
@@ -98,8 +100,12 @@ export async function requestToJoin({ db, now }, uid, { gameId, note = '' }) {
     if (g.hostUid === uid || g.playerIds.includes(uid)) {
       fail('failed-precondition', "You're already in this game.");
     }
-    if (request.data()?.status === 'pending') return;
+    if (request.data()?.status === 'pending') return 'pending';
     if (!(g.spots > 0)) fail('failed-precondition', 'This game is full.');
+    const joinsNow = g.autoApprove === true;
+    if (joinsNow && g.startsAt <= now.getTime()) {
+      fail('failed-precondition', 'This game has already started.');
+    }
 
     const plan = planOf(entitlement.data(), now);
     const joins = used.data()?.joins ?? [];
@@ -110,14 +116,18 @@ export async function requestToJoin({ db, now }, uid, { gameId, note = '' }) {
       const active = past.filter((d) => ['pending', 'approved'].includes(d.data()?.status));
       enforceLimit('join', active.length, plan);
     }
-    tx.set(requestRef, {
-      userId: uid,
-      playerSnapshot: publicSnapshot(profile.data(), plan, stats.data()),
-      note,
-      status: 'pending',
-      createdAt: now,
-    });
+    const playerSnapshot = publicSnapshot(profile.data(), plan, stats.data());
+    const status = joinsNow ? 'approved' : 'pending';
+    tx.set(requestRef, { userId: uid, playerSnapshot, note, status, createdAt: now });
+    if (joinsNow) {
+      tx.update(gameRef, {
+        playerIds: [...g.playerIds, uid],
+        spots: g.spots - 1,
+        playerSnapshots: { ...g.playerSnapshots, [uid]: playerSnapshot },
+      });
+    }
     if (!joins.includes(gameId)) tx.set(usage, { joins: [...joins, gameId] }, { merge: true });
+    return status;
   });
 }
 

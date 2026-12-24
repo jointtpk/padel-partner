@@ -82,11 +82,14 @@ class GameSyncService {
   Future<void> createGame(Game game) =>
       BackendService.instance.call('createGame', {'game': game.toMap()});
 
-  /// Saves changes to a game the signed-in player hosts.
+  /// Saves changes to a game the signed-in player hosts. Leaves out who is in,
+  /// because players can join on their own while the host is editing.
   Future<bool> updateGame(Game game) async {
     if (!_enabled) return false;
     try {
-      await _firestore!.collection('games').doc(game.id).update(game.toMap());
+      await _firestore!.collection('games').doc(game.id).update(game.toMap()
+        ..remove('playerIds')
+        ..remove('playerSnapshots'));
       return true;
     } catch (e) {
       debugPrint('GameSyncService.updateGame error: $e');
@@ -110,14 +113,22 @@ class GameSyncService {
     }
   }
 
-  /// Saves [game] with [uid] added to its line-up and approves their request
-  /// in one step, so they can open the chat as soon as they're told.
+  /// Adds [uid] to the line-up of [game], which already includes them here, and
+  /// approves their request in one step, so they can open the chat as soon as
+  /// they're told. Keeps anyone who joined in the meantime.
   Future<bool> approveRequest(Game game, String uid) async {
     if (!_enabled) return false;
     try {
       final ref = _firestore!.collection('games').doc(game.id);
       final batch = _firestore!.batch()
-        ..update(ref, game.toMap())
+        ..update(ref, {
+          'playerIds': FieldValue.arrayUnion([uid]),
+          'spots': FieldValue.increment(-1),
+          if (game.playerSnapshots[uid] != null)
+            'playerSnapshots.$uid':
+                game.playerSnapshots[uid]!.toPublicMap(),
+          'hostSnapshot': game.hostSnapshot?.toPublicMap(),
+        })
         ..update(ref.collection('requests').doc(uid), {'status': 'approved'});
       await batch.commit();
       return true;
@@ -238,11 +249,14 @@ class GameSyncService {
   }
 
   /// Asks to join a game through the server, which applies the free limit and
-  /// adds the player's saved profile for the host to see.
+  /// adds the player's saved profile for the host to see. Returns true if the
+  /// player is in already, because the host turned on auto-approve.
   /// Throws [BackendException] if refused.
-  Future<void> requestJoin({required String gameId, String note = ''}) =>
-      BackendService.instance
-          .call('requestToJoin', {'gameId': gameId, 'note': note});
+  Future<bool> requestJoin({required String gameId, String note = ''}) async {
+    final result = await BackendService.instance
+        .call('requestToJoin', {'gameId': gameId, 'note': note});
+    return result['status'] == 'approved';
+  }
 
   /// Stream of pending requests for [gameId]. The host subscribes to this
   /// for each game they've hosted; emissions get merged into AppController's

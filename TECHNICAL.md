@@ -231,6 +231,10 @@ return kRemotePlayers[uid]                  (populated by listeners)
 
 `lineUpOf(game)` (`core/models/line_up.dart`) gives everyone in `playerIds` a place, so the host and approved players show on every phone without any extra data. When the host moves someone, `setCourtPosition` saves the arrangement to `games/{id}.positions` (player id → 0..3) in a write of its own. If the live database rules don't allow `positions` yet, only that write is refused, and other phones keep showing the joining order.
 
+### Auto-approve
+
+If the host turned it on, `requestToJoin` on the server adds the player to `playerIds`, `playerSnapshots` and `spots` itself and answers `{status: 'approved'}`. The host's phone picks them up in `syncHostedLineUps`. Because players can join without that phone, `updateGame` never sends who is in, and `approveRequest` adds one player instead of replacing the list.
+
 ### Host approves
 
 ```

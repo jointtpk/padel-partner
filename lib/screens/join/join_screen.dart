@@ -6,8 +6,10 @@ import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
 import '../../core/models/game.dart';
 import '../../core/models/player.dart';
+import '../../core/services/identity_service.dart';
 import '../../core/widgets/avatar_widget.dart';
 import '../../core/widgets/chip_widget.dart';
+import '../../core/widgets/game_card.dart' show lineUpPlayer;
 import '../../app/routes.dart' show Routes;
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
@@ -181,7 +183,15 @@ class _MatchTicket extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final players = game.playerIds.map(playerById).whereType<Player>().toList();
+    // [game] is from before I joined, so I'm added last.
+    final others = game.playerIds
+        .where((id) => id != IdentityService.instance.cached)
+        .map((id) => lineUpPlayer(game, id))
+        .whereType<Player>();
+    final players = [
+      ...others.map((p) => (player: p, isMe: false)),
+      (player: kMe, isMe: true),
+    ];
 
     return Container(
       decoration: BoxDecoration(
@@ -268,16 +278,16 @@ class _MatchTicket extends StatelessWidget {
                       padding: const EdgeInsets.only(right: 8),
                       child: Column(
                         children: [
-                          AvatarWidget(player: p, size: 44, ring: p.id == kMe.id),
+                          AvatarWidget(player: p.player, size: 44, ring: p.isMe),
                           const SizedBox(height: 4),
                           Text(
-                            p.id == kMe.id ? 'You' : p.name.split(' ').first,
+                            p.isMe ? 'You' : p.player.name.split(' ').first,
                             style: AppFonts.mono(9, color: AppColors.ink.withOpacity(0.55)),
                           ),
                         ],
                       ),
                     )),
-                    ...List.generate(game.spots, (i) => Padding(
+                    ...List.generate(math.max(0, game.total - players.length), (i) => Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: Column(
                         children: [
