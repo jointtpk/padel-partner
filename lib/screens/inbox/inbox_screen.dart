@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import '../../core/widgets/ball_widget.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
+import '../../core/widgets/count_badge.dart';
 import '../../core/widgets/floating_nav.dart';
 import '../../app/controllers/app_controller.dart';
 import '../../app/routes.dart' show Routes;
@@ -155,6 +156,7 @@ class _GameChatsTab extends StatelessWidget {
             subtitle: game != null ? '${game.area} · ${game.when}' : gameId,
             lastMessage: last?.text,
             lastTime: last?.t,
+            unread: store.unreadInGame(gameId),
             isHosting: store.bookings.any((b) => b.gameId == gameId && b.status == 'hosting'),
           );
         },
@@ -171,6 +173,7 @@ class _GameChatRow extends StatelessWidget {
     required this.lastMessage,
     required this.lastTime,
     required this.isHosting,
+    required this.unread,
   });
 
   final String gameId;
@@ -179,6 +182,7 @@ class _GameChatRow extends StatelessWidget {
   final String? lastMessage;
   final String? lastTime;
   final bool isHosting;
+  final int unread;
 
   @override
   Widget build(BuildContext context) {
@@ -241,6 +245,10 @@ class _GameChatRow extends StatelessWidget {
                 ],
               ),
             ),
+            if (unread > 0) ...[
+              const SizedBox(width: 8),
+              CountBadge(unread),
+            ],
             if (isHosting) ...[
               const SizedBox(width: 8),
               Container(
@@ -297,6 +305,7 @@ class _FriendChatsTab extends StatelessWidget {
             initials: player?.initials ?? '??',
             lastMessage: last != null ? (isMe ? 'You: ${last.text}' : last.text) : null,
             lastTime: last?.t,
+            unread: store.unreadFromFriend(uid),
           );
         },
       );
@@ -313,6 +322,7 @@ class _FriendChatRow extends StatelessWidget {
     required this.initials,
     required this.lastMessage,
     required this.lastTime,
+    required this.unread,
   });
 
   final String uid;
@@ -322,6 +332,7 @@ class _FriendChatRow extends StatelessWidget {
   final String initials;
   final String? lastMessage;
   final String? lastTime;
+  final int unread;
 
   @override
   Widget build(BuildContext context) {
@@ -379,6 +390,10 @@ class _FriendChatRow extends StatelessWidget {
                 ],
               ),
             ),
+            if (unread > 0) ...[
+              const SizedBox(width: 8),
+              CountBadge(unread),
+            ],
           ],
         ),
       ),

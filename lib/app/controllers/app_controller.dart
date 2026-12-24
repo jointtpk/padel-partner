@@ -9,7 +9,10 @@ import '../../core/models/game.dart';
 import '../../core/models/line_up.dart';
 import '../../core/models/player.dart';
 import '../../core/mock_data.dart';
+import '../../core/open_alert.dart';
+import '../../core/services/alert_service.dart';
 import '../../core/services/plan_service.dart';
+import '../../core/services/push_service.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/backend_service.dart';
 import '../../core/services/deep_link_service.dart';
@@ -19,6 +22,7 @@ import '../../core/services/safety_service.dart';
 import '../../core/services/state_storage.dart';
 import '../../core/services/user_storage.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/alert_banner.dart';
 import '../../core/widgets/plan_limit_sheet.dart';
 import '../routes.dart';
 
@@ -104,6 +108,7 @@ class AppController extends GetxController {
     await UserStorage.save(profile);
     kMe = profile;
     currentUser.value = profile;
+    _startFriendReads();
     bootstrapPerAccountStreams();
     await _restoreGames();
     Get.offAllNamed(Routes.home);
@@ -157,6 +162,8 @@ class AppController extends GetxController {
     friendChats.clear();
     hostedGames.clear();
     courtPositions.clear();
+    AlertService.instance.stop();
+    await PushService.instance.stop();
     // Last, so nothing above is still listening without a sign-in.
     await AuthService.instance.signOut();
     currentUser.value = const Player(
@@ -314,6 +321,7 @@ class AppController extends GetxController {
         _readGameChats[entry.key] = entry.value;
       }
     }
+    _startFriendReads();
     final games = await StateStorage.loadHostedGames();
     if (games.isNotEmpty) {
       hostedGames.addAll(games);
@@ -381,26 +389,19 @@ class AppController extends GetxController {
     }
   }
 
-  /// React to the host's decision on this device's join request.
+  /// React to the host's decision on this device's join request. The player
+  /// hears about it from [AlertService].
   void _onMyRequestStatusChanged(String gameId, String? status) {
     if (status == 'approved') {
       final idx = bookings.indexWhere((b) => b.gameId == gameId);
       if (idx >= 0 && bookings[idx].status == 'pending') {
         bookings[idx] = bookings[idx].copyWith(status: 'confirmed');
-        _toast(
-          "You're in!",
-          'The host approved your request.',
-        );
       }
     } else if (status == 'declined') {
       final idx = bookings.indexWhere((b) => b.gameId == gameId);
       if (idx >= 0 && bookings[idx].status == 'pending') {
         bookings.removeAt(idx);
         PlanService.instance.forgetJoin(gameId);
-        _toast(
-          'Request declined',
-          'The host couldn\'t fit you in this time.',
-        );
       }
     }
   }
@@ -607,6 +608,8 @@ class AppController extends GetxController {
     final uid = IdentityService.instance.cached;
     if (uid == null) return;
     PlanService.instance.start(uid);
+    AlertService.instance.start(uid);
+    PushService.instance.start(uid);
     _ensureGamesSub();
     _ensureFriendsSub();
     _gamesPlayedSub ??= GameSyncService.instance.watchGamesPlayed(uid).listen(
@@ -760,29 +763,61 @@ class AppController extends GetxController {
   final _gameChatSubs = <String, StreamSubscription>{};
   final _dmChatSubs = <String, StreamSubscription>{};
 
-  /// How far each game chat has been read on this device: gameId → `sentAt`
-  /// of the newest message seen.
+  /// The game or player whose chat is on screen.
+  String? openChat;
+
+  /// How far each chat has been read on this device: gameId, or 'dm:' and the
+  /// friend's uid → `sentAt` of the newest message seen.
   final _readGameChats = <String, int>{}.obs;
 
   /// Messages from other players, in any game chat, that haven't been seen.
   int get unreadGameMessages {
-    var count = 0;
-    for (final chat in gameChats.entries) {
-      final readUpTo = _readGameChats[chat.key] ?? 0;
-      count += chat.value
-          .where((m) => m.from != 'me' && m.sentAt > readUpTo)
-          .length;
-    }
-    return count;
+    return gameChats.keys.fold(0, (sum, id) => sum + unreadInGame(id));
   }
 
+  /// Under this key in [_readGameChats]: when this device started counting
+  /// unread direct messages. Older ones were never counted, so they are not
+  /// suddenly new.
+  static const _friendReadsSince = 'dm';
+
+  void _startFriendReads() => _readGameChats.putIfAbsent(_friendReadsSince, () {
+        final now = DateTime.now().microsecondsSinceEpoch;
+        StateStorage.saveReadGameChats(
+            {..._readGameChats, _friendReadsSince: now});
+        return now;
+      });
+
+  int unreadInGame(String gameId) =>
+      _unread(gameChats[gameId], _readGameChats[gameId] ?? 0);
+
+  int unreadFromFriend(String uid) {
+    final since = _readGameChats[_friendReadsSince];
+    return since == null
+        ? 0
+        : _unread(friendChats[uid], _readGameChats['dm:$uid'] ?? since);
+  }
+
+  static int _unread(List<ChatMessage>? chat, int readUpTo) =>
+      (chat ?? const [])
+          .where((m) => m.from != 'me' && m.sentAt > readUpTo)
+          .length;
+
+  /// Everything unread in the inbox.
+  int get unreadMessages => friendChats.keys
+      .fold(unreadGameMessages, (sum, uid) => sum + unreadFromFriend(uid));
+
   /// Records that everything now in [gameId]'s chat has been seen.
-  void markGameChatRead(String gameId) {
-    final readUpTo = _readGameChats[gameId] ?? 0;
-    final newest = (gameChats[gameId] ?? const <ChatMessage>[])
+  void markGameChatRead(String gameId) =>
+      _markRead(gameId, gameChats[gameId]);
+
+  void markFriendChatRead(String uid) => _markRead('dm:$uid', friendChats[uid]);
+
+  void _markRead(String key, List<ChatMessage>? chat) {
+    final readUpTo = _readGameChats[key] ?? 0;
+    final newest = (chat ?? const <ChatMessage>[])
         .fold(readUpTo, (at, m) => m.sentAt > at ? m.sentAt : at);
     if (newest == readUpTo) return;
-    _readGameChats[gameId] = newest;
+    _readGameChats[key] = newest;
     StateStorage.saveReadGameChats(Map.of(_readGameChats));
   }
 
@@ -843,12 +878,22 @@ class AppController extends GetxController {
     if (_gameChatSubs.containsKey(gameId)) return;
     final myUid = IdentityService.instance.cached;
     if (myUid == null) return;
+    var loaded = false;
     _gameChatSubs[gameId] = GameSyncService.instance
         .streamGameMessages(gameId: gameId, myUid: myUid)
         .listen((msgs) {
-      gameChats[gameId] =
+      final before = loaded ? gameChats[gameId] : null;
+      loaded = true;
+      final now =
           msgs.where((m) => !SafetyService.instance.isBlocked(m.from)).toList();
+      gameChats[gameId] = now;
       gameChats.refresh();
+      final club = [...hostedGames, ...remoteGames]
+              .firstWhereOrNull((g) => g.id == gameId)
+              ?.club ??
+          'Game chat';
+      showNewMessage(gameId, club, before, now,
+          onTap: () => openGameChat(gameId, club), nameSender: true);
     }, onError: (e) => debugPrint('AppController game chat sub error: $e'));
   }
 
@@ -856,14 +901,40 @@ class AppController extends GetxController {
     if (_dmChatSubs.containsKey(friendUid)) return;
     final myUid = IdentityService.instance.cached;
     if (myUid == null) return;
+    var loaded = false;
     final convoId = GameSyncService.dmConversationId(myUid, friendUid);
     _dmChatSubs[friendUid] = GameSyncService.instance
         .streamDmMessages(conversationId: convoId, myUid: myUid)
         .listen((msgs) {
       if (SafetyService.instance.isBlocked(friendUid)) return;
+      final before = loaded ? friendChats[friendUid] : null;
+      loaded = true;
       friendChats[friendUid] = msgs;
       friendChats.refresh();
+      final name = playerById(friendUid)?.name ?? 'New message';
+      showNewMessage(friendUid, name, before, msgs,
+          onTap: () => openFriendChat(friendUid, name));
     }, onError: (e) => debugPrint('AppController dm chat sub error: $e'));
+  }
+
+  /// Shows a banner if [now] has a message from someone else that wasn't there
+  /// [before], unless that chat is on screen. Nothing is new when the chat has
+  /// only just loaded, which is when [before] is null.
+  @visibleForTesting
+  void showNewMessage(String chatId, String title, List<ChatMessage>? before,
+      List<ChatMessage> now,
+      {required VoidCallback onTap, bool nameSender = false}) {
+    if (before == null || openChat == chatId) return;
+    final seen = before.fold(0, (at, m) => m.sentAt > at ? m.sentAt : at);
+    final m =
+        now.where((m) => m.from != 'me' && m.sentAt > seen).lastOrNull;
+    if (m == null ||
+        !isRecent(DateTime.fromMicrosecondsSinceEpoch(m.sentAt))) {
+      return;
+    }
+    final sender = nameSender ? playerById(m.from)?.name : null;
+    showAlertBanner(
+        title, sender == null ? m.text : '$sender: ${m.text}', onTap);
   }
 
   /// Public helper for screens to bootstrap chat sync — `ChatScreen`

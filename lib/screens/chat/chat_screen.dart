@@ -44,22 +44,28 @@ class _ChatScreenState extends State<ChatScreen> {
     _type  = _args['type'] as String? ?? 'game';
     _id    = (_args['gameId'] ?? _args['userId'] ?? '') as String;
     _title = _args['title'] as String? ?? '';
+    _store.openChat = _id;
     // Subscribe to Firestore for this thread so messages from other
     // devices arrive live. Idempotent — safe to call repeatedly.
     if (_type == 'game') {
       _store.ensureChatSubscribed(gameId: _id);
-      // Messages already here are read now, and new ones as they arrive.
-      // After the frame, because the home badge can't rebuild during a build.
-      WidgetsBinding.instance
-          .addPostFrameCallback((_) => _store.markGameChatRead(_id));
-      _markRead = ever(_store.gameChats, (_) => _store.markGameChatRead(_id));
+      _markRead = ever(_store.gameChats, (_) => _markSeen());
     } else {
       _store.ensureChatSubscribed(friendUid: _id);
+      _markRead = ever(_store.friendChats, (_) => _markSeen());
     }
+    // Messages already here are read now, and new ones as they arrive.
+    // After the frame, because the home badge can't rebuild during a build.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _markSeen());
   }
+
+  void _markSeen() => _type == 'game'
+      ? _store.markGameChatRead(_id)
+      : _store.markFriendChatRead(_id);
 
   @override
   void dispose() {
+    if (_store.openChat == _id) _store.openChat = null;
     _markRead?.dispose();
     _inputCtrl.dispose();
     _scrollCtrl.dispose();

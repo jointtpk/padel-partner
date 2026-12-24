@@ -25,7 +25,7 @@ Items are loosely ordered by impact. Anything blocking real users sits at the to
 
 - [ ] **Inbox is barebones** — needs unread counts per thread, last-message preview, sort by recency.
 - [ ] **Nav badges** — Messages tab in floating nav doesn't show unread counts (the count is computed but capped at 9 and not always wired through).
-- [ ] **Push notifications** — Firebase Cloud Messaging not integrated. Users only see new requests / messages while the app is foregrounded.
+- [ ] **Take notifications live** — push and the alerts list are built. Steps in [functions/README.md](functions/README.md#turning-on-notifications).
 - [ ] **Browse filters** — level, vibe, area, time-of-day, price filters exist visually but several aren't wired to the feed.
 - [ ] **Map view of open courts** — currently only list. Browse already pulls geo coords for some games; render a map tab.
 - [ ] **Skill-level matching** — host can pick a level requirement, but join requests aren't filtered by it. Add a soft warning when a requester's level is far off.

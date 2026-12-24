@@ -56,6 +56,8 @@ const entry = (status, otherUid, over = {}) => ({
 
 const as = (uid, provider = 'custom') =>
   env.authenticatedContext(uid, { firebase: { sign_in_provider: provider } }).firestore();
+/** Writes past the rules, as the server does. */
+const seed = (path, data) => env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), path), data));
 
 before(async () => {
   env = await initializeTestEnvironment({
@@ -319,7 +321,6 @@ describe('tournaments', () => {
     id: 'k1_0', a: 't1', b: 't2', court: 1, startsAt: new Date(), points: 'ab', live: true, result: null, ...over,
   });
   const M = 'tournaments/open/matches/k1_0';
-  const seed = (path, data) => env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), path), data));
   beforeEach(async () => {
     await seed('tournaments/open', tournament());
     await seed('tournaments/invite', tournament({ registration: 'invite' }));

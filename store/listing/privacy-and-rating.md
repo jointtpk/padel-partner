@@ -27,6 +27,21 @@ Checked on 23 December 2026 against `claude/project-thread-5u72th` (9fd188f). Th
 - After deletion, a hashed email with the trial's end date, and hashed purchase ids with their dates, are kept. The privacy policy and deletion page on that branch say so and must go live with it.
 - Reviewer notes must say 6-digit code and include the reviewer login.
 
+## When notifications go live
+
+Checked on 24 December 2026 against the notifications branch.
+
+| New data | Where it goes | Why |
+|---|---|---|
+| Push token and phone type (iPhone or Android), if the player allows notifications | Firebase | Sending notifications |
+| Blocked players' account ids, stored with that token. They used to stay on the phone | Firebase | A blocked player must not cause a notification |
+| Alerts (title, text, who and which game), deleted after about 30 days | Firebase | The alerts list |
+| Player names, game details and the first 150 characters of a message, inside notifications | Firebase Cloud Messaging, and Apple on iPhone | Showing them |
+
+- **App Store and Google Play answers:** no new data types. Device ID, User IDs, messages and other user content are already declared for app functionality and linked to the user.
+- **Privacy policy and deletion page:** both change on that branch and must go live before or with the app version.
+- Signing out removes the token. Deleting the account removes the tokens, the alerts and other players' alerts about that person.
+
 ## Google Play: Data safety
 
 - Does the app collect or share user data? **Yes**

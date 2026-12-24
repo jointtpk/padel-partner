@@ -100,6 +100,9 @@ class DeepLinkService {
     }
   }
 
+  /// Opens the game with this id, or says that it's gone.
+  Future<void> openGame(String gameId) => _handleByIdLookup(gameId);
+
   Future<void> _handleByIdLookup(String gameId) async {
     if (!isValidGameId(gameId)) return;
     if (IdentityService.instance.cached == null) {

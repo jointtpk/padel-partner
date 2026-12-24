@@ -11,6 +11,7 @@ import '../screens/requests/requests_screen.dart';
 import '../screens/join/join_screen.dart';
 import '../screens/inbox/inbox_screen.dart';
 import '../screens/chat/chat_screen.dart';
+import '../screens/alerts/alerts_screen.dart';
 import '../screens/friends/friends_screen.dart';
 import '../screens/profile/profile_screen.dart';
 import '../screens/edit_profile/edit_profile_screen.dart';
@@ -36,6 +37,7 @@ class AppPages {
     GetPage(name: Routes.join,         page: () => const JoinScreen()),
     GetPage(name: Routes.inbox,        page: () => const InboxScreen()),
     GetPage(name: Routes.chat,         page: () => const ChatScreen()),
+    GetPage(name: Routes.alerts,       page: () => const AlertsScreen()),
     GetPage(name: Routes.friends,      page: () => const FriendsScreen()),
     GetPage(name: Routes.profile,      page: () => const ProfileScreen()),
     GetPage(name: Routes.editProfile,  page: () => const EditProfileScreen()),
