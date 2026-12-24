@@ -66,9 +66,12 @@ class AvatarWidget extends StatelessWidget {
 }
 
 class EmptySlotWidget extends StatelessWidget {
-  const EmptySlotWidget({super.key, this.size = 36});
+  const EmptySlotWidget({super.key, this.size = 36, this.tappable = true});
 
   final double size;
+
+  /// Whether to show a plus, which invites a tap.
+  final bool tappable;
 
   @override
   Widget build(BuildContext context) {
@@ -81,14 +84,17 @@ class EmptySlotWidget extends StatelessWidget {
         border: Border.all(color: AppColors.ball, width: 2, style: BorderStyle.solid),
       ),
       child: Center(
-        child: Text(
-          '+',
-          style: TextStyle(
-            color: AppColors.ball,
-            fontSize: size * 0.5,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        child: tappable
+            ? Text(
+                '+',
+                style: TextStyle(
+                  color: AppColors.ball,
+                  fontSize: size * 0.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              )
+            : Icon(Icons.person_outline_rounded,
+                color: AppColors.ball, size: size * 0.5),
       ),
     );
   }

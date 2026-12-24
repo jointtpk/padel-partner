@@ -443,7 +443,7 @@ test('deleting an account removes its data, and the trial does not restart', asy
   await createGame(ctx, uid, game('mine'));
   await createGame(ctx, friend, game('theirs'));
   await requestToJoin(ctx, uid, { gameId: 'theirs' });
-  await db.doc('games/theirs').update({ playerIds: ['me', uid], spots: 2, playerSnapshots: { [uid]: profile('gone') } });
+  await db.doc('games/theirs').update({ playerIds: ['me', uid], spots: 2, playerSnapshots: { [uid]: profile('gone') }, positions: { me: 1, [uid]: 0 } });
   await db.collection('games/mine/messages').add({ fromUid: friend, text: 'x' });
   await db.collection('games/theirs/messages').add({ fromUid: uid, text: 'x' });
   await startChat(ctx, uid, { otherUid: friend });
@@ -458,7 +458,7 @@ test('deleting an account removes its data, and the trial does not restart', asy
   assert.equal((await db.doc('games/mine').get()).exists, false);
   assert.equal(await count('games/mine/messages'), 0);
   const g = (await db.doc('games/theirs').get()).data();
-  assert.deepEqual([g.playerIds, g.spots, g.playerSnapshots], [['me'], 3, {}]);
+  assert.deepEqual([g.playerIds, g.spots, g.playerSnapshots, g.positions], [['me'], 3, {}, { me: 1 }]);
   for (const path of ['games/theirs/requests', 'games/theirs/messages', `users/${friend}/friends`, `users/${uid}/usage`]) {
     assert.equal(await count(path), 0, path);
   }

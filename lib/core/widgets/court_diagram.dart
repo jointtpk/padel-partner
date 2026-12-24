@@ -81,7 +81,7 @@ class CourtDiagram extends StatelessWidget {
         child: const EmptySlotWidget(size: 40),
       );
     }
-    return const EmptySlotWidget(size: 40);
+    return const EmptySlotWidget(size: 40, tappable: false);
   }
 }
 

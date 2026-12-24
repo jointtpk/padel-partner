@@ -81,7 +81,8 @@ service cloud.firestore {
             'club', 'area', 'when', 'time', 'duration', 'level', 'levelKey',
             'price', 'spots', 'total', 'playerIds', 'vibe', 'court', 'weather',
             'hot', 'totalCost', 'address', 'pinLat', 'pinLng', 'mapLink',
-            'autoApprove', 'hostSnapshot', 'playerSnapshots', 'startsAt'])
+            'autoApprove', 'hostSnapshot', 'playerSnapshots', 'startsAt',
+            'positions'])
           && validStart(d)
           && isText(d.club, 200) && isText(d.area, 200) && isText(d.court, 200)
           && isText(d.when, 200) && isText(d.time, 200) && isText(d.vibe, 200)
@@ -90,6 +91,8 @@ service cloud.firestore {
           && d.spots is int && d.spots >= 0 && d.spots < d.total
           && d.playerIds is list && d.playerIds.size() <= 4
           && d.playerSnapshots is map && d.playerSnapshots.size() <= 4
+          && d.get('positions', {}) is map && d.get('positions', {}).size() <= 4
+          && d.get('positions', {}).values().hasOnly([0, 1, 2, 3])
           && validSnapshot(d.hostSnapshot);
       }
 

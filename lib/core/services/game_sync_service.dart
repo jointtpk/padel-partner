@@ -94,6 +94,22 @@ class GameSyncService {
     }
   }
 
+  /// Shares where the host placed each player. Kept apart from [updateGame] so
+  /// that database rules which don't know the field yet refuse only this.
+  Future<bool> savePositions(String gameId, Map<String, int> positions) async {
+    if (!_enabled) return false;
+    try {
+      await _firestore!
+          .collection('games')
+          .doc(gameId)
+          .update({'positions': positions});
+      return true;
+    } catch (e) {
+      debugPrint('GameSyncService.savePositions error: $e');
+      return false;
+    }
+  }
+
   /// Saves [game] with [uid] added to its line-up and approves their request
   /// in one step, so they can open the chat as soon as they're told.
   Future<bool> approveRequest(Game game, String uid) async {

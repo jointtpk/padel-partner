@@ -1,6 +1,7 @@
 // Security regression tests for firestore.rules. Run with `npm test`.
 // RULES_FILE=<path> runs the same suite against another version of the rules.
 import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import {
   assertFails, assertSucceeds, initializeTestEnvironment,
@@ -96,6 +97,20 @@ describe('app flows keep working', () => {
     await assertSucceeds(getDocs(query(collection(other, 'games'), orderBy('createdAt', 'desc'))));
     await assertSucceeds(updateDoc(doc(host, 'games/g_1'), { club: 'New club', mapLink: 'https://maps.google.com' }));
     await assertSucceeds(deleteDoc(doc(host, 'games/g_1')));
+  });
+  test('only the host arranges the line-up, and everyone in the app sees it', async () => {
+    const positions = { me: 1, [JOINER]: 0 };
+    await assertSucceeds(updateDoc(doc(host, 'games/g_1'), { positions }));
+    const seen = await assertSucceeds(getDoc(doc(other, 'games/g_1')));
+    assert.deepEqual(seen.data().positions, positions);
+    for (const db of [joiner, other, anon, guest]) {
+      await assertFails(updateDoc(doc(db, 'games/g_1'), { positions: { me: 2 } }));
+    }
+    for (const bad of ['x', { me: 4 }, { me: 'x' }, { me: 0, a: 1, b: 2, c: 3, d: 3 }]) {
+      await assertFails(updateDoc(doc(host, 'games/g_1'), { positions: bad }));
+    }
+    // Other changes still go through once a line-up is saved.
+    await assertSucceeds(updateDoc(doc(host, 'games/g_1'), { club: 'New club' }));
   });
   test('sharing by link: a player who is not the host opens the game by its id, but cannot publish over it', async () => {
     const shared = await assertSucceeds(getDoc(doc(other, 'games/g_1')));

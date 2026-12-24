@@ -1,0 +1,133 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:padel_partner/app/controllers/app_controller.dart';
+import 'package:padel_partner/core/mock_data.dart';
+import 'package:padel_partner/core/models/game.dart';
+import 'package:padel_partner/core/models/line_up.dart';
+import 'package:padel_partner/core/widgets/avatar_widget.dart';
+import 'package:padel_partner/core/widgets/court_diagram.dart';
+import 'package:padel_partner/screens/detail/detail_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+final _host = kMe.copyWith(name: 'Sana Host', initials: 'SH');
+final _ali = kMe.copyWith(name: 'Ali Joiner', initials: 'AJ');
+
+Game _game({List<String> joined = const [], bool published = true}) => Game(
+      id: 'g_1', club: 'Saturday morning Padel', area: 'PECHS',
+      when: 'Saturday', time: '6:30 AM', duration: '90 min', level: 'Rookie',
+      levelKey: 'rookie', price: 1013, spots: 3 - joined.length, total: 4,
+      hostId: 'me', playerIds: ['me', ...joined], vibe: 'Social',
+      court: 'Tapmad · Outdoor', weather: '—', hostSnapshot: _host,
+      hostUid: published ? 'host-uid' : null,
+      startsAt: DateTime.now().add(const Duration(days: 2)).millisecondsSinceEpoch,
+      playerSnapshots: {for (final id in joined) id: _ali},
+    );
+
+void main() {
+  group('places on the court', () {
+    test('everyone in the game has one before the host arranges anything', () {
+      expect(lineUpOf(_game()), ['me', null, null, null]);
+      expect(lineUpOf(_game(joined: ['ali'])), ['me', 'ali', null, null]);
+    });
+
+    test("follow the host's arrangement, with newcomers in the open places", () {
+      final game = _game(joined: ['ali', 'bo']);
+      expect(lineUpOf(game, {'me': 3, 'ali': 0}), ['ali', 'bo', null, 'me']);
+    });
+
+    test('ignore places that are taken, off the court or of someone who left', () {
+      final game = _game(joined: ['ali']);
+      expect(lineUpOf(game, {'gone': 0, 'me': 9, 'ali': -1}), ['me', 'ali', null, null]);
+      expect(lineUpOf(game, {'me': 2, 'ali': 2}), ['ali', null, 'me', null]);
+    });
+
+    test('moving a player swaps with whoever is there', () {
+      expect(movedInLineUp(['me', 'ali', null, null], 'me', 1), {'ali': 0, 'me': 1});
+      expect(movedInLineUp(['me', 'ali', null, null], 'me', 3), {'ali': 1, 'me': 3});
+    });
+
+    test('arrive with the game, but are not sent when the game is saved', () {
+      final game = Game.fromMap({..._game().toMap(), 'positions': {'me': 2, 'x': 'bad'}});
+      expect(game.positions, {'me': 2});
+      expect(game.toMap(), isNot(contains('positions')));
+    });
+  });
+
+  group('game page', () {
+    late AppController store;
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      store = Get.put(AppController());
+    });
+    tearDown(Get.reset);
+
+    Future<void> open(WidgetTester tester, Game game) async {
+      tester.view.physicalSize = const Size(1179, 2556);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      // The test font is much wider than the app's.
+      tester.platformDispatcher.textScaleFactorTestValue = 0.5;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await tester.pumpWidget(GetMaterialApp(
+        home: const SizedBox(),
+        getPages: [GetPage(name: '/detail', page: () => const DetailScreen())],
+      ));
+      Get.toNamed('/detail', arguments: game);
+      await tester.pumpAndSettle();
+    }
+
+    Finder onCourt(Type type) =>
+        find.descendant(of: find.byType(CourtDiagram), matching: find.byType(type));
+    Iterable<String> names(WidgetTester tester) => tester
+        .widgetList<AvatarWidget>(onCourt(AvatarWidget))
+        .map((a) => a.player.name);
+
+    testWidgets('shows the host to other players, and approved players as they join',
+        (tester) async {
+      store.remoteGames.add(_game());
+      await open(tester, _game());
+      expect(names(tester), ['Sana Host']);
+      expect(onCourt(EmptySlotWidget), findsNWidgets(3));
+      // They can't arrange the line-up, so nothing invites a tap.
+      expect(find.descendant(of: find.byType(CourtDiagram), matching: find.text('+')),
+          findsNothing);
+
+      store.remoteGames.assignAll([_game(joined: ['ali'])]);
+      await tester.pumpAndSettle();
+      expect(names(tester), ['Sana Host', 'Ali Joiner']);
+      expect(find.text('2 spots left'), findsOneWidget);
+
+      store.remoteGames.assignAll([
+        _game(joined: ['ali']).copyWith(positions: {'ali': 0, 'me': 3}),
+      ]);
+      await tester.pumpAndSettle();
+      expect(names(tester), ['Ali Joiner', 'Sana Host']);
+    });
+
+    testWidgets('lets the host move a player by tapping a place', (tester) async {
+      final game = _game(joined: ['ali'], published: false);
+      store.hostedGames.add(game);
+      await open(tester, game);
+      expect(names(tester), ['Sana Host', 'Ali Joiner']);
+
+      await tester.tap(onCourt(EmptySlotWidget).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Currently in slot 1'));
+      await tester.pumpAndSettle();
+      expect(store.courtLineUp(game), [null, 'ali', null, 'me']);
+      expect(names(tester), ['Ali Joiner', 'Sana Host']);
+    });
+
+    testWidgets("editing a game keeps the approved players' places", (tester) async {
+      final game = _game(joined: ['ali'], published: false);
+      store.hostedGames.add(game);
+      await open(tester, game);
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('4 players total'), 200,
+          scrollable: find.byType(Scrollable).last);
+      expect(find.text('4 players total'), findsOneWidget);
+    });
+  });
+}
