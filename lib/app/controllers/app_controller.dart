@@ -153,6 +153,7 @@ class AppController extends GetxController {
     friends.clear();
     requests.clear();
     gameChats.clear();
+    _readGameChats.clear();
     friendChats.clear();
     hostedGames.clear();
     courtPositions.clear();
@@ -306,6 +307,13 @@ class AppController extends GetxController {
   }
 
   Future<void> _hydrate() async {
+    // First, so chats that were already read never show as unread.
+    final read = await StateStorage.loadReadGameChats();
+    for (final entry in read.entries) {
+      if (entry.value > (_readGameChats[entry.key] ?? 0)) {
+        _readGameChats[entry.key] = entry.value;
+      }
+    }
     final games = await StateStorage.loadHostedGames();
     if (games.isNotEmpty) {
       hostedGames.addAll(games);
@@ -751,6 +759,32 @@ class AppController extends GetxController {
   /// the local map key (gameId for game chats, friend uid for DMs).
   final _gameChatSubs = <String, StreamSubscription>{};
   final _dmChatSubs = <String, StreamSubscription>{};
+
+  /// How far each game chat has been read on this device: gameId → `sentAt`
+  /// of the newest message seen.
+  final _readGameChats = <String, int>{}.obs;
+
+  /// Messages from other players, in any game chat, that haven't been seen.
+  int get unreadGameMessages {
+    var count = 0;
+    for (final chat in gameChats.entries) {
+      final readUpTo = _readGameChats[chat.key] ?? 0;
+      count += chat.value
+          .where((m) => m.from != 'me' && m.sentAt > readUpTo)
+          .length;
+    }
+    return count;
+  }
+
+  /// Records that everything now in [gameId]'s chat has been seen.
+  void markGameChatRead(String gameId) {
+    final readUpTo = _readGameChats[gameId] ?? 0;
+    final newest = (gameChats[gameId] ?? const <ChatMessage>[])
+        .fold(readUpTo, (at, m) => m.sentAt > at ? m.sentAt : at);
+    if (newest == readUpTo) return;
+    _readGameChats[gameId] = newest;
+    StateStorage.saveReadGameChats(Map.of(_readGameChats));
+  }
 
   void sendGameMessage(String gameId, String text) {
     final msg = ChatMessage(from: 'me', text: text, t: _nowTime());

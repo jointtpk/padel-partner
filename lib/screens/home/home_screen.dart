@@ -55,11 +55,7 @@ class HomeScreen extends StatelessWidget {
             bottom: 0, left: 0, right: 0,
             child: Obx(() => FloatingNavBar(
               active: NavTab.home,
-              unreadCount: store.gameChats.values
-                  .expand((msgs) => msgs)
-                  .where((m) => m.from != 'me')
-                  .length
-                  .clamp(0, 9),
+              unreadCount: store.unreadGameMessages.clamp(0, 9),
               onTab: (tab) => _onNavTap(tab),
             )),
           ),

@@ -20,6 +20,7 @@ class StateStorage {
 
   static const _kHostedGamesKey = 'hosted_games_v1';
   static const _kBookingsKey = 'bookings_v1';
+  static const _kReadGameChatsKey = 'read_game_chats_v1';
 
   // ─── Hosted games ──────────────────────────────────────────────────────────
 
@@ -77,11 +78,37 @@ class StateStorage {
     }
   }
 
+  // ─── Read chats ────────────────────────────────────────────────────────────
+
+  /// Saves how far each game chat has been read: gameId → `sentAt` of the
+  /// newest message seen.
+  static Future<void> saveReadGameChats(Map<String, int> read) async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setString(_kReadGameChatsKey, jsonEncode(read));
+    } catch (e) {
+      debugPrint('StateStorage.saveReadGameChats error: $e');
+    }
+  }
+
+  static Future<Map<String, int>> loadReadGameChats() async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      final raw = sp.getString(_kReadGameChatsKey);
+      if (raw == null || raw.isEmpty) return const {};
+      return Map<String, int>.from(jsonDecode(raw) as Map);
+    } catch (e) {
+      debugPrint('StateStorage.loadReadGameChats error: $e');
+      return const {};
+    }
+  }
+
   static Future<void> clearAll() async {
     try {
       final sp = await SharedPreferences.getInstance();
       await sp.remove(_kHostedGamesKey);
       await sp.remove(_kBookingsKey);
+      await sp.remove(_kReadGameChatsKey);
     } catch (e) {
       debugPrint('StateStorage.clearAll error: $e');
     }

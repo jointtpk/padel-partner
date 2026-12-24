@@ -30,6 +30,7 @@ class _ChatScreenState extends State<ChatScreen> {
   late final String _type;
   late final String _id;
   late final String _title;
+  Worker? _markRead;
 
   final _inputCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
@@ -47,6 +48,11 @@ class _ChatScreenState extends State<ChatScreen> {
     // devices arrive live. Idempotent — safe to call repeatedly.
     if (_type == 'game') {
       _store.ensureChatSubscribed(gameId: _id);
+      // Messages already here are read now, and new ones as they arrive.
+      // After the frame, because the home badge can't rebuild during a build.
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _store.markGameChatRead(_id));
+      _markRead = ever(_store.gameChats, (_) => _store.markGameChatRead(_id));
     } else {
       _store.ensureChatSubscribed(friendUid: _id);
     }
@@ -54,6 +60,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    _markRead?.dispose();
     _inputCtrl.dispose();
     _scrollCtrl.dispose();
     _inputFocus.dispose();
