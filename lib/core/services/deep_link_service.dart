@@ -75,7 +75,51 @@ class DeepLinkService {
   /// Largest embedded `?d=` payload accepted. Real ones are a few KB.
   static const _maxEmbeddedLength = 32 * 1024;
 
+  /// The code in a sign-in email's link: `https://<hosting>/code.html#123456`,
+  /// or `padelpartner://code?c=123456` from that page's button.
+  @visibleForTesting
+  static String? signInCode(Uri uri) {
+    final String? code;
+    if (uri.scheme == _scheme && uri.host == 'code') {
+      code = uri.queryParameters['c'];
+    } else if (uri.scheme == 'https' &&
+        uri.host == _hostingDomain &&
+        uri.path == '/code.html') {
+      code = uri.fragment;
+    } else {
+      return null;
+    }
+    return code != null && RegExp(r'^\d{6}$').hasMatch(code) ? code : null;
+  }
+
+  final _codePages = <bool Function(String code)>[];
+
+  /// [fill] gets the code from a sign-in email's link, and returns whether its
+  /// page has no more need of it. It must not send the code to the server:
+  /// anyone can make a link, so signing in stays the player's own tap.
+  void addCodePage(bool Function(String code) fill) => _codePages.add(fill);
+  void removeCodePage(bool Function(String code) fill) => _codePages.remove(fill);
+
+  @visibleForTesting
+  void openSignInCode(String code) {
+    for (final fill in _codePages) {
+      if (fill(code)) return;
+    }
+    if (IdentityService.instance.cached != null) return; // already signed in
+    // After a frame, as the app may still be starting.
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => showNote(
+          message: 'Enter your email here first to get a new code.',
+          duration: const Duration(seconds: 6)))
+      ..ensureVisualUpdate();
+  }
+
   void _handle(Uri uri) {
+    final code = signInCode(uri);
+    if (code != null) {
+      openSignInCode(code);
+      return;
+    }
     final tournament = tournamentLink(uri);
     if (tournament != null) {
       _openTournament(tournament);

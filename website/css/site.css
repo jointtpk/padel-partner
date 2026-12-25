@@ -46,7 +46,7 @@ button, a, summary, label { touch-action: manipulation; }
 .btn-ball:hover { background: var(--ball-soft); }
 .btn-ink { background: var(--ink); color: #fff; }
 .btn-ink:hover { background: var(--blue-900); }
-.btn-line { border-color: rgba(255, 255, 255, .55); color: #fff; }
+.btn-line { background: none; border-color: rgba(255, 255, 255, .55); color: #fff; }
 .btn-line:hover { background: rgba(255, 255, 255, .14); }
 .row { display: flex; flex-wrap: wrap; gap: 12px; }
 

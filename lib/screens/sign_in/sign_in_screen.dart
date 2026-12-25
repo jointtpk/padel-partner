@@ -6,6 +6,7 @@ import '../../app/controllers/app_controller.dart';
 import '../../app/routes.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/backend_service.dart';
+import '../../core/services/deep_link_service.dart';
 import '../../core/services/user_storage.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/messages.dart';
@@ -28,8 +29,29 @@ class _SignInScreenState extends State<SignInScreen> {
   bool _loading = false;
   String _error = '';
 
+  /// From the email's link. A typed code signs in by itself, this one doesn't.
+  String? _linkCode;
+
+  @override
+  void initState() {
+    super.initState();
+    DeepLinkService.instance.addCodePage(_fillCode);
+  }
+
+  bool _fillCode(String code) {
+    if (_loading) return true;
+    if (_step == 1) return false;
+    setState(() {
+      _linkCode = code;
+      _otpCtrl.text = code;
+      _error = '';
+    });
+    return true;
+  }
+
   @override
   void dispose() {
+    DeepLinkService.instance.removeCodePage(_fillCode);
     _emailCtrl.dispose();
     _otpCtrl.dispose();
     super.dispose();
@@ -292,7 +314,9 @@ class _SignInScreenState extends State<SignInScreen> {
             keyboardType: TextInputType.number,
             autofocus: true,
             onChanged: (_) => setState(() {}),
-            onCompleted: (_) => _verify(),
+            onCompleted: (code) {
+              if (code != _linkCode) _verify();
+            },
           ),
         ),
         const SizedBox(height: 18),

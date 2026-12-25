@@ -7,6 +7,7 @@ import '../../core/mock_data.dart';
 import '../../core/models/player.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/backend_service.dart';
+import '../../core/services/deep_link_service.dart';
 import '../../core/services/photo_service.dart';
 import '../../core/services/user_storage.dart';
 import '../../core/messages.dart';
@@ -217,9 +218,19 @@ class SignUpController extends GetxController {
     }
   }
 
+  /// Puts in the code from the email's link. The player still taps the button.
+  bool _fillCode(String code) {
+    if (step.value > 2 || isLoading.value) return true;
+    if (step.value == 1) return false;
+    otpController.text = code;
+    edited();
+    return true;
+  }
+
   @override
   void onInit() {
     super.onInit();
+    DeepLinkService.instance.addCodePage(_fillCode);
     bioText.value = bioController.text;
     otpText.value = otpController.text;
     bioController.addListener(() => bioText.value = bioController.text);
@@ -228,6 +239,7 @@ class SignUpController extends GetxController {
 
   @override
   void onClose() {
+    DeepLinkService.instance.removeCodePage(_fillCode);
     nameController.dispose();
     emailController.dispose();
     otpController.dispose();
