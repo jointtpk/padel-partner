@@ -55,8 +55,10 @@ test('forged App Store notifications are refused', async () => {
 test('writing to the database adds the alerts', async () => {
   initializeApp({ projectId: PROJECT });
   const db = getFirestore();
-  for (const uid of ['host', 'ali']) await db.doc(`users/${uid}`).set({ name: uid });
-  await db.doc('games/g').set({ club: 'Padel Up', when: 'Today', time: '7:00 PM', hostUid: 'host', playerIds: ['me'] });
+  for (const uid of ['host', 'ali', 'sara']) await db.doc(`users/${uid}`).set({ name: uid });
+  await db.doc('users/host/friends/sara').set({ status: 'friends', otherUid: 'sara' });
+  await db.doc('users/sara/friends/host').set({ status: 'friends', otherUid: 'host' });
+  await db.doc('games/g').set({ startsAt: Date.now() + 86400e3, club: 'Padel Up', when: 'Today', time: '7:00 PM', hostUid: 'host', playerIds: ['me'] });
   await db.doc('games/g/requests/ali').set({ userId: 'ali', status: 'pending' });
   await db.doc('users/ali/friends/host').set({ status: 'pending_in', otherUid: 'host' });
   const first = async (uid) => {
@@ -67,5 +69,6 @@ test('writing to the database adds the alerts', async () => {
     }
     return null;
   };
-  assert.deepEqual([await first('host'), await first('ali')], ['joinRequest', 'friendRequest']);
+  assert.deepEqual([await first('host'), await first('ali'), await first('sara')],
+    ['joinRequest', 'friendRequest', 'gameHosted']);
 });

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:padel_partner/app/controllers/app_controller.dart';
@@ -147,6 +148,37 @@ void main() {
       await tester.tap(find.text('Padel Up'));
       await bannerGone(tester);
       expect(opened, 1);
+    });
+
+    testWidgets('plays the sound once for several at a time, and never when '
+        'notifications are off', (tester) async {
+      const channel = MethodChannel('padel_partner/notifications');
+      final calls = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel, (call) async => calls.add(call.method));
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null));
+      final push = PushService.instance..lastTone = null;
+      await open(tester, const SizedBox());
+      _service.show([]);
+
+      push.isAllowed.value = false;
+      _service.show([_alert('a')]);
+      await bannerGone(tester);
+      expect(calls, isEmpty);
+
+      push.isAllowed.value = true;
+      _service.show([_alert('b'), _alert('a')]);
+      await bannerGone(tester);
+      _service.show([_alert('c'), _alert('b'), _alert('a')]);
+      await bannerGone(tester);
+      expect(calls, ['playTone']);
+
+      push.lastTone = DateTime.now().subtract(const Duration(seconds: 16));
+      _service.show([_alert('d'), _alert('c'), _alert('b'), _alert('a')]);
+      await settle(tester);
+      expect(calls, ['playTone', 'playTone']);
+      await bannerGone(tester);
     });
   });
 

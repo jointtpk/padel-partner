@@ -9,7 +9,7 @@ import { deleteAccount } from '../src/account.js';
 import * as alerts from '../src/alerts.js';
 import { forgetDevice, registerDevice } from '../src/push.js';
 import { sha256 } from '../src/shared.js';
-import { tournament } from '../src/tournaments.js';
+import { matchChanged, tournament } from '../src/tournaments.js';
 
 const PROJECT = 'demo-alerts';
 assert.ok(process.env.FIRESTORE_EMULATOR_HOST, 'run with `npm run test:emulator`');
@@ -113,6 +113,18 @@ describe('messages', () => {
     await alerts.tournamentMessage(ctx, 'gone', 'm2', { fromUid: 'ali', text: 'hi' });
     assert.equal(sent.length, 2);
   });
+  test('sound like the app only on phones that have its sound', async () => {
+    await registerDevice(ctx, 'ali', { token: 'phone-ali', platform: 'android', tone: true });
+    await db.doc('games/g').set(game());
+    await request('ali', 'approved');
+    await alerts.gameMessage(ctx, 'g', 'm1', { fromUid: 'sara', text: 'hi' });
+    const sounds = Object.fromEntries(sent.map((m) =>
+      [m.token, [m.android.notification.channelId, m.android.notification.sound, m.apns.payload.aps.sound]]));
+    assert.deepEqual(sounds, {
+      'phone-ali': ['messages_tone', 'padel_tone', 'padel_tone.wav'],
+      'phone-host': ['messages', undefined, 'default'],
+    });
+  });
   test("from a blocked player don't reach the phone that blocked them", async () => {
     await registerDevice(ctx, 'ali', { token: 'phone-ali', platform: 'ios', blocked: ['host'] });
     await alerts.directMessage(ctx, 'ali__host', 'm1', { fromUid: 'host', text: 'hi' });
@@ -157,6 +169,17 @@ describe('join requests', () => {
     await change('pending', undefined, 'e3');
     assert.equal((await listOf('host')).length, 1);
   });
+  test('still waiting when the host cancels tell the player', async () => {
+    const cancel = (over, eventId) => alerts.requestChanged(ctx, { gameId: 'g', uid: 'ali', eventId },
+      { status: 'pending', club: 'Padel Up', hostUid: 'host', startsAt: START, ...over });
+    await cancel({ status: 'declined' }, 'e1');
+    await cancel({ startsAt: ctx.now.getTime() - 1 }, 'e2');
+    await cancel({ startsAt: undefined }, 'e3');
+    assert.deepEqual(await listOf('ali'), []);
+    await cancel({}, 'e4');
+    const [a] = await listOf('ali');
+    assert.deepEqual([a.kind, a.body], ['gameCancelled', 'Padel Up, which you asked to join']);
+  });
 });
 
 describe('games', () => {
@@ -176,6 +199,54 @@ describe('games', () => {
     await change(undefined, game());
     await change(game(), game({ playerIds: ['me', 'ali', 'sara'], spots: 1, positions: { ali: 1 } }));
     assert.deepEqual(await listOf('ali'), []);
+  });
+  describe('that a friend hosts', () => {
+    const friends = async (a, b, theirs = 'friends') => {
+      await db.doc(`users/${a}/friends/${b}`).set({ status: 'friends', otherUid: b });
+      await db.doc(`users/${b}/friends/${a}`).set({ status: theirs, otherUid: a });
+    };
+    const host = (gameId, over = {}) =>
+      alerts.gameChanged(ctx, { gameId, eventId: `e-${gameId}` }, undefined, game({ playerIds: ['me'], ...over }));
+
+    test('tell their friends, and nobody who is not one on both sides', async () => {
+      await friends('host', 'ali');
+      await friends('host', 'sara', 'pending_in');
+      await host('g');
+      await host('g');
+      const [a, ...more] = await listOf('ali');
+      assert.deepEqual([a.kind, a.title, a.body, a.gameId, a.fromUid, more.length],
+        ['gameHosted', 'Name host is hosting a game', 'Padel Up, Thu, 24 Dec, 7:00 PM', 'g', 'host', 0]);
+      assert.deepEqual([await listOf('sara'), await listOf('omar'), await listOf('host')], [[], [], []]);
+    });
+    test('make way for an invite, whichever comes first', async () => {
+      await friends('host', 'ali');
+      await db.doc('games/g').set(game({ playerIds: ['me'] }));
+      await host('g');
+      await request('ali', 'invited');
+      await alerts.requestChanged(ctx, { gameId: 'g', uid: 'ali', eventId: 'e1' }, undefined, { status: 'invited' });
+      assert.deepEqual(await kinds('ali'), ['gameInvite']);
+      await host('g');
+      assert.deepEqual(await kinds('ali'), ['gameInvite']);
+    });
+    test('are no longer listed once cancelled', async () => {
+      await friends('host', 'ali');
+      await host('g');
+      await alerts.gameChanged(ctx, { gameId: 'g', eventId: 'e2' }, game({ playerIds: ['me'] }), undefined);
+      assert.deepEqual(await listOf('ali'), []);
+    });
+    test('tell nobody without a start time ahead', async () => {
+      await friends('host', 'ali');
+      await host('g1', { startsAt: undefined });
+      await host('g2', { startsAt: ctx.now.getTime() - 1 });
+      assert.deepEqual(await listOf('ali'), []);
+    });
+    test('add at most 3 a day from one host and 5 to one player', async () => {
+      for (const uid of ['host', 'omar', 'sara']) {
+        await friends(uid, 'ali');
+        for (let i = 0; i < 4; i++) await host(`${uid}${i}`, { hostUid: uid });
+        assert.equal((await listOf('ali')).length, { host: 3, omar: 5, sara: 5 }[uid]);
+      }
+    });
   });
   test('that are cancelled tell the players who asked to join, unless already over', async () => {
     await db.doc('users/ali/usage/2026-12').set({ joins: ['g'] });
@@ -265,6 +336,30 @@ describe('tournaments', () => {
     assert.equal((await listOf('sara')).find((a) => a.kind === 'tournamentFinished').body, 'Name ali and Name sara won');
     assert.deepEqual((await kinds('host')), ['tournamentNewTeam']); // not about their own actions
   });
+  test('a match that moves tells both teams', async () => {
+    await act('ali', 'enter', { partnerUid: 'sara' });
+    await act('host', 'addTeam', { names: ['A', 'B'] });
+    await act('host', 'addTeam', { names: ['C', 'D'] });
+    await act('host', 'addTeam', { names: ['E', 'F'] });
+    await act('host', 'makeDraw');
+    const { teams } = (await db.doc('tournaments/cup').get()).data();
+    const mine = teams.find((t) => t.players[0].uid === 'ali').id;
+    const all = (await db.collection('tournaments/cup/matches').get()).docs.map((d) => d.data());
+    const m = all.find((x) => [x.a, x.b].includes(mine));
+    const change = (after) => matchChanged(ctx, 'cup', m, after);
+    await change({ ...m, points: 'a', live: true });
+    await change(undefined);
+    await matchChanged(ctx, 'cup', undefined, m);
+    await matchChanged(ctx, 'cup', all.find((x) => !x.a), { ...all.find((x) => !x.a), court: 2 });
+    assert.deepEqual(await kinds('ali'), ['tournamentDraw']);
+    await change({ ...m, court: 2 });
+    for (const uid of ['ali', 'sara']) {
+      const a = (await listOf(uid)).find((x) => x.kind === 'tournamentMatch');
+      assert.equal(a.title, 'Your match in Winter Cup has moved');
+      assert.match(a.body, / against .*\. Court 2, Sat, 2 Jan, /);
+    }
+    assert.ok(!(await kinds('host')).includes('tournamentMatch'));
+  });
   test('withdrawing, being removed and cancelling', async () => {
     const team = async () => (await db.doc('tournaments/cup').get()).data().teams[0].id;
     await act('ali', 'enter', { partnerUid: 'sara' });
@@ -293,6 +388,14 @@ test('an alert is pushed with what the app needs to open it', async () => {
     kind: 'gameReminder', title: 'Soon', body: 'Padel Up', fromUid: null, gameId: 'g', tournamentId: null });
   assert.deepEqual(sent[0].data, { kind: 'gameReminder', alertId: 'a1', gameId: 'g', title: 'Soon' });
   assert.deepEqual([sent[0].android.notification.channelId, sent[0].android.ttl], ['games', HOUR]);
+});
+
+test('an invite replaces "is hosting a game" on the phone', async () => {
+  for (const kind of ['gameHosted', 'gameInvite', 'gameChanged']) {
+    await alerts.pushAlert(ctx, 'ali', kind, { kind, title: 'T', body: 'B', fromUid: 'host', gameId: 'g', tournamentId: null });
+  }
+  assert.deepEqual(sent.map((m) => [m.android.notification.channelId, m.android.notification.tag]),
+    [['friends', 'game_g'], ['games', 'game_g'], ['games', 'changed_g']]);
 });
 
 test('deleting an account removes its phones, its alerts and alerts about it', async () => {

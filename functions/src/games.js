@@ -120,7 +120,11 @@ export async function requestToJoin({ db, now }, uid, { gameId, note = '' }) {
     }
     const playerSnapshot = publicSnapshot(profile.data(), plan, stats.data());
     const status = joinsNow ? 'approved' : 'pending';
-    tx.set(requestRef, { userId: uid, playerSnapshot, note, status, createdAt: now });
+    tx.set(requestRef, {
+      userId: uid, playerSnapshot, note, status, createdAt: now,
+      // For telling the player if the host cancels, when the game is gone.
+      hostUid: g.hostUid, club: g.club, startsAt: g.startsAt ?? null,
+    });
     if (joinsNow) {
       tx.update(gameRef, {
         playerIds: [...g.playerIds, uid],

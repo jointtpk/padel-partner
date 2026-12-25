@@ -7,7 +7,9 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { deleteAccount } from '../src/account.js';
 import { tournament } from '../src/tournaments.js';
 
-const PROJECT = 'demo-padel-partner';
+// A project of its own, so that the running functions don't work on the same
+// data. They fall behind a whole tournament, and then lock what a test clears.
+const PROJECT = 'demo-tournaments';
 assert.ok(process.env.FIRESTORE_EMULATOR_HOST, 'run with `npm run test:emulator`');
 initializeApp({ projectId: PROJECT });
 const db = getFirestore();
@@ -15,7 +17,8 @@ const db = getFirestore();
 const DAY = 86400e3;
 let ctx;
 beforeEach(async () => {
-  await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' });
+  const cleared = await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' });
+  assert.ok(cleared.ok, 'the last test is still in the database');
   ctx = { db, auth: getAuth(), now: new Date('2026-12-23T10:00:00Z') };
   await player('boss', { proExpiresAt: new Date(ctx.now.getTime() + 30 * DAY) });
 });
