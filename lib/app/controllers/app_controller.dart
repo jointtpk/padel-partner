@@ -246,7 +246,11 @@ class AppController extends GetxController {
         }
       }
     });
-    ever<List<FriendEntry>>(friends, _syncFriendChats);
+    ever<List<FriendEntry>>(friends, (entries) {
+      for (final f in entries) {
+        if (f.status == 'friends') _ensureDmChatSub(f.userId);
+      }
+    });
     // Mirror Pro subscription state onto the current user's player profile
     // so the gold verified tick is reflected wherever Player is rendered
     // (own profile, host card, request rows on other devices via the
@@ -556,6 +560,7 @@ class AppController extends GetxController {
   /// Ends a friendship, declines a request or cancels one I sent.
   Future<void> removeFriend(String uid) async {
     friends.removeWhere((f) => f.userId == uid);
+    _dropOldFriendChats();
     final myUid = IdentityService.instance.cached;
     if (myUid == null ||
         await GameSyncService.instance
@@ -737,18 +742,15 @@ class AppController extends GetxController {
     friends.assignAll(
         remote.map((r) => FriendEntry(userId: r.otherUid, status: r.status)));
     friendsLoaded.value = true;
+    _dropOldFriendChats();
   }
 
-  /// Follows the chat with each friend, and lets go of those with players who
-  /// no longer are one, except the one on screen.
-  void _syncFriendChats(List<FriendEntry> entries) {
-    final uids = {
-      for (final f in entries)
-        if (f.status == 'friends') f.userId,
-    };
-    uids.forEach(_ensureDmChatSub);
+  /// Lets go of chats with players who are no longer friends, except the one
+  /// on screen. Not on every change of [friends], which is briefly empty
+  /// while it is replaced.
+  void _dropOldFriendChats() {
     for (final uid in {..._dmChatSubs.keys, ...friendChats.keys}) {
-      if (uids.contains(uid) || uid == openChat) continue;
+      if (isFriend(uid) || uid == openChat) continue;
       _dmChatSubs.remove(uid)?.cancel();
       friendChats.remove(uid);
     }

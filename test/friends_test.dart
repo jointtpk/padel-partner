@@ -73,12 +73,11 @@ void main() {
       expect(SafetyService.instance.nameOf('ali'), 'Name ali');
     });
 
-    test('the chat goes with the friendship', () async {
+    test('the chat goes with the friendship', () {
       store.syncFriends([_entry('ali', 'friends'), _entry('sara', 'friends')]);
       const message = ChatMessage(from: 'ali', text: 'Hi', t: '3:11 PM', sentAt: 1);
       store.friendChats.addAll({'ali': [message], 'sara': [message]});
       store.syncFriends([_entry('sara', 'friends')]);
-      await pumpEventQueue();
       expect(store.friendChats.keys, ['sara']);
     });
   });
