@@ -50,6 +50,8 @@ const player = async (name) => {
   await db.doc(`users/${uid}`).set(profile(name));
   return uid;
 };
+const befriend = (a, b) => Promise.all([[a, b], [b, a]].map(([x, y]) =>
+  db.doc(`users/${x}/friends/${y}`).set({ status: 'friends', otherUid: y })));
 const endTrial = (uid) => db.doc(`entitlements/${uid}`).update({ trialEndsAt: new Date(now.getTime() - 1) });
 const game = (id) => ({ id, club: 'C', area: 'A', when: 'Today', time: '7', duration: '90 min',
   level: 'Regular', levelKey: 'regular', price: 100, spots: 3, total: 4, vibe: 'Social', court: '1', weather: 'Indoor' });
@@ -185,11 +187,15 @@ describe('free limits', () => {
     await endTrial(uid);
     const others = [];
     for (let i = 0; i < 7; i++) others.push(await player(`p${i}`));
+    await assert.rejects(startChat(ctx, uid, { otherUid: others[0] }), status('failed-precondition'));
+    for (const other of others) await befriend(uid, other);
     for (let i = 0; i < 5; i++) await startChat(ctx, uid, { otherUid: others[i] });
     await startChat(ctx, uid, { otherUid: others[0] });
     await assert.rejects(startChat(ctx, uid, { otherUid: others[5] }), reason('free_limit'));
     await startChat(ctx, others[6], { otherUid: uid });
     await startChat(ctx, uid, { otherUid: others[6] });
+    await db.doc(`users/${uid}/friends/${others[6]}`).delete();
+    await assert.rejects(startChat(ctx, uid, { otherUid: others[6] }), status('failed-precondition'));
   });
   test('the server, not the app, decides host, line-up and gold tick', async () => {
     const uid = await player('host');
@@ -446,11 +452,11 @@ test('deleting an account removes its data, and the trial does not restart', asy
   await db.doc('games/theirs').update({ playerIds: ['me', uid], spots: 2, playerSnapshots: { [uid]: profile('gone') }, positions: { me: 1, [uid]: 0 } });
   await db.collection('games/mine/messages').add({ fromUid: friend, text: 'x' });
   await db.collection('games/theirs/messages').add({ fromUid: uid, text: 'x' });
+  await befriend(uid, friend);
   await startChat(ctx, uid, { otherUid: friend });
   const dm = `dms/${[uid, friend].sort().join('__')}/messages`;
   await db.collection(dm).add({ fromUid: uid, text: 'x' });
   await db.collection(dm).add({ fromUid: friend, text: 'keep' });
-  await db.doc(`users/${friend}/friends/${uid}`).set({ otherUid: uid, status: 'friends' });
   await applyPurchase(ctx, { platform: 'ios', id: 't', productId: 'padel_pro_monthly', expiresAt: new Date(now.getTime() + DAY) }, uid);
 
   await deleteAccount(ctx, uid);

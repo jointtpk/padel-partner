@@ -7,7 +7,7 @@ import '../theme/tokens.dart';
 import '../navigation.dart';
 import '../messages.dart';
 
-/// Report / block entry point for another user. Pass [content] when the menu
+/// Report / block entry point for another user, and to remove a friend. Pass [content] when the menu
 /// is opened from a specific message, so the report carries what was said.
 class SafetyMenuButton extends StatelessWidget {
   const SafetyMenuButton({
@@ -25,7 +25,7 @@ class SafetyMenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconButton(
-        tooltip: 'Report or block $name',
+        tooltip: 'Options for $name',
         visualDensity: VisualDensity.compact,
         icon: Icon(Icons.more_vert_rounded,
             size: 20, color: color ?? AppColors.ink.withOpacity(0.45)),
@@ -47,6 +47,11 @@ void showSafetyMenu({
   VoidCallback? onBlocked,
 }) {
   _sheet(name, [
+    if (AppController.to.isFriend(uid))
+      _row(Icons.person_remove_outlined, 'Remove friend', () {
+        goBack();
+        confirmRemoveFriend(uid: uid, name: name);
+      }),
     _row(Icons.flag_outlined, content == null ? 'Report $name' : 'Report message', () {
       goBack();
       _sheet('Why are you reporting this?', [
@@ -83,8 +88,31 @@ void showSafetyMenu({
   ]);
 }
 
+/// Asks before ending the friendship with [uid] or, while they haven't
+/// answered yet, cancelling my request.
+void confirmRemoveFriend({required String uid, required String name}) {
+  final asked = AppController.to.getFriendStatus(uid) == 'pending_out';
+  Get.dialog(AlertDialog(
+    title: Text(asked ? 'Cancel your friend request?' : 'Remove $name as a friend?'),
+    content: Text(asked
+        ? '$name will no longer see it.'
+        : "You won't be able to message each other. They aren't told."),
+    actions: [
+      TextButton(onPressed: goBack, child: Text(asked ? 'Keep it' : 'Keep')),
+      TextButton(
+        onPressed: () {
+          goBack();
+          AppController.to.removeFriend(uid);
+        },
+        child: Text(asked ? 'Cancel request' : 'Remove friend',
+            style: const TextStyle(color: AppColors.hot)),
+      ),
+    ],
+  ));
+}
+
 /// Lists blocked users so they can be unblocked.
-void showBlockedUsers(String Function(String uid) nameOf) {
+void showBlockedUsers() {
   _sheet('Blocked players', [
     Obx(() {
       final blocked = SafetyService.instance.blocked.toList();
@@ -97,7 +125,7 @@ void showBlockedUsers(String Function(String uid) nameOf) {
       return Column(mainAxisSize: MainAxisSize.min, children: [
         for (final uid in blocked)
           ListTile(
-            title: Text(nameOf(uid)),
+            title: Text(SafetyService.instance.nameOf(uid)),
             trailing: TextButton(
               onPressed: () => AppController.to.unblockUser(uid),
               child: const Text('Unblock'),

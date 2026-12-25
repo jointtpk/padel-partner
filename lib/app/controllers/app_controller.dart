@@ -103,6 +103,11 @@ class AppController extends GetxController {
     kMe = next; // keep top-level kMe in sync for legacy non-reactive reads
     UserStorage.save(next);
     GameSyncService.instance.saveProfile(next);
+    final myUid = IdentityService.instance.cached;
+    if (myUid != null) {
+      GameSyncService.instance.updateFriendSnapshots(
+          myUid, next, friends.map((f) => f.userId).toList());
+    }
   }
 
   /// Opens the app as [profile] once the server has verified their email.
@@ -160,6 +165,7 @@ class AppController extends GetxController {
     _openChats.clear();
     bookings.clear();
     friends.clear();
+    friendsLoaded.value = false;
     requests.clear();
     gameChats.clear();
     _readGameChats.clear();
@@ -240,11 +246,7 @@ class AppController extends GetxController {
         }
       }
     });
-    ever<List<FriendEntry>>(friends, (entries) {
-      for (final f in entries) {
-        if (f.status == 'friends') _ensureDmChatSub(f.userId);
-      }
-    });
+    ever<List<FriendEntry>>(friends, _syncFriendChats);
     // Mirror Pro subscription state onto the current user's player profile
     // so the gold verified tick is reflected wherever Player is rendered
     // (own profile, host card, request rows on other devices via the
@@ -461,7 +463,7 @@ class AppController extends GetxController {
   /// Blocks [uid]: ends any friendship and hides their games, messages and
   /// requests on this device.
   Future<void> blockUser(String uid) async {
-    await SafetyService.instance.block(uid);
+    await SafetyService.instance.block(uid, name: playerById(uid)?.name);
     removeFriend(uid);
     _dmChatSubs.remove(uid)?.cancel();
     friendChats.remove(uid);
@@ -515,40 +517,113 @@ class AppController extends GetxController {
 
   bool isFriend(String uid) => getFriendStatus(uid) == 'friends';
 
-  void addFriend(String uid) {
-    final cur = getFriendStatus(uid);
-    if (cur == 'none') {
-      friends.add(FriendEntry(userId: uid, status: 'pending_out'));
-      _pushFriendRequest(uid);
-    } else if (cur == 'pending_in') {
-      // Accepting an inbound request — flip locally and mirror remote.
-      final i = friends.indexWhere((f) => f.userId == uid);
-      if (i >= 0) friends[i] = friends[i].copyWith(status: 'friends');
-      _pushFriendAccept(uid);
-    }
+  /// True once the friend list has arrived, so that an empty one means that
+  /// there are no friends.
+  final friendsLoaded = false.obs;
+
+  /// Players I am friends with, or with a request in the given [status].
+  List<Player> friendPlayers(String status) => [
+        for (final f in friends)
+          if (f.status == status)
+            playerById(f.userId) ?? unknownPlayer(f.userId),
+      ];
+
+  /// Asks [uid] to be friends, or accepts them if they asked first.
+  Future<void> addFriend(String uid) async {
+    final status = getFriendStatus(uid);
+    if (status == 'pending_in') return approveFriend(uid);
+    if (status != 'none') return;
+    friends.add(FriendEntry(userId: uid, status: 'pending_out'));
+    if (await _pushFriendRequest(uid)) return;
+    await _refreshFriends();
+    // Refused because they asked me at the same moment: we both want it.
+    if (getFriendStatus(uid) == 'pending_in') return approveFriend(uid);
+    if (isFriend(uid)) return;
+    friends.removeWhere((f) => f.userId == uid);
+    _toast("Couldn't send the friend request", 'Please try again.');
   }
 
-  void approveFriend(String uid) {
+  Future<void> approveFriend(String uid) async {
     final i = friends.indexWhere((f) => f.userId == uid);
     if (i >= 0) friends[i] = friends[i].copyWith(status: 'friends');
-    _pushFriendAccept(uid);
+    if (await _pushFriendAccept(uid)) return;
+    await _refreshFriends();
+    if (isFriend(uid)) return;
+    _toast("Couldn't accept the request",
+        getFriendStatus(uid) == 'none' ? 'It was cancelled.' : 'Please try again.');
   }
 
-  void removeFriend(String uid) {
+  /// Ends a friendship, declines a request or cancels one I sent.
+  Future<void> removeFriend(String uid) async {
     friends.removeWhere((f) => f.userId == uid);
     final myUid = IdentityService.instance.cached;
-    if (myUid != null) {
-      GameSyncService.instance.removeFriend(myUid: myUid, theirUid: uid);
+    if (myUid == null ||
+        await GameSyncService.instance
+            .removeFriend(myUid: myUid, theirUid: uid)) {
+      return;
     }
+    await _refreshFriends();
+    _toast("That didn't work", 'Please try again.');
+  }
+
+  /// Everyone but me in [game], by uid.
+  Map<String, Player> _othersIn(Game game) {
+    final mine = hostedGames.any((g) => g.id == game.id);
+    final host = game.hostSnapshot;
+    return {
+      if (!mine && host != null && game.hostUid != null)
+        game.hostUid!: host.copyWith(id: game.hostUid),
+      for (final id in game.playerIds)
+        if (game.playerSnapshots[id] ?? playerById(id) case final p?)
+          id: p.copyWith(id: id),
+    }..removeWhere((uid, _) =>
+        uid == 'me' ||
+        uid == IdentityService.instance.cached ||
+        SafetyService.instance.isBlocked(uid));
+  }
+
+  /// Players in the games I host or have a place in, with that game.
+  List<({Player player, Game game})> get partners => _playersIn({
+        for (final g in [...hostedGames, ...remoteGames])
+          if (hostedGames.any((h) => h.id == g.id) ||
+              g.hostUid == IdentityService.instance.cached ||
+              g.playerIds.contains(IdentityService.instance.cached))
+            g.id: g,
+      }.values);
+
+  List<({Player player, Game game})> _playersIn(Iterable<Game> games) {
+    final seen = <String>{};
+    return [
+      for (final g in games)
+        for (final p in _othersIn(g).values)
+          if (seen.add(p.id)) (player: p, game: g),
+    ];
+  }
+
+  /// Players who aren't friends yet: first those in my games, then some from
+  /// the newest other games.
+  List<({Player player, Game game, bool together})> get suggestedFriends {
+    final known = friends.map((f) => f.userId).toSet();
+    final mine = partners;
+    known.addAll(mine.map((s) => s.player.id));
+    return [
+      for (final s in mine)
+        if (getFriendStatus(s.player.id) == 'none')
+          (player: s.player, game: s.game, together: true),
+      for (final s in _playersIn(remoteGames)
+          .where((s) => !known.contains(s.player.id))
+          .take(20))
+        (player: s.player, game: s.game, together: false),
+    ];
   }
 
   int get pendingFriendRequests =>
       friends.where((f) => f.status == 'pending_in').length;
 
-  void _pushFriendRequest(String theirUid) {
+  Future<bool> _pushFriendRequest(String theirUid) async {
     final myUid = IdentityService.instance.cached;
-    if (myUid == null) return;
-    GameSyncService.instance.sendFriendRequest(
+    if (myUid == null) return true;
+    return GameSyncService.instance.sendFriendRequest(
       myUid: myUid,
       mySnapshot: currentUser.value,
       theirUid: theirUid,
@@ -556,10 +631,10 @@ class AppController extends GetxController {
     );
   }
 
-  void _pushFriendAccept(String theirUid) {
+  Future<bool> _pushFriendAccept(String theirUid) async {
     final myUid = IdentityService.instance.cached;
-    if (myUid == null) return;
-    GameSyncService.instance.acceptFriendRequest(
+    if (myUid == null) return true;
+    return GameSyncService.instance.acceptFriendRequest(
       myUid: myUid,
       mySnapshot: currentUser.value,
       theirUid: theirUid,
@@ -594,14 +669,15 @@ class AppController extends GetxController {
       }),
       // Friend list one-shot — the override UID may have just been
       // set, in which case the persistent stream isn't subscribed yet.
-      Future(() async {
-        final myUid = IdentityService.instance.cached;
-        if (myUid == null) return;
-        final entries =
-            await GameSyncService.instance.fetchMyFriends(myUid);
-        if (entries.isNotEmpty) _mergeRemoteFriends(entries);
-      }),
+      _refreshFriends(),
     ]);
+  }
+
+  Future<void> _refreshFriends() async {
+    final myUid = IdentityService.instance.cached;
+    if (myUid == null) return;
+    final entries = await GameSyncService.instance.fetchMyFriends(myUid);
+    if (entries != null) syncFriends(entries);
   }
 
   /// Re-subscribes to per-account streams after a fresh sign-in. The
@@ -641,11 +717,14 @@ class AppController extends GetxController {
     if (myUid == null) return;
     _friendsSub = GameSyncService.instance
         .streamMyFriends(myUid)
-        .listen(_mergeRemoteFriends,
+        .listen(syncFriends,
             onError: (e) => debugPrint('AppController friends sub error: $e'));
   }
 
-  void _mergeRemoteFriends(List<RemoteFriendEntry> entries) {
+  /// Makes my friend list match the server's, which also has what this phone
+  /// is still sending. Whoever isn't in it declined, or ended the friendship.
+  @visibleForTesting
+  void syncFriends(List<RemoteFriendEntry> entries) {
     final remote = entries
         .where((r) => !SafetyService.instance.isBlocked(r.otherUid))
         .toList();
@@ -655,15 +734,24 @@ class AppController extends GetxController {
       final p = r.otherSnapshot;
       if (p != null) registerRemotePlayer(p.copyWith(id: r.otherUid));
     }
-    // Replace the local list with the remote authority while keeping
-    // any legacy local-only entries (those with no Firestore mirror).
-    final remoteUids = remote.map((r) => r.otherUid).toSet();
-    final localOnly = friends.where((f) => !remoteUids.contains(f.userId));
-    final next = <FriendEntry>[
-      ...localOnly,
-      ...remote.map((r) => FriendEntry(userId: r.otherUid, status: r.status)),
-    ];
-    friends.assignAll(next);
+    friends.assignAll(
+        remote.map((r) => FriendEntry(userId: r.otherUid, status: r.status)));
+    friendsLoaded.value = true;
+  }
+
+  /// Follows the chat with each friend, and lets go of those with players who
+  /// no longer are one, except the one on screen.
+  void _syncFriendChats(List<FriendEntry> entries) {
+    final uids = {
+      for (final f in entries)
+        if (f.status == 'friends') f.userId,
+    };
+    uids.forEach(_ensureDmChatSub);
+    for (final uid in {..._dmChatSubs.keys, ...friendChats.keys}) {
+      if (uids.contains(uid) || uid == openChat) continue;
+      _dmChatSubs.remove(uid)?.cancel();
+      friendChats.remove(uid);
+    }
   }
 
   // ─── Bookings ─────────────────────────────────────────────────────────────
@@ -880,12 +968,14 @@ class AppController extends GetxController {
       _openChats.add(uid);
       if (isNew) PlanService.instance.record(LimitedAction.chat, uid);
     }
-    GameSyncService.instance.sendDmMessage(
+    _ensureDmChatSub(uid);
+    if (!await GameSyncService.instance.sendDmMessage(
       conversationId: GameSyncService.dmConversationId(myUid, uid),
       message: msg,
       fromUid: myUid,
-    );
-    _ensureDmChatSub(uid);
+    )) {
+      _toast("Your message wasn't sent", 'Please try again.');
+    }
   }
 
   /// Subscribes to a game's chat thread once. Subsequent calls are

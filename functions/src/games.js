@@ -138,10 +138,15 @@ export async function startChat({ db, now }, uid, { otherUid }) {
   const ref = db.doc(`dms/${members.join('__')}`);
   const usage = usageRef(db, uid, now);
   await db.runTransaction(async (tx) => {
-    const [thread, other, entitlement, used] = await tx.getAll(
-      ref, db.doc(`users/${otherUid}`), db.doc(`entitlements/${uid}`), usage);
+    const [thread, other, entitlement, used, friendship] = await tx.getAll(
+      ref, db.doc(`users/${otherUid}`), db.doc(`entitlements/${uid}`), usage,
+      db.doc(`users/${uid}/friends/${otherUid}`));
+    if (!thread.exists && !other.exists) fail('not-found', 'This player is no longer available.');
+    // As in firestore.rules. Only the player who was asked can make it so.
+    if (friendship.data()?.status !== 'friends') {
+      fail('failed-precondition', 'You can only message your friends.');
+    }
     if (thread.exists) return;
-    if (!other.exists) fail('not-found', 'This player is no longer available.');
     const chats = used.data()?.chats ?? 0;
     enforceLimit('chat', chats, planOf(entitlement.data(), now));
     tx.create(ref, { members, startedBy: uid, createdAt: now });

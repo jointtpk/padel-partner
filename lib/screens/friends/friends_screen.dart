@@ -3,10 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import '../../core/widgets/circle_icon_button.dart';
 import '../../core/theme/tokens.dart';
-import '../../core/mock_data.dart';
+import '../../core/models/game.dart';
 import '../../core/models/player.dart';
 import '../../core/widgets/avatar_widget.dart';
 import '../../core/widgets/chip_widget.dart';
+import '../../core/widgets/friend_button.dart';
+import '../../core/widgets/safety_menu.dart';
 import '../../app/controllers/app_controller.dart';
 import '../../app/routes.dart' show Routes;
 
@@ -139,11 +141,7 @@ class _FriendsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      final friends = store.friends
-          .where((f) => f.status == 'friends')
-          .map((f) => playerById(f.userId))
-          .whereType<Player>()
-          .toList();
+      final friends = store.friendPlayers('friends');
 
       if (friends.isEmpty) {
         return _EmptyState(
@@ -208,6 +206,7 @@ class _FriendRow extends StatelessWidget {
               child: Text('Message', style: AppFonts.body(12, color: Colors.white, weight: FontWeight.w600)),
             ),
           ),
+          SafetyMenuButton(uid: player.id, name: player.name),
         ],
       ),
     );
@@ -223,17 +222,9 @@ class _RequestsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      final incoming = store.friends
-          .where((f) => f.status == 'pending_in')
-          .map((f) => playerById(f.userId))
-          .whereType<Player>()
-          .toList();
+      final incoming = store.friendPlayers('pending_in');
 
-      final outgoing = store.friends
-          .where((f) => f.status == 'pending_out')
-          .map((f) => playerById(f.userId))
-          .whereType<Player>()
-          .toList();
+      final outgoing = store.friendPlayers('pending_out');
 
       if (incoming.isEmpty && outgoing.isEmpty) {
         return _EmptyState(
@@ -256,11 +247,11 @@ class _RequestsTab extends StatelessWidget {
             const SizedBox(height: 8),
           ],
           if (outgoing.isNotEmpty) ...[
-            _SectionLabel('Sent'),
+            _SectionLabel('Sent, waiting for an answer'),
             const SizedBox(height: 12),
             ...outgoing.map((p) => Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: _OutgoingRequestCard(player: p),
+              child: _OutgoingRequestCard(player: p, store: store),
             )),
           ],
         ],
@@ -324,9 +315,12 @@ class _IncomingRequestCard extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               GestureDetector(
-                // Also on the server, or the request would come back.
+                behavior: HitTestBehavior.opaque,
                 onTap: () => store.removeFriend(player.id),
-                child: Text('Decline', style: AppFonts.body(12, color: AppColors.ink.withOpacity(0.45))),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  child: Text('Decline', style: AppFonts.body(12, color: AppColors.ink.withOpacity(0.6))),
+                ),
               ),
             ],
           ),
@@ -337,8 +331,9 @@ class _IncomingRequestCard extends StatelessWidget {
 }
 
 class _OutgoingRequestCard extends StatelessWidget {
-  const _OutgoingRequestCard({required this.player});
+  const _OutgoingRequestCard({required this.player, required this.store});
   final Player player;
+  final AppController store;
 
   @override
   Widget build(BuildContext context) {
@@ -363,13 +358,19 @@ class _OutgoingRequestCard extends StatelessWidget {
               ],
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              color: AppColors.mist,
-              borderRadius: BorderRadius.circular(kBorderRadiusPill),
+          GestureDetector(
+            onTap: () {
+              HapticFeedback.selectionClick();
+              store.removeFriend(player.id);
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.mist,
+                borderRadius: BorderRadius.circular(kBorderRadiusPill),
+              ),
+              child: Text('Cancel', style: AppFonts.body(12, color: AppColors.ink, weight: FontWeight.w600)),
             ),
-            child: Text('Pending', style: AppFonts.body(12, color: AppColors.ink.withOpacity(0.50))),
           ),
         ],
       ),
@@ -386,15 +387,13 @@ class _SuggestedTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      // Suggest players from recent games who aren't already friends
-      final friendIds = store.friends.map((f) => f.userId).toSet()..add(kMe.id);
-      final suggested = kPlayers.where((p) => !friendIds.contains(p.id)).toList();
+      final suggested = store.suggestedFriends;
 
       if (suggested.isEmpty) {
         return _EmptyState(
-          icon: '🎉',
-          title: 'You know everyone!',
-          sub: 'Play more games to meet new players.',
+          icon: '🎾',
+          title: 'Nobody new yet',
+          sub: 'Players from your games and other games on the app show up here.',
         );
       }
 
@@ -402,22 +401,19 @@ class _SuggestedTab extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
         separatorBuilder: (_, __) => const SizedBox(height: 12),
         itemCount: suggested.length,
-        itemBuilder: (_, i) => _SuggestedCard(player: suggested[i], store: store),
+        itemBuilder: (_, i) => _SuggestedCard(suggestion: suggested[i]),
       );
     });
   }
 }
 
 class _SuggestedCard extends StatelessWidget {
-  const _SuggestedCard({required this.player, required this.store});
-  final Player player;
-  final AppController store;
+  const _SuggestedCard({required this.suggestion});
+  final ({Player player, Game game, bool together}) suggestion;
 
   @override
   Widget build(BuildContext context) {
-    // Find shared game
-    final sharedGame = kGames.firstWhereOrNull((g) =>
-        g.playerIds.contains(player.id) && g.playerIds.contains(kMe.id));
+    final (:player, :game, :together) = suggestion;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -440,52 +436,32 @@ class _SuggestedCard extends StatelessWidget {
                   children: [
                     LevelBadge(levelKey: player.tier),
                     const SizedBox(width: 6),
-                    Text(player.city, style: AppFonts.body(11, color: AppColors.ink.withOpacity(0.45))),
+                    Flexible(
+                      child: Text(player.city,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppFonts.body(11, color: AppColors.ink.withOpacity(0.45))),
+                    ),
                   ],
                 ),
-                if (sharedGame != null) ...[
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Icon(Icons.sports_tennis_rounded, size: 11, color: AppColors.blue700),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Played at ${sharedGame.club}',
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(Icons.sports_tennis_rounded, size: 11, color: AppColors.blue700),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        together ? 'Your game at ${game.club}' : 'Plays at ${game.club}',
+                        overflow: TextOverflow.ellipsis,
                         style: AppFonts.body(11, color: AppColors.blue700),
                       ),
-                    ],
-                  ),
-                ],
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
           const SizedBox(width: 10),
-          Obx(() {
-            final status = store.getFriendStatus(player.id);
-            return GestureDetector(
-              onTap: status == 'none'
-                  ? () {
-                      HapticFeedback.selectionClick();
-                      store.addFriend(player.id);
-                    }
-                  : null,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: status == 'none' ? AppColors.ink : AppColors.mist,
-                  borderRadius: BorderRadius.circular(kBorderRadiusPill),
-                ),
-                child: Text(
-                  status == 'none' ? '+ Add' : 'Sent',
-                  style: AppFonts.body(12,
-                    color: status == 'none' ? Colors.white : AppColors.ink.withOpacity(0.45),
-                    weight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            );
-          }),
+          FriendButton(uid: player.id, name: player.name),
         ],
       ),
     );

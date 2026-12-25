@@ -109,13 +109,17 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.of(context).padding.bottom;
+    final input = _InputBar(ctrl: _inputCtrl, focus: _inputFocus, onSend: _send, bottom: bottom);
     return Scaffold(
       backgroundColor: AppColors.paper,
       body: Column(
         children: [
           _ChatHeader(title: _title, type: _type, id: _id, store: _store),
           Expanded(child: _MessageList(store: _store, type: _type, id: _id, scrollCtrl: _scrollCtrl)),
-          _InputBar(ctrl: _inputCtrl, focus: _inputFocus, onSend: _send, bottom: bottom),
+          if (_type == 'game') input else
+            Obx(() => _store.friendsLoaded.value && !_store.isFriend(_id)
+                ? _NotFriends(name: _title, bottom: bottom)
+                : input),
         ],
       ),
     );
@@ -376,6 +380,26 @@ class _EmptyChat extends StatelessWidget {
       ),
     );
   }
+}
+
+// ─── No longer friends ────────────────────────────────────────────────────────
+
+class _NotFriends extends StatelessWidget {
+  const _NotFriends({required this.name, required this.bottom});
+  final String name;
+  final double bottom;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        color: Colors.white,
+        padding: EdgeInsets.fromLTRB(24, 16, 24, bottom + 16),
+        child: Text(
+          "You and $name aren't friends, so you can't message each other.",
+          textAlign: TextAlign.center,
+          style: AppFonts.body(13, color: AppColors.ink.withOpacity(0.7), height: 1.4),
+        ),
+      );
 }
 
 // ─── Input bar ────────────────────────────────────────────────────────────────

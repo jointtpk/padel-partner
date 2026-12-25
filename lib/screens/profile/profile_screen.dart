@@ -177,7 +177,7 @@ class _ProfileHeaderSliver extends StatelessWidget {
                 ] else
                   Obx(() {
                     final status = store.getFriendStatus(player.id);
-                    return _FriendPill(uid: player.id, status: status, store: store);
+                    return _FriendPill(player: player, status: status, store: store);
                   }),
               ],
             ),
@@ -405,7 +405,7 @@ class _SettingsMenu extends StatelessWidget {
                 sub: 'See and unblock players',
                 onTap: () {
                   goBack();
-                  showBlockedUsers((uid) => playerById(uid)?.name ?? 'Player');
+                  showBlockedUsers();
                 },
               ),
               Wrap(
@@ -579,35 +579,41 @@ class _SettingsTile extends StatelessWidget {
 }
 
 class _FriendPill extends StatelessWidget {
-  const _FriendPill({required this.uid, required this.status, required this.store});
-  final String uid;
+  const _FriendPill({required this.player, required this.status, required this.store});
+  final Player player;
   final String status;
   final AppController store;
 
   @override
   Widget build(BuildContext context) {
     if (status == 'friends') {
-      return Container(
+      return GestureDetector(
+        onTap: () => confirmRemoveFriend(uid: player.id, name: player.name),
+        child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
           color: AppColors.success,
           borderRadius: BorderRadius.circular(kBorderRadiusPill),
         ),
         child: Text('Friends', style: AppFonts.body(12, color: Colors.white, weight: FontWeight.w600)),
+        ),
       );
     }
     if (status == 'pending_out') {
-      return Container(
+      return GestureDetector(
+        onTap: () => confirmRemoveFriend(uid: player.id, name: player.name),
+        child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
           color: Colors.white.withOpacity(0.10),
           borderRadius: BorderRadius.circular(kBorderRadiusPill),
         ),
         child: Text('Request sent', style: AppFonts.body(12, color: Colors.white.withOpacity(0.60))),
+        ),
       );
     }
     return GestureDetector(
-      onTap: () => store.addFriend(uid),
+      onTap: () => store.addFriend(player.id),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
@@ -767,18 +773,10 @@ class _PartnersTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Co-players from shared games
-    final partnerIds = <String>{};
-    for (final g in kGames) {
-      if (g.playerIds.contains(player.id)) {
-        partnerIds.addAll(g.playerIds.where((id) => id != player.id));
-      }
-    }
-
-    final partners = partnerIds
-        .map(playerById)
-        .whereType<Player>()
-        .toList();
+    final isOwn = player.id == store.currentUser.value.id;
+    final partners = isOwn
+        ? store.partners.map((p) => p.player).toList()
+        : const <Player>[];
 
     if (partners.isEmpty) {
       return _EmptyTab(icon: '🤝', title: 'No partners yet', sub: 'Players met in games will appear here.');
@@ -790,7 +788,6 @@ class _PartnersTab extends StatelessWidget {
       itemCount: partners.length,
       itemBuilder: (_, i) {
         final p = partners[i];
-        final isOwn = player.id == AppController.to.currentUser.value.id;
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),
           child: Row(

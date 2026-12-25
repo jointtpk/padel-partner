@@ -216,8 +216,9 @@ class GameSyncService {
 
   /// One-shot fetch of [myUid]'s friend entries. Same purpose as
   /// [fetchAllGames] — recovers from a stalled or just-attached stream.
-  Future<List<RemoteFriendEntry>> fetchMyFriends(String myUid) async {
-    if (!_enabled) return const [];
+  /// Null on failure.
+  Future<List<RemoteFriendEntry>?> fetchMyFriends(String myUid) async {
+    if (!_enabled) return null;
     try {
       final snap = await _firestore!
           .collection('users').doc(myUid)
@@ -228,7 +229,7 @@ class GameSyncService {
           .toList();
     } catch (e) {
       debugPrint('GameSyncService.fetchMyFriends error: $e');
-      return const [];
+      return null;
     }
   }
 
@@ -561,6 +562,21 @@ class GameSyncService {
       debugPrint('GameSyncService.removeFriend error: $e');
       return false;
     }
+  }
+
+  /// Shows my changed profile to [friendUids], who each hold a copy of it.
+  /// Separately, so that a friendship that has just ended stops no other.
+  Future<void> updateFriendSnapshots(
+      String myUid, Player mySnapshot, List<String> friendUids) async {
+    if (!_enabled) return;
+    await Future.wait(friendUids.map((uid) => _firestore!
+        .doc('users/$uid/friends/$myUid')
+        .update({
+          'otherSnapshot': mySnapshot.toPublicMap(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        })
+        .catchError((Object e) =>
+            debugPrint('GameSyncService.updateFriendSnapshots error: $e'))));
   }
 
   /// Stream of every friend entry for [myUid] — incoming requests,

@@ -266,7 +266,15 @@ class _FriendChatsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      final chatFriendIds = store.friendChats.keys.toList();
+      // Newest first. A message still being sent has no time yet.
+      int at(String uid) {
+        final last = store.friendChats[uid]?.lastOrNull;
+        if (last == null) return -1;
+        return last.sentAt == 0 ? DateTime.now().microsecondsSinceEpoch : last.sentAt;
+      }
+
+      final chatFriendIds = store.friendChats.keys.toList()
+        ..sort((a, b) => at(b).compareTo(at(a)));
 
       if (chatFriendIds.isEmpty) {
         return _EmptyTab(
