@@ -70,6 +70,8 @@ class AvatarWidget extends StatelessWidget {
   Widget _initials() => Center(
         child: Text(
           initials,
+          // They have to stay inside the circle.
+          textScaler: TextScaler.noScaling,
           style: AppFonts.display(
             size * 0.38,
             color: AppColors.ink,
@@ -80,23 +82,28 @@ class AvatarWidget extends StatelessWidget {
 }
 
 class EmptySlotWidget extends StatelessWidget {
-  const EmptySlotWidget({super.key, this.size = 36, this.tappable = true});
+  const EmptySlotWidget({super.key, this.size = 36, this.tappable = true, this.outlined = true});
 
   final double size;
 
   /// Whether to show a plus, which invites a tap.
   final bool tappable;
 
+  /// Whether to draw the circle around it.
+  final bool outlined;
+
   @override
   Widget build(BuildContext context) {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: AppColors.ball.withOpacity(0.12),
-        border: Border.all(color: AppColors.ball, width: 2, style: BorderStyle.solid),
-      ),
+      decoration: outlined
+          ? BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.ball.withOpacity(0.12),
+              border: Border.all(color: AppColors.ball, width: 2, style: BorderStyle.solid),
+            )
+          : null,
       child: Center(
         child: tappable
             ? Text(

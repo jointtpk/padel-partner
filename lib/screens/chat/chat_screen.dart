@@ -1,10 +1,16 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import '../../core/widgets/avatar_widget.dart';
-import '../../core/widgets/ball_widget.dart';
 import '../../core/widgets/circle_icon_button.dart';
+import '../../core/widgets/game_court.dart';
+import '../../core/widgets/raised.dart';
+import '../../core/scene/camera.dart';
+import '../../core/scene/moving.dart';
+import '../../core/scene/pictures.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
 import '../../core/models/tournament.dart';
@@ -168,7 +174,12 @@ class _ChatScreenState extends State<ChatScreen> {
         body: Column(
           children: [
             _ChatHeader(title: _title, type: _type, id: _id, store: _store),
-            Expanded(child: _MessageList(store: _store, type: _type, id: _id, scrollCtrl: _scrollCtrl)),
+            Expanded(
+              child: CustomPaint(
+                painter: const _CourtFloor(),
+                child: _MessageList(store: _store, type: _type, id: _id, scrollCtrl: _scrollCtrl),
+              ),
+            ),
             if (_type != 'friend') input else
               Obx(() => _store.friendsLoaded.value && !_store.isFriend(_id)
                   ? _NotFriends(name: _title, bottom: bottom)
@@ -193,23 +204,23 @@ class _ChatHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final top = MediaQuery.of(context).padding.top;
     return Container(
-      color: AppColors.blue900,
-      padding: EdgeInsets.fromLTRB(16, top + 10, 16, 14),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [AppColors.blue900, AppColors.blue850],
+        ),
+        boxShadow: [
+          BoxShadow(color: Color(0x3318213F), blurRadius: 14, offset: Offset(0, 8)),
+          BoxShadow(color: Color(0xFF111B42), offset: Offset(0, 4)),
+        ],
+      ),
+      padding: EdgeInsets.fromLTRB(16, top + 8, 16, 8),
       child: Row(
         children: [
           PageBackButton(),
           const SizedBox(width: 12),
-          // Avatar / icon
-          type == 'friend'
-              ? _FriendMiniAvatar(uid: id)
-              : Container(
-                  width: 36, height: 36,
-                  decoration: BoxDecoration(
-                    color: AppColors.blue800,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Center(child: BallWidget(size: 18, glow: false)),
-                ),
+          _HeaderPicture(type: type, id: id, store: store),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -224,7 +235,7 @@ class _ChatHeader extends StatelessWidget {
                       'tournament' => 'Organiser and players',
                       _ => '$count messages',
                     },
-                    style: AppFonts.body(11, color: Colors.white.withOpacity(0.50)),
+                    style: AppFonts.body(11, color: Colors.white.withOpacity(0.75)),
                   );
                 }),
               ],
@@ -239,26 +250,44 @@ class _ChatHeader extends StatelessWidget {
   }
 }
 
-class _FriendMiniAvatar extends StatelessWidget {
-  const _FriendMiniAvatar({required this.uid});
-  final String uid;
+/// What the chat is about: the friend, the game's court, or a trophy.
+class _HeaderPicture extends StatelessWidget {
+  const _HeaderPicture({required this.type, required this.id, required this.store});
+  final String type;
+  final String id;
+  final AppController store;
+
+  static const _size = Size(84, 60);
 
   @override
   Widget build(BuildContext context) {
-    final p = playerById(uid);
-    if (p == null) {
-      return Container(
-        width: 36, height: 36,
-        decoration: BoxDecoration(color: AppColors.mist, shape: BoxShape.circle),
-      );
+    switch (type) {
+      case 'friend':
+        final p = playerById(id);
+        return Raised(
+          radius: 24,
+          depth: 4,
+          padding: const EdgeInsets.all(2),
+          child: p == null
+              ? const CircleAvatar(radius: 22, backgroundColor: AppColors.mist)
+              : AvatarWidget(player: p, size: 44),
+        );
+      case 'tournament':
+        return const TurningTrophy(size: Size(46, 56));
+      default:
+        return Obx(() {
+          final game = store.gameById(id);
+          return game == null
+              ? const BouncingBall(size: Size(46, 56), radius: 12)
+              : GameCourt(game: game, size: _size);
+        });
     }
-    return AvatarWidget(player: p);
   }
 }
 
 // ─── Message list ─────────────────────────────────────────────────────────────
 
-class _MessageList extends StatelessWidget {
+class _MessageList extends StatefulWidget {
   const _MessageList({required this.store, required this.type, required this.id, required this.scrollCtrl});
   final AppController store;
   final String type;
@@ -266,7 +295,17 @@ class _MessageList extends StatelessWidget {
   final ScrollController scrollCtrl;
 
   @override
+  State<_MessageList> createState() => _MessageListState();
+}
+
+class _MessageListState extends State<_MessageList> {
+  /// How many messages have been on the screen, or were here from the start.
+  /// Only the ones after them pop in.
+  int? _seen;
+
+  @override
   Widget build(BuildContext context) {
+    final _MessageList(:store, :type, :id, :scrollCtrl) = widget;
     return Obx(() {
       final messages = store.chatsOf(type)[id] ?? [];
       final tournament = type == 'tournament'
@@ -277,9 +316,11 @@ class _MessageList extends StatelessWidget {
         return _EmptyChat(type: type);
       }
 
+      final seen = _seen ??= messages.length;
+
       return ListView.builder(
         controller: scrollCtrl,
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
         itemCount: messages.length,
         itemBuilder: (_, i) {
           final msg = messages[i];
@@ -287,7 +328,7 @@ class _MessageList extends StatelessWidget {
           final prev = i > 0 ? messages[i - 1] : null;
           final showSender = !isMe && (prev == null || prev.from != msg.from);
 
-          return _MessageBubble(
+          final bubble = _MessageBubble(
             from: msg.from,
             sender: isMe ? null : _senderOf(msg.from, tournament),
             text: msg.text,
@@ -295,10 +336,115 @@ class _MessageList extends StatelessWidget {
             isMe: isMe,
             showSender: showSender,
           );
+          return i < seen
+              ? bubble
+              : _PopIn(
+                  key: ValueKey(i),
+                  fromRight: isMe,
+                  onShown: () => _seen = math.max(_seen!, i + 1),
+                  child: bubble,
+                );
         },
       );
     });
   }
+}
+
+/// A new message, which swings up from the page once.
+class _PopIn extends StatefulWidget {
+  const _PopIn({super.key, required this.child, required this.fromRight, required this.onShown});
+  final Widget child;
+  final bool fromRight;
+  final VoidCallback onShown;
+
+  @override
+  State<_PopIn> createState() => _PopInState();
+}
+
+class _PopInState extends State<_PopIn> with SingleTickerProviderStateMixin {
+  late final _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 420));
+  late final _up = CurvedAnimation(parent: _ctrl, curve: Curves.easeOutBack);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_ctrl.value > 0) return;
+    if (movesIn(context)) {
+      _ctrl.forward();
+    } else {
+      _ctrl.value = 1;
+    }
+    widget.onShown();
+  }
+
+  @override
+  void dispose() {
+    _up.dispose();
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _up,
+        child: widget.child,
+        builder: (context, child) {
+          final left = 1 - _up.value;
+          return Opacity(
+            opacity: (_ctrl.value * 3).clamp(0, 1),
+            child: Transform(
+              alignment: widget.fromRight ? Alignment.bottomRight : Alignment.bottomLeft,
+              transform: Matrix4.identity()
+                ..setEntry(3, 2, .0016)
+                ..rotateX(-left * 1.1)
+                ..rotateY(left * (widget.fromRight ? .5 : -.5))
+                ..scaleByDouble(1 - left * .3, 1 - left * .3, 1, 1),
+              child: child,
+            ),
+          );
+        },
+      );
+}
+
+/// A pale court on the floor behind the messages, too faint to disturb them.
+class _CourtFloor extends CustomPainter {
+  const _CourtFloor();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.height < 160) return; // the keyboard leaves no room for it
+    canvas.clipRect(Offset.zero & size);
+    final camera = CourtCamera(
+      yaw: .5, pitch: .62,
+      box: Rect.fromLTRB(-size.width * .22, size.height * .1, size.width * 1.22, size.height * .96),
+    );
+    Path area(double x0, double z0, double x1, double z1, [double y = 0]) => Path()
+      ..addPolygon([
+        camera.at(x0, y, z0), camera.at(x1, y, z0), camera.at(x1, y, z1), camera.at(x0, y, z1),
+      ], true);
+    canvas
+      ..drawPath(area(-5.4, -10.4, 5.4, 10.4, -.9), Paint()..color = const Color(0xFFD5DDF3))
+      ..drawPath(area(-5.4, -10.4, 5.4, 10.4), Paint()..color = const Color(0xFFE4EAFA));
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5
+      ..color = Colors.white;
+    canvas.drawPath(area(-5, -10, 5, 10), line);
+    for (final (x0, z0, x1, z1) in const [(-5.0, -6.95, 5.0, -6.95), (-5.0, 6.95, 5.0, 6.95), (0.0, -6.95, 0.0, 6.95)]) {
+      canvas.drawLine(camera.at(x0, 0, z0), camera.at(x1, 0, z1), line);
+    }
+    // The net.
+    final net = Path()
+      ..addPolygon([
+        camera.at(-5, 0, 0), camera.at(5, 0, 0), camera.at(5, .95, 0), camera.at(-5, .95, 0),
+      ], true);
+    canvas
+      ..drawPath(net, Paint()..color = const Color(0x66C3CFEE))
+      ..drawLine(camera.at(-5, .95, 0), camera.at(5, .95, 0), line);
+  }
+
+  @override
+  bool shouldRepaint(_CourtFloor old) => false;
 }
 
 typedef _Sender = ({String name, String initials, Color? color});
@@ -376,7 +522,7 @@ class _MessageBubble extends StatelessWidget {
                     padding: const EdgeInsets.only(left: 4, bottom: 3),
                     child: Text(
                       player.name.split(' ').first,
-                      style: AppFonts.mono(9, color: AppColors.ink.withOpacity(0.40), letterSpacing: 0.3),
+                      style: AppFonts.mono(9, color: AppColors.ink.withOpacity(0.70), letterSpacing: 0.3),
                     ),
                   ),
                 GestureDetector(
@@ -388,14 +534,31 @@ class _MessageBubble extends StatelessWidget {
                   constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.70),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
-                    color: isMe ? AppColors.ink : Colors.white,
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: isMe
+                          ? const [Color(0xFF2B3969), AppColors.ink]
+                          : const [Colors.white, Color(0xFFF7F9FE)],
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.ink.withValues(alpha: isMe ? .24 : .13),
+                        blurRadius: 12,
+                        offset: const Offset(0, 8),
+                      ),
+                      // The thick lower edge.
+                      BoxShadow(
+                        color: isMe ? const Color(0xFF070C1F) : const Color(0xFFBCC7E2),
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                     borderRadius: BorderRadius.only(
                       topLeft: const Radius.circular(18),
                       topRight: const Radius.circular(18),
                       bottomLeft: Radius.circular(isMe ? 18 : 4),
                       bottomRight: Radius.circular(isMe ? 4 : 18),
                     ),
-                    border: isMe ? null : Border.all(color: AppColors.line),
                   ),
                   child: Text(
                     text,
@@ -403,10 +566,10 @@ class _MessageBubble extends StatelessWidget {
                   ),
                 )),
                 Padding(
-                  padding: const EdgeInsets.only(top: 3, left: 4, right: 4),
+                  padding: const EdgeInsets.only(top: 8, left: 4, right: 4),
                   child: Text(
                     time,
-                    style: AppFonts.mono(9, color: AppColors.ink.withOpacity(0.30)),
+                    style: AppFonts.mono(9, color: AppColors.ink.withOpacity(0.65)),
                   ),
                 ),
               ],
@@ -432,7 +595,11 @@ class _EmptyChat extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(switch (type) { 'friend' => '👋', 'tournament' => '🏆', _ => '🎾' }, style: const TextStyle(fontSize: 36)),
+            switch (type) {
+              'friend' => const RacketAndBall(),
+              'tournament' => const TurningTrophy(size: Size(130, 140), shine: true),
+              _ => const BouncingBall(size: Size(130, 150), radius: 32),
+            },
             const SizedBox(height: 14),
             Text(
               switch (type) {
@@ -441,6 +608,7 @@ class _EmptyChat extends StatelessWidget {
                 _ => 'Team chat is open',
               },
               style: AppFonts.display(18, color: AppColors.ink, letterSpacing: -0.3),
+              textAlign: TextAlign.center,
             ),
             const SizedBox(height: 6),
             Text(
@@ -450,7 +618,7 @@ class _EmptyChat extends StatelessWidget {
                   'Talk to the organiser and the other players. Press and hold a message to report it.',
                 _ => 'Coordinate with your team before the game. Press and hold a message to report it.',
               },
-              style: AppFonts.body(13, color: AppColors.ink.withOpacity(0.50), height: 1.5),
+              style: AppFonts.body(13, color: AppColors.ink.withOpacity(0.70), height: 1.5),
               textAlign: TextAlign.center,
             ),
           ],
@@ -519,9 +687,11 @@ class _InputBarState extends State<_InputBar> {
     final keyboardH = MediaQuery.of(context).viewInsets.bottom;
     return Container(
       padding: EdgeInsets.fromLTRB(16, 10, 16, (keyboardH > 0 ? 10 : widget.bottom + 10)),
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(top: BorderSide(color: AppColors.line)),
+        boxShadow: [
+          BoxShadow(color: Color(0x1F18213F), blurRadius: 16, offset: Offset(0, -4)),
+        ],
       ),
       child: Row(
         children: [
@@ -529,7 +699,14 @@ class _InputBarState extends State<_InputBar> {
             child: Container(
               constraints: const BoxConstraints(minHeight: 44, maxHeight: 120),
               decoration: BoxDecoration(
-                color: AppColors.mist,
+                // Pressed into the bar: dark above, light below.
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFFCDD4E5), AppColors.mist, Color(0xFFEDF0F7)],
+                  stops: [0, .2, 1],
+                ),
+                boxShadow: const [BoxShadow(color: Color(0xFFF1F4FB), offset: Offset(0, 2))],
                 borderRadius: BorderRadius.circular(22),
               ),
               child: Row(
@@ -570,19 +747,18 @@ class _InputBarState extends State<_InputBar> {
             ),
           ),
           const SizedBox(width: 10),
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            width: 44, height: 44,
-            decoration: BoxDecoration(
-              color: _hasText ? AppColors.ink : AppColors.mist,
-              shape: BoxShape.circle,
-            ),
-            child: GestureDetector(
-              onTap: _hasText ? widget.onSend : null,
+          Raised(
+            onTap: _hasText ? widget.onSend : null,
+            label: 'Send',
+            color: _hasText ? AppColors.ball : AppColors.mist,
+            radius: 22,
+            depth: 4,
+            child: SizedBox.square(
+              dimension: 44,
               child: Icon(
                 Icons.arrow_upward_rounded,
-                color: _hasText ? AppColors.ball : AppColors.ink.withOpacity(0.25),
-                size: 20,
+                color: _hasText ? AppColors.ink : AppColors.ink.withOpacity(0.35),
+                size: 22,
               ),
             ),
           ),

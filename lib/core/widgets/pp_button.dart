@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/tokens.dart';
+import 'raised.dart';
 
 enum PPButtonVariant { primary, ball, blue, outline, glass }
 
@@ -46,31 +47,46 @@ class _PPButtonState extends State<PPButton> {
       _    => 18.0,
     };
 
-    final (bg, fg, border, shadow) = switch (widget.variant) {
+    final (bg, fg, border) = switch (widget.variant) {
       PPButtonVariant.ball => (
           AppColors.ball, AppColors.ink, null,
-          [BoxShadow(color: AppColors.ball.withOpacity(0.40), blurRadius: 20, offset: const Offset(0, 8))],
         ),
       PPButtonVariant.blue => (
           AppColors.blue800, Colors.white, null,
-          <BoxShadow>[],
         ),
       PPButtonVariant.outline => (
           Colors.transparent, AppColors.ink,
           Border.all(color: AppColors.ink, width: 1.5),
-          <BoxShadow>[],
         ),
       PPButtonVariant.glass => (
           Colors.white.withOpacity(0.12), Colors.white,
           Border.all(color: Colors.white.withOpacity(0.25)),
-          <BoxShadow>[],
         ),
       _ => (
           AppColors.ink, Colors.white, null,
-          [BoxShadow(color: AppColors.ink.withOpacity(0.25), blurRadius: 20, offset: const Offset(0, 8))],
         ),
     };
 
+    // Solid buttons stand off the page.
+    if (border == null) {
+      return Opacity(
+        opacity: widget.disabled ? 0.45 : 1.0,
+        child: Raised(
+          onTap: () {
+            if (!widget.disabled) widget.onTap?.call();
+          },
+          color: bg,
+          radius: r,
+          padding: pad,
+          child: Center(
+            child: DefaultTextStyle(
+              style: AppFonts.display(fs, color: fg, letterSpacing: 0.02 * fs),
+              child: widget.child,
+            ),
+          ),
+        ),
+      );
+    }
     return GestureDetector(
       onTapDown: (_) => setState(() => _pressed = true),
       onTapUp: (_) {
@@ -90,7 +106,6 @@ class _PPButtonState extends State<PPButton> {
               color: bg,
               borderRadius: BorderRadius.circular(r),
               border: border,
-              boxShadow: widget.disabled ? [] : shadow,
             ),
             child: Center(
               child: DefaultTextStyle(

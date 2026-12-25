@@ -1,7 +1,9 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import '../../app/controllers/app_controller.dart';
+import '../../core/game_people.dart';
+import '../../core/scene/pictures.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
 import '../../core/models/game.dart';
@@ -9,12 +11,14 @@ import '../../core/models/game_time.dart';
 import '../../core/models/player.dart';
 import '../../core/widgets/avatar_widget.dart';
 import '../../core/widgets/chip_widget.dart';
+import '../../core/widgets/court_diagram.dart';
+import '../../core/widgets/raised.dart';
 import '../../app/routes.dart' show Routes;
 
 // ─── Controller ───────────────────────────────────────────────────────────────
 
 class MatchFinishedController extends GetxController {
-  final step       = 1.obs; // 1=celebrate 2=winner 3=rate 4=summary
+  final step       = 1.obs; // 1=winner 2=rate 3=summary
   final winnerTeam = ''.obs; // 'A' | 'B' | 'draw'
   // playerId → list of tag strings given
   final ratings    = <String, List<String>>{}.obs;
@@ -38,17 +42,25 @@ class MatchFinishedController extends GetxController {
   }
 
   void next() {
-    if (step.value < 4) step.value++;
+    if (step.value < 3) step.value++;
   }
 
-  void setWinner(String team) {
+  /// 'A' is the far side of the court, 'B' the near one.
+  static String teamOf(int slot) => slot.isEven ? 'A' : 'B';
+
+  Future<void> setWinner(String team) async {
+    if (winnerTeam.value.isNotEmpty) return; // already choosing
     winnerTeam.value = team;
     HapticFeedback.mediumImpact();
-    next();
+    // Long enough to see the winners jump.
+    if (team != 'draw') await Future.delayed(const Duration(milliseconds: 1300));
+    if (!isClosed) next();
   }
 
+  bool won(int? mySlot) => mySlot != null && winnerTeam.value == teamOf(mySlot);
+
   // XP earned: base 50, +10 per win
-  int get xpEarned => winnerTeam.value == 'A' ? 60 : 50;
+  int xpEarned(int? mySlot) => won(mySlot) ? 60 : 50;
 
   // New mock level after match
   double get newLevel => (kMe.level + 0.1).clamp(0, 10);
@@ -79,188 +91,133 @@ class MatchFinishedScreen extends StatelessWidget {
           ),
         ),
         child: switch (ctrl.step.value) {
-          2 => _WinnerStep(ctrl: ctrl, game: game, key: const ValueKey(2)),
-          3 => _RateStep(ctrl: ctrl, game: game, key: const ValueKey(3)),
-          4 => _SummaryStep(ctrl: ctrl, game: game, key: const ValueKey(4)),
-          _ => _CelebrationStep(ctrl: ctrl, game: game, key: const ValueKey(1)),
+          2 => _RateStep(ctrl: ctrl, game: game, key: const ValueKey(2)),
+          3 => _SummaryStep(ctrl: ctrl, game: game, key: const ValueKey(3)),
+          _ => _WinnerStep(ctrl: ctrl, game: game, key: const ValueKey(1)),
         },
       )),
     );
   }
 }
 
-// ─── Step 1: Celebration ─────────────────────────────────────────────────────
+// ─── Step 1: Who won ─────────────────────────────────────────────────────────
 
-class _CelebrationStep extends StatefulWidget {
-  const _CelebrationStep({super.key, required this.ctrl, required this.game});
-  final MatchFinishedController ctrl;
-  final Game game;
-
-  @override
-  State<_CelebrationStep> createState() => _CelebrationStepState();
-}
-
-class _CelebrationStepState extends State<_CelebrationStep>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _anim;
-
-  @override
-  void initState() {
-    super.initState();
-    HapticFeedback.heavyImpact();
-    _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 2800))
-      ..forward();
-  }
-
-  @override
-  void dispose() {
-    _anim.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bottom = MediaQuery.of(context).padding.bottom;
-    final top = MediaQuery.of(context).padding.top;
-
-    return Stack(
-      children: [
-        // Confetti
-        AnimatedBuilder(
-          animation: _anim,
-          builder: (_, __) => CustomPaint(
-            painter: _ConfettiPainter(progress: _anim.value),
-            size: Size.infinite,
-          ),
-        ),
-
-        SafeArea(
-          child: Column(
-            children: [
-              SizedBox(height: top > 0 ? 0 : 20),
-              const Spacer(),
-
-              // Trophy
-              Container(
-                width: 96, height: 96,
-                decoration: BoxDecoration(
-                  color: AppColors.ball,
-                  shape: BoxShape.circle,
-                  boxShadow: [BoxShadow(color: AppColors.ball.withOpacity(0.50), blurRadius: 40, spreadRadius: 6)],
-                ),
-                child: const Center(child: Text('🏆', style: TextStyle(fontSize: 48))),
-              ),
-
-              const SizedBox(height: 24),
-              Text('Match over!', style: AppFonts.display(38, color: Colors.white, letterSpacing: -0.8)),
-              const SizedBox(height: 8),
-              Text(
-                '${widget.game.club} · ${GameTime.dayLabel(widget.game)}',
-                style: AppFonts.body(14, color: Colors.white.withOpacity(0.55)),
-              ),
-
-              const SizedBox(height: 32),
-
-              // Player avatars
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: widget.game.playerIds.take(4).map((id) {
-                  final p = playerById(id);
-                  if (p == null) return const SizedBox.shrink();
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Column(
-                      children: [
-                        AvatarWidget(player: p, size: 52, ring: p.id == kMe.id),
-                        const SizedBox(height: 6),
-                        Text(
-                          p.id == kMe.id ? 'You' : p.name.split(' ').first,
-                          style: AppFonts.mono(9, color: Colors.white.withOpacity(0.55)),
-                        ),
-                      ],
-                    ),
-                  );
-                }).toList(),
-              ),
-
-              const Spacer(),
-
-              Padding(
-                padding: EdgeInsets.fromLTRB(24, 0, 24, bottom + 24),
-                child: _PrimaryBtn(
-                  label: 'Who won?',
-                  onTap: widget.ctrl.next,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ─── Step 2: Winner ───────────────────────────────────────────────────────────
-
-class _WinnerStep extends StatelessWidget {
+class _WinnerStep extends StatefulWidget {
   const _WinnerStep({super.key, required this.ctrl, required this.game});
   final MatchFinishedController ctrl;
   final Game game;
 
   @override
+  State<_WinnerStep> createState() => _WinnerStepState();
+}
+
+class _WinnerStepState extends State<_WinnerStep> {
+  @override
+  void initState() {
+    super.initState();
+    HapticFeedback.heavyImpact();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final players = game.playerIds.map(playerById).whereType<Player>().toList();
-    // Split 2v2 — first 2 vs last 2
-    final teamA = players.take(2).toList();
-    final teamB = players.length > 2 ? players.skip(2).toList() : <Player>[];
-    final bottom = MediaQuery.of(context).padding.bottom;
+    final ctrl = widget.ctrl, game = widget.game;
+    final (:players, :mine) = courtOf(game, AppController.to);
+    String names(int side) => [
+          for (final slot in [side, side + 2])
+            if (players[slot] case final player?)
+              slot == mine ? 'You' : player.name.split(' ').first,
+        ].join(', ');
 
-    return SafeArea(
-      child: Column(
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: RadialGradient(
+          center: Alignment(0, 0.2),
+          radius: 0.9,
+          colors: [Color(0xFF35509F), AppColors.blue900],
+        ),
+      ),
+      child: Stack(
         children: [
-          _StepHeader(step: 2, title: 'Who won?'),
-          const Spacer(),
-
-          Text('Select the winning team', style: AppFonts.body(14, color: Colors.white.withOpacity(0.55))),
-          const SizedBox(height: 24),
-
-          // Team A
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: _TeamCard(
-              label: 'Team A',
-              players: teamA,
-              onTap: () => ctrl.setWinner('A'),
-            ),
-          ),
-
-          const SizedBox(height: 14),
-          Text('vs', style: AppFonts.display(20, color: Colors.white.withOpacity(0.30), letterSpacing: -0.3)),
-          const SizedBox(height: 14),
-
-          // Team B
-          if (teamB.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: _TeamCard(
-                label: 'Team B',
-                players: teamB,
-                onTap: () => ctrl.setWinner('B'),
-              ),
-            ),
-
-          const Spacer(),
-
-          Padding(
-            padding: EdgeInsets.fromLTRB(24, 0, 24, bottom + 16),
-            child: GestureDetector(
-              onTap: () {
-                ctrl.winnerTeam.value = 'draw';
-                ctrl.next();
-              },
-              child: Text(
-                "It was a draw",
-                style: AppFonts.body(13, color: Colors.white.withOpacity(0.40)),
+          const Positioned.fill(child: FallingBalls()),
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, area) => SingleChildScrollView(
+                clipBehavior: Clip.none,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: area.maxHeight, minWidth: area.maxWidth),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      Column(
+                        children: [
+                          TurningTrophy(
+                            size: Size(200, (area.maxHeight * .24).clamp(110, 200)),
+                            shine: true,
+                          ),
+                          const SizedBox(height: 6),
+                          Text('Match over!', style: AppFonts.display(33, color: Colors.white, letterSpacing: -0.8)),
+                          const SizedBox(height: 2),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            child: Text(
+                              '${game.club} · ${GameTime.dayLabel(game)}',
+                              textAlign: TextAlign.center,
+                              style: AppFonts.body(13, color: Colors.white.withOpacity(0.82)),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text('Who won? Tap a side of the court',
+                              textAlign: TextAlign.center,
+                              style: AppFonts.body(13, color: Colors.white, weight: FontWeight.w600)),
+                        ],
+                      ),
+                      Obx(() => CourtDiagram(
+                            height: (area.maxHeight * .42).clamp(220, 360),
+                            slotAssignments: players,
+                            slotCount: game.total,
+                            mine: mine,
+                            labels: {if (mine != null) mine: 'You'},
+                            lamps: false,
+                            litSide: switch (ctrl.winnerTeam.value) { 'A' => 0, 'B' => 1, _ => null },
+                            onSide: (side) => ctrl.setWinner(MatchFinishedController.teamOf(side)),
+                          )),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+                        child: Column(
+                          children: [
+                            Obx(() => Row(
+                                  children: [
+                                    for (final side in [0, 1]) ...[
+                                      if (side == 1) const SizedBox(width: 12),
+                                      Expanded(
+                                        child: _TeamButton(
+                                          team: MatchFinishedController.teamOf(side),
+                                          names: names(side),
+                                          chosen: ctrl.winnerTeam.value ==
+                                              MatchFinishedController.teamOf(side),
+                                          onTap: ctrl.setWinner,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                )),
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => ctrl.setWinner('draw'),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                                child: Text(
+                                  'It was a draw',
+                                  style: AppFonts.body(13, color: Colors.white, weight: FontWeight.w600),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -270,83 +227,43 @@ class _WinnerStep extends StatelessWidget {
   }
 }
 
-class _TeamCard extends StatefulWidget {
-  const _TeamCard({required this.label, required this.players, required this.onTap});
-  final String label;
-  final List<Player> players;
-  final VoidCallback onTap;
-
-  @override
-  State<_TeamCard> createState() => _TeamCardState();
-}
-
-class _TeamCardState extends State<_TeamCard> {
-  bool _pressed = false;
+class _TeamButton extends StatelessWidget {
+  const _TeamButton({
+    required this.team,
+    required this.names,
+    required this.chosen,
+    required this.onTap,
+  });
+  final String team, names;
+  final bool chosen;
+  final ValueChanged<String> onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) {
-        setState(() => _pressed = false);
-        widget.onTap();
-      },
-      onTapCancel: () => setState(() => _pressed = false),
-      child: AnimatedScale(
-        scale: _pressed ? 0.97 : 1.0,
-        duration: const Duration(milliseconds: 120),
-        child: Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.08),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: Colors.white.withOpacity(0.14)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: AppColors.ball.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(widget.label, style: AppFonts.mono(10, color: AppColors.ball, letterSpacing: 0.4)),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final p in widget.players)
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          AvatarWidget(player: p, size: 36),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              p.name.split(' ').first,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppFonts.body(13, color: Colors.white, weight: FontWeight.w600),
-                            ),
-                          ),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
-              Icon(Icons.arrow_forward_ios_rounded, color: Colors.white.withOpacity(0.30), size: 14),
-            ],
-          ),
+    final color = chosen ? AppColors.ink : Colors.white;
+    return Raised(
+      onTap: () => onTap(team),
+      color: chosen ? AppColors.ball : AppColors.blue800,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
+          children: [
+            Text('Team $team', style: AppFonts.display(15, color: color)),
+            Text(
+              names,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppFonts.body(11, color: color),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-// ─── Step 3: Rate players ─────────────────────────────────────────────────────
+// ─── Step 2: Rate players ─────────────────────────────────────────────────────
 
 class _RateStep extends StatelessWidget {
   const _RateStep({super.key, required this.ctrl, required this.game});
@@ -365,7 +282,7 @@ class _RateStep extends StatelessWidget {
     return SafeArea(
       child: Column(
         children: [
-          _StepHeader(step: 3, title: 'Rate your team'),
+          _StepHeader(step: 2, title: 'Rate your team'),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
@@ -453,7 +370,7 @@ class _PlayerRater extends StatelessWidget {
   }
 }
 
-// ─── Step 4: Summary ─────────────────────────────────────────────────────────
+// ─── Step 3: Summary ─────────────────────────────────────────────────────────
 
 class _SummaryStep extends StatelessWidget {
   const _SummaryStep({super.key, required this.ctrl, required this.game});
@@ -463,15 +380,15 @@ class _SummaryStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.of(context).padding.bottom;
-    final isWinner = ctrl.winnerTeam.value == 'A' &&
-        game.playerIds.take(2).contains(kMe.id);
+    final mySlot = courtOf(game, AppController.to).mine;
+    final isWinner = ctrl.won(mySlot);
     final isDraw = ctrl.winnerTeam.value == 'draw';
     final level = levelByKey(kMe.tier);
 
     return SafeArea(
       child: Column(
         children: [
-          _StepHeader(step: 4, title: 'Match summary'),
+          _StepHeader(step: 3, title: 'Match summary'),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
@@ -538,7 +455,7 @@ class _SummaryStep extends StatelessWidget {
                         children: [
                           Text('XP EARNED', style: AppFonts.mono(9, color: Colors.white.withOpacity(0.40), letterSpacing: 0.6)),
                           const SizedBox(height: 4),
-                          Text('+${ctrl.xpEarned} XP', style: AppFonts.display(28, color: AppColors.ball, letterSpacing: -0.5)),
+                          Text('+${ctrl.xpEarned(mySlot)} XP', style: AppFonts.display(28, color: AppColors.ball, letterSpacing: -0.5)),
                         ],
                       ),
                       const Spacer(),
@@ -670,24 +587,13 @@ class _StepHeader extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text('STEP $step OF 4', style: AppFonts.mono(10, color: Colors.white.withOpacity(0.40), letterSpacing: 0.7)),
+              Text('STEP $step OF 3', style: AppFonts.mono(10, color: Colors.white.withOpacity(0.40), letterSpacing: 0.7)),
             ],
           ),
           const SizedBox(height: 8),
           Text(title, style: AppFonts.display(26, color: Colors.white, letterSpacing: -0.5)),
           const SizedBox(height: 12),
-          Row(
-            children: List.generate(4, (i) => Expanded(
-              child: Container(
-                height: 3,
-                margin: EdgeInsets.only(right: i < 3 ? 5 : 0),
-                decoration: BoxDecoration(
-                  color: i < step ? AppColors.ball : Colors.white.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            )),
-          ),
+          BallBar(value: step / 3, steps: 3),
         ],
       ),
     );
@@ -703,67 +609,17 @@ class _PrimaryBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Raised(
       onTap: onTap,
-      child: Container(
+      color: AppColors.ball,
+      radius: 17,
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: SizedBox(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 17),
-        decoration: BoxDecoration(
-          color: AppColors.ball,
-          borderRadius: BorderRadius.circular(14),
-        ),
         child: Center(
           child: Text(label, style: AppFonts.body(16, color: AppColors.ink, weight: FontWeight.w700)),
         ),
       ),
     );
   }
-}
-
-// ─── Confetti painter (reused from join screen) ───────────────────────────────
-
-class _ConfettiPainter extends CustomPainter {
-  _ConfettiPainter({required this.progress});
-  final double progress;
-
-  static final _rng = math.Random(13);
-  static final _pieces = List.generate(55, (i) => (
-    x:     _rng.nextDouble(),
-    startY: -0.1 - _rng.nextDouble() * 0.4,
-    speed:  0.4 + _rng.nextDouble() * 0.6,
-    size:   4.0 + _rng.nextDouble() * 6,
-    color:  _kColors[i % _kColors.length],
-    rot:    _rng.nextDouble() * math.pi * 2,
-    rotSpd: (_rng.nextDouble() - 0.5) * 8,
-    wide:   _rng.nextBool(),
-  ));
-
-  static const _kColors = [AppColors.ball, Colors.white, AppColors.blue200, AppColors.hot, AppColors.warn];
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (progress >= 1.0) return;
-    final paint = Paint()..style = PaintingStyle.fill;
-    for (final p in _pieces) {
-      final t = (progress * p.speed * 1.5).clamp(0.0, 1.0);
-      if (t <= 0) continue;
-      final x = p.x * size.width;
-      final y = (p.startY + t * 1.4) * size.height;
-      final opacity = (1.0 - t * t).clamp(0.0, 1.0);
-      if (y > size.height || opacity <= 0) continue;
-      paint.color = p.color.withOpacity(opacity * 0.85);
-      canvas.save();
-      canvas.translate(x, y);
-      canvas.rotate(p.rot + p.rotSpd * t);
-      if (p.wide) {
-        canvas.drawRect(Rect.fromLTWH(-p.size, -p.size * 0.35, p.size * 2, p.size * 0.7), paint);
-      } else {
-        canvas.drawRect(Rect.fromLTWH(-p.size * 0.4, -p.size * 0.4, p.size * 0.8, p.size * 0.8), paint);
-      }
-      canvas.restore();
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ConfettiPainter old) => old.progress != progress;
 }

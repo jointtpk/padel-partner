@@ -7,6 +7,8 @@ import '../../core/models/game.dart';
 import '../../core/models/game_time.dart';
 import '../../core/services/alert_service.dart';
 import '../../core/services/billing_service.dart';
+import '../../core/scene/pictures.dart';
+import '../../core/scene/tilt.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/ad_banner.dart';
 import '../../core/widgets/avatar_widget.dart';
@@ -19,6 +21,8 @@ import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/verified_tick.dart';
 import '../../core/widgets/add_photo_card.dart';
 import '../../core/widgets/game_card.dart';
+import '../../core/widgets/game_court.dart';
+import '../../core/widgets/raised.dart';
 import '../../core/widgets/pp_logo.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -81,38 +85,17 @@ class _HeroHeader extends StatelessWidget {
     return Container(
       padding: EdgeInsets.fromLTRB(20, topPad + 16, 20, 28),
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [AppColors.blue800, AppColors.blue900],
+        gradient: RadialGradient(
+          center: Alignment(0.7, 0.1),
+          radius: 1.1,
+          colors: [Color(0xFF5C87F2), AppColors.blue800, Color(0xFF1F3277)],
+          stops: [0, 0.46, 1],
         ),
       ),
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          // Faded ball (background decoration)
-          Positioned(
-            top: -40, right: -60,
-            child: Opacity(
-              opacity: 0.35,
-              child: ColorFiltered(
-                colorFilter: const ColorFilter.matrix([
-                  0.3, 0, 0, 0, 0,
-                  0, 0.3, 0, 0, 0,
-                  0, 0, 0.3, 0, 0,
-                  0, 0, 0,   1, 0,
-                ]),
-                child: const BallWidget(size: 220, glow: false),
-              ),
-            ),
-          ),
-          // Dot grid overlay
-          Positioned.fill(
-            child: Opacity(
-              opacity: 0.08,
-              child: CustomPaint(painter: _DotGridPainter()),
-            ),
-          ),
+          const Positioned(right: -34, bottom: 26, child: RacketAndBall()),
           // Content
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -168,9 +151,9 @@ class _HeroHeader extends StatelessWidget {
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
                     decoration: BoxDecoration(
-                      color: AppColors.hot,
+                      color: AppColors.ink.withOpacity(0.55),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
@@ -180,32 +163,41 @@ class _HeroHeader extends StatelessWidget {
                   ),
                 );
               }),
-              // Headline
-              Text(
-                'Game on,',
-                style: AppFonts.display(42, color: Colors.white, height: 0.95, letterSpacing: -0.84),
+              // Headline. Leaves room for the racket, so a long name gets smaller.
+              Padding(
+                padding: const EdgeInsets.only(right: 122),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Game on,',
+                    style: AppFonts.display(38, color: Colors.white, height: 1.1, letterSpacing: -0.84),
+                  ),
+                ),
               ),
-              Obx(() {
-                final user = store.currentUser.value;
-                final firstName = user.name.trim().split(' ').first;
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Text(
-                      '$firstName.',
-                      style: AppFonts.display(42, color: AppColors.ball, height: 0.95, letterSpacing: -0.84),
-                    ),
-                    if (user.isPro) ...[
-                      const SizedBox(width: 10),
-                      const Padding(
-                        padding: EdgeInsets.only(top: 8),
-                        child: VerifiedTick(size: 24),
-                      ),
-                    ],
-                  ],
-                );
-              }),
-              const SizedBox(height: 14),
+              Padding(
+                padding: const EdgeInsets.only(right: 122),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Obx(() {
+                    final user = store.currentUser.value;
+                    return Row(
+                      children: [
+                        Text(
+                          '${user.name.trim().split(' ').first}.',
+                          style: AppFonts.display(38, color: AppColors.ball, height: 1.1, letterSpacing: -0.84),
+                        ),
+                        if (user.isPro) ...[
+                          const SizedBox(width: 10),
+                          const VerifiedTick(size: 24),
+                        ],
+                      ],
+                    );
+                  }),
+                ),
+              ),
+              const SizedBox(height: 18),
               // XP bar — derived from current user's level + tier
               Obx(() {
                 final user = store.currentUser.value;
@@ -216,26 +208,7 @@ class _HeroHeader extends StatelessWidget {
                 final remaining = (tier.rangeMax - user.level).clamp(0.0, double.infinity);
                 return Row(
                   children: [
-                    Expanded(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(3),
-                        child: Stack(
-                          children: [
-                            Container(height: 6, color: Colors.white.withOpacity(0.15)),
-                            FractionallySizedBox(
-                              widthFactor: progress,
-                              child: Container(
-                                height: 6,
-                                decoration: BoxDecoration(
-                                  color: AppColors.ball,
-                                  boxShadow: [BoxShadow(color: AppColors.ball.withOpacity(0.53), blurRadius: 12)],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    Expanded(child: BallBar(value: progress)),
                     const SizedBox(width: 10),
                     Text(
                       'LVL ${user.level.toStringAsFixed(1)} · ${remaining.toStringAsFixed(1)} TO GO',
@@ -296,11 +269,13 @@ class _UpcomingSection extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
               child: Row(
                 children: [
-                  Text(
-                    'My upcoming matches',
-                    style: AppFonts.display(18, color: AppColors.ink, letterSpacing: -0.36),
+                  Expanded(
+                    child: Text(
+                      'My upcoming matches',
+                      style: AppFonts.display(18, color: AppColors.ink, letterSpacing: -0.36),
+                    ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 12),
                   Text(
                     '${upcoming.length}',
                     style: AppFonts.mono(11, color: AppColors.ink.withOpacity(0.60)),
@@ -325,17 +300,12 @@ class _UpcomingSection extends StatelessWidget {
                         style: AppFonts.body(13, color: AppColors.ink.withOpacity(0.60)),
                       ),
                       const SizedBox(height: 8),
-                      GestureDetector(
+                      Raised(
                         onTap: () => Get.toNamed(Routes.browse),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: AppColors.ball,
-                            borderRadius: BorderRadius.circular(999),
-                            boxShadow: [BoxShadow(color: AppColors.ball.withOpacity(0.40), blurRadius: 14, offset: const Offset(0, 6))],
-                          ),
-                          child: Text('Find a game', style: AppFonts.display(12, color: AppColors.ink)),
-                        ),
+                        color: AppColors.ball,
+                        radius: 22,
+                        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
+                        child: Text('Find a game', style: AppFonts.display(12, color: AppColors.ink)),
                       ),
                     ],
                   ),
@@ -344,6 +314,7 @@ class _UpcomingSection extends StatelessWidget {
             else
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 // Every card is as tall as the tallest one needs to be
                 child: IntrinsicHeight(
@@ -351,8 +322,8 @@ class _UpcomingSection extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       for (final (i, item) in upcoming.indexed) ...[
-                        if (i > 0) const SizedBox(width: 10),
-                        _UpcomingCard(item: item, store: store),
+                        if (i > 0) const SizedBox(width: 12),
+                        TiltOnScroll(child: _UpcomingCard(item: item)),
                       ],
                     ],
                   ),
@@ -399,9 +370,8 @@ class _UpcomingItem {
 }
 
 class _UpcomingCard extends StatelessWidget {
-  const _UpcomingCard({required this.item, required this.store});
+  const _UpcomingCard({required this.item});
   final _UpcomingItem item;
-  final AppController store;
 
   @override
   Widget build(BuildContext context) {
@@ -410,18 +380,16 @@ class _UpcomingCard extends StatelessWidget {
     final isHosting  = item.status == 'hosting';
     final isDark     = !isPending;
 
-    return GestureDetector(
+    return Raised(
       onTap: () => Get.toNamed(Routes.detail, arguments: g),
-      child: Container(
-        width: 290,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: isPending ? Colors.white : AppColors.ink,
-          borderRadius: BorderRadius.circular(18),
-          border: isPending ? Border.all(color: AppColors.blue800, width: 2, style: BorderStyle.solid) : null,
-        ),
-        child: Stack(
-          clipBehavior: Clip.none,
+      color: isPending ? Colors.white : AppColors.ink,
+      radius: 22,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      child: SizedBox(
+        width: 264,
+        child: Column(
+          // Cards next to a taller one spread out.
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -468,110 +436,56 @@ class _UpcomingCard extends StatelessWidget {
                   style: AppFonts.body(12, color: isDark ? Colors.white.withOpacity(0.65) : AppColors.ink.withOpacity(0.65)),
                   maxLines: 1, overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 12),
-                // Player slots row
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: isPending ? AppColors.paper : Colors.white.withOpacity(0.08),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
+              ],
+            ),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _AvatarStack(game: g, total: g.total, dark: isDark),
-                      const Spacer(),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            '${g.total - g.spots}/${g.total}',
-                            style: AppFonts.display(16,
-                              color: isDark ? Colors.white : AppColors.ink,
-                              letterSpacing: -0.16,
-                            ),
-                          ),
-                          Text(
-                            g.spots > 0 ? '${g.spots} OPEN' : 'FULL',
-                            style: AppFonts.mono(8,
-                              color: isDark ? Colors.white.withOpacity(0.60) : AppColors.ink.withOpacity(0.60),
-                              letterSpacing: 0.12,
-                            ),
-                          ),
-                        ],
+                      Text(
+                        '${g.total - g.spots}/${g.total}',
+                        style: AppFonts.display(25, color: isDark ? Colors.white : AppColors.ink),
                       ),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          g.spots > 0 ? '${g.spots} OPEN' : 'FULL',
+                          style: AppFonts.mono(9,
+                            color: isDark ? AppColors.ball : AppColors.blue800,
+                            weight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      GamePhotos(game: g, edge: isDark ? AppColors.ink : Colors.white),
                     ],
                   ),
                 ),
-                if (isHosting && g.spots > 0) ...[
-                  const SizedBox(height: 8),
-                  GestureDetector(
-                    onTap: () => showShareGameSheet(g, isHost: true),
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 9),
-                      decoration: BoxDecoration(
-                        color: AppColors.ball,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        'Share to fill ${g.spots} spot${g.spots > 1 ? 's' : ''}',
-                        textAlign: TextAlign.center,
-                        style: AppFonts.body(12, color: AppColors.ink, weight: FontWeight.w700),
-                      ),
-                    ),
-                  ),
-                ],
+                GameCourt(game: g, size: const Size(172, 118)),
               ],
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _AvatarStack extends StatelessWidget {
-  const _AvatarStack({required this.game, required this.total, required this.dark});
-  final Game game;
-  final int total;
-  final bool dark;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 30,
-      width: (total * 22 + 4).toDouble(),
-      child: Stack(
-        children: List.generate(total, (i) {
-          final p = i < game.playerIds.length
-              ? lineUpPlayer(game, game.playerIds[i])
-              : null;
-          return Positioned(
-            left: (i * 18).toDouble(),
-            child: Container(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: dark ? AppColors.ink : Colors.white,
-                  width: 2,
+            if (isHosting && g.spots > 0) ...[
+              const SizedBox(height: 4),
+              Raised(
+                onTap: () => showShareGameSheet(g, isHost: true),
+                color: AppColors.ball,
+                radius: 20,
+                depth: 4,
+                padding: const EdgeInsets.symmetric(vertical: 9),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Text(
+                    'Share to fill ${g.spots} spot${g.spots > 1 ? 's' : ''}',
+                    textAlign: TextAlign.center,
+                    style: AppFonts.body(12, color: AppColors.ink, weight: FontWeight.w700),
+                  ),
                 ),
               ),
-              child: p != null
-                  ? AvatarWidget(player: p, size: 26)
-                  : Container(
-                      width: 26, height: 26,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: AppColors.ball.withOpacity(0.15),
-                        border: Border.all(color: AppColors.ball, width: 1.5),
-                      ),
-                      child: Center(
-                        child: Text('+', style: TextStyle(color: AppColors.ball, fontSize: 14, fontWeight: FontWeight.w700)),
-                      ),
-                    ),
-            ),
-          );
-        }),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -602,74 +516,79 @@ class _TrialBannerSection extends StatelessWidget {
 // ─── Quick action 2-up grid ───────────────────────────────────────────────────
 class _QuickActions extends StatelessWidget {
   @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 26, 16, 14),
+        child: Row(
+          children: [
+            Expanded(
+              child: _ActionTile(
+                small: 'FIND',
+                big: 'Join a\ngame',
+                color: AppColors.ink,
+                picture: const Positioned(right: -10, top: -16, child: BouncingBall()),
+                onTap: () => Get.toNamed(Routes.browse),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _ActionTile(
+                small: 'CREATE',
+                big: 'Host a\nmatch',
+                color: AppColors.ball,
+                picture: const Positioned(right: -14, top: -24, child: TurningRacket()),
+                onTap: () => Get.toNamed(Routes.host),
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class _ActionTile extends StatelessWidget {
+  const _ActionTile({
+    required this.small,
+    required this.big,
+    required this.color,
+    required this.picture,
+    required this.onTap,
+  });
+  final String small, big;
+  final Color color;
+
+  /// Sticks out over the top.
+  final Widget picture;
+  final VoidCallback onTap;
+
+  @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: GestureDetector(
-              onTap: () => Get.toNamed(Routes.browse),
-              child: Container(
-                height: MediaQuery.textScalerOf(context).clamp(minScaleFactor: 1).scale(132),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppColors.ink,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Stack(
-                  children: [
-                    Positioned(right: -10, bottom: -10, child: Opacity(opacity: 0.5, child: const BallWidget(size: 60, glow: false))),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('FIND', style: AppFonts.mono(10, color: Colors.white.withOpacity(0.60), letterSpacing: 0.10)),
-                        const SizedBox(height: 4),
-                        Text('Join a\ngame', style: AppFonts.display(20, color: Colors.white, height: 1.05, letterSpacing: -0.40)),
-                      ],
-                    ),
-                  ],
-                ),
+    final text = color == AppColors.ink ? Colors.white : AppColors.ink;
+    return Raised(
+      onTap: onTap,
+      color: color,
+      radius: 20,
+      child: SizedBox(
+        height: MediaQuery.textScalerOf(context).clamp(minScaleFactor: 1).scale(112),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            picture,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 58, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(small, style: AppFonts.mono(9, color: text.withOpacity(0.82), weight: FontWeight.w600)),
+                  const SizedBox(height: 3),
+                  // Next to the picture on narrow phones
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(big, style: AppFonts.display(18, color: text, height: 1.15, letterSpacing: -0.40)),
+                  ),
+                ],
               ),
             ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: GestureDetector(
-              onTap: () => Get.toNamed(Routes.host),
-              child: Container(
-                height: MediaQuery.textScalerOf(context).clamp(minScaleFactor: 1).scale(132),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppColors.ball,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Stack(
-                  children: [
-                    Positioned(
-                      right: -20, bottom: -20,
-                      child: Container(
-                        width: 60, height: 60,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.ink, width: 4),
-                        ),
-                      ),
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('CREATE', style: AppFonts.mono(10, color: AppColors.ink.withOpacity(0.60), letterSpacing: 0.10)),
-                        const SizedBox(height: 4),
-                        Text('Host a\nmatch', style: AppFonts.display(20, color: AppColors.ink, height: 1.05, letterSpacing: -0.40)),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -681,28 +600,29 @@ class _TournamentsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-        child: Material(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+        child: Raised(
+          onTap: () => Get.toNamed(Routes.tournaments),
           color: AppColors.blue800,
-          borderRadius: BorderRadius.circular(18),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: () => Get.toNamed(Routes.tournaments),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(children: [
-                const Icon(Icons.emoji_events_rounded, color: AppColors.ball, size: 30),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Tournaments', style: AppFonts.display(17, color: Colors.white)),
-                    Text('Enter, organise or follow live scores',
-                        style: AppFonts.body(12, color: Colors.white)),
-                  ]),
-                ),
-                const Icon(Icons.chevron_right_rounded, color: Colors.white),
-              ]),
-            ),
+          radius: 20,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              const Positioned(left: 4, bottom: 2, child: TurningTrophy()),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(88, 14, 12, 14),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Tournaments', style: AppFonts.display(17, color: Colors.white)),
+                      Text('Enter, organise or follow live scores',
+                          style: AppFonts.body(11, color: Colors.white)),
+                    ]),
+                  ),
+                  const Icon(Icons.chevron_right_rounded, color: Colors.white),
+                ]),
+              ),
+            ],
           ),
         ),
       );
@@ -780,18 +700,14 @@ class _FeedSection extends StatelessWidget {
                           style: AppFonts.body(12, color: AppColors.ink.withOpacity(0.55)),
                         ),
                         const SizedBox(height: 14),
-                        GestureDetector(
+                        Raised(
                           onTap: () => Get.toNamed(Routes.host),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                            decoration: BoxDecoration(
-                              color: AppColors.ink,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              'Host a match',
-                              style: AppFonts.body(13, color: Colors.white, weight: FontWeight.w600),
-                            ),
+                          color: AppColors.ink,
+                          radius: 22,
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                          child: Text(
+                            'Host a match',
+                            style: AppFonts.body(13, color: Colors.white, weight: FontWeight.w600),
                           ),
                         ),
                       ],
@@ -807,20 +723,17 @@ class _FeedSection extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Column(
                 children: [
-                  ...feed.take(2).map((g) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: GameCard(
-                      game: g,
-                      onTap: () => Get.toNamed(Routes.detail, arguments: g),
+                  for (final g in feed)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: TiltOnScroll(
+                        key: ValueKey(g.id),
+                        child: GameCard(
+                          game: g,
+                          onTap: () => Get.toNamed(Routes.detail, arguments: g),
+                        ),
+                      ),
                     ),
-                  )),
-                  ...feed.skip(2).map((g) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: GameCard(
-                      game: g,
-                      onTap: () => Get.toNamed(Routes.detail, arguments: g),
-                    ),
-                  )),
                 ],
               ),
             ),
@@ -829,21 +742,3 @@ class _FeedSection extends StatelessWidget {
     });
   }
 }
-
-// ─── Dot grid background painter ─────────────────────────────────────────────
-class _DotGridPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Colors.white.withOpacity(0.40);
-    const spacing = 4.0;
-    for (double x = 0; x < size.width; x += spacing) {
-      for (double y = 0; y < size.height; y += spacing) {
-        canvas.drawCircle(Offset(x, y), 0.5, paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter o) => false;
-}
-
