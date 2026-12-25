@@ -8,10 +8,12 @@ import '../../app/controllers/app_controller.dart';
 import '../../app/routes.dart';
 import '../../core/mock_data.dart' show playerById;
 import '../../core/models/tournament.dart';
+import '../../core/open_alert.dart';
 import '../../core/services/deep_link_service.dart';
 import '../../core/services/tournament_service.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/circle_icon_button.dart';
+import '../../core/widgets/count_badge.dart';
 import '../../core/widgets/safety_menu.dart';
 import '../../core/widgets/share_origin.dart';
 import '../../core/widgets/verified_tick.dart';
@@ -66,6 +68,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
       title: t.details.name,
       subtitle: '${t.statusLabel(DateTime.now())} · ${t.details.dates}',
       actions: [
+        if (t.hasChatFor(uid)) _ChatButton(tournament: t),
         Builder(
           builder: (button) => CircleIconButton(
             icon: Icons.ios_share_rounded,
@@ -147,6 +150,25 @@ Future<void> shareTournament(BuildContext button, Tournament t, {required bool i
     debugPrint('shareTournament: $e');
     tournamentToast("Couldn't open sharing. Please try again.");
   }
+}
+
+class _ChatButton extends StatelessWidget {
+  const _ChatButton({required this.tournament});
+  final Tournament tournament;
+
+  @override
+  Widget build(BuildContext context) => Obx(() {
+        final unread = AppController.to.unreadInTournament(tournament.id);
+        return Stack(clipBehavior: Clip.none, children: [
+          CircleIconButton(
+            icon: Icons.chat_bubble_outline_rounded,
+            label: unread == 0 ? 'Tournament chat' : 'Tournament chat, $unread new',
+            onTap: () => openTournamentChat(tournament.id, tournament.details.name),
+          ),
+          if (unread > 0)
+            Positioned(top: -4, right: -4, child: ExcludeSemantics(child: CountBadge(unread))),
+        ]);
+      });
 }
 
 class _Champion extends StatelessWidget {

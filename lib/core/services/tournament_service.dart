@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
+import '../models/booking.dart' show ChatMessage;
 import '../models/tournament.dart';
 import 'backend_service.dart';
 import 'identity_service.dart';
@@ -95,6 +96,34 @@ class TournamentService {
   Future<String> useCode(String code) async =>
       (await BackendService.instance
           .call('tournament', {'action': 'useCode', 'code': code}))['id'] as String;
+
+  /// The newest messages in the chat, oldest first.
+  Stream<List<ChatMessage>> watchMessages(String id) => _all
+      .doc(id)
+      .collection('messages')
+      .orderBy('createdAt')
+      .limitToLast(200)
+      .snapshots()
+      .map((s) => [
+            for (final d in s.docs)
+              ChatMessage(
+                from: d['fromUid'] == myUid ? 'me' : d['fromUid'] as String,
+                text: d['text'] as String,
+                t: d['t'] as String,
+                sentAt:
+                    (d['createdAt'] as Timestamp?)?.microsecondsSinceEpoch ?? 0,
+              ),
+          ]);
+
+  /// Shows in [watchMessages] at once, even offline; the future ends when the
+  /// server has it.
+  Future<void> sendMessage(String id, ChatMessage message) =>
+      _all.doc(id).collection('messages').add({
+        'fromUid': myUid,
+        'text': message.text,
+        't': message.t,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
 
   /// Saves the points so far, or a new court and time. Takes effect on this
   /// phone at once, even offline; the future ends when the server has it.

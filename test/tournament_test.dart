@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:padel_partner/app/controllers/app_controller.dart';
 import 'package:padel_partner/core/models/padel_score.dart';
 import 'package:padel_partner/core/models/tournament.dart';
 import 'package:padel_partner/core/services/deep_link_service.dart';
@@ -12,6 +13,7 @@ import 'package:padel_partner/screens/tournaments/score_screen.dart';
 import 'package:padel_partner/screens/tournaments/tournament_form_screen.dart';
 import 'package:padel_partner/screens/tournaments/tournament_screen.dart';
 import 'package:padel_partner/screens/tournaments/tournaments_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'tournament_fake.dart';
 
@@ -76,7 +78,11 @@ void main() {
 
   group('screens', () {
     late FakeTournaments fake;
-    setUp(() => TournamentService.instance = fake = FakeTournaments());
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      TournamentService.instance = fake = FakeTournaments();
+      Get.put(AppController());
+    });
     tearDown(Get.reset);
 
     Future<void> show(WidgetTester tester, Widget screen) async {
