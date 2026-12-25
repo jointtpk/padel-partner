@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
 import '../../core/models/game.dart';
+import '../../core/models/game_time.dart';
 import '../../core/models/player.dart';
 import '../../core/services/identity_service.dart';
 import '../../core/widgets/avatar_widget.dart';
@@ -249,7 +250,7 @@ class _MatchTicket extends StatelessWidget {
                 const SizedBox(height: 16),
                 Row(
                   children: [
-                    _TicketStat(label: 'DATE', value: game.when),
+                    _TicketStat(label: 'DATE', value: GameTime.dayLabel(game)),
                     _TicketDivider(),
                     _TicketStat(label: 'TIME', value: game.time),
                     _TicketDivider(),

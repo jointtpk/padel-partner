@@ -5,6 +5,7 @@ import '../../core/widgets/ball_widget.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart' show kPkAreas;
 import '../../core/models/game.dart';
+import '../../core/models/game_time.dart';
 import '../../core/widgets/game_card.dart';
 import '../../core/widgets/floating_nav.dart';
 import '../../app/routes.dart' show Routes;
@@ -49,10 +50,12 @@ class BrowseController extends GetxController {
     final ar   = selectedArea.value;
     final q    = searchQuery.value.toLowerCase();
 
+    final now  = DateTime.now();
+
     return pool.where((g) {
       if (lvl != 'all' && g.levelKey != lvl) return false;
       if (vib != 'all' && g.vibe.toLowerCase() != vib) return false;
-      if (wh  != 'all' && g.when.toLowerCase() != wh) return false;
+      if (wh  != 'all' && !GameTime.isOnDay(g, wh, now)) return false;
       if (ar  != 'all' && g.area != ar) return false;
       if (q.isNotEmpty) {
         final match = g.club.toLowerCase().contains(q) ||

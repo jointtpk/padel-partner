@@ -57,7 +57,16 @@ void main() {
   test('the day shown follows the calendar', () {
     final g = game('g', 'Tomorrow', startsAt: GameTime.startOf('Saturday', 0, 30, now));
     String on(int daysLater) => GameTime.dayLabel(g, now.add(Duration(days: daysLater)));
-    expect([on(0), on(2), on(3), on(4)], ['Saturday', 'Tomorrow', 'Today', 'Yesterday']);
+    expect([on(0), on(2), on(3), on(4), on(5)],
+        ['Saturday', 'Tomorrow', 'Today', 'Yesterday', 'Sat 26 Dec']);
     expect(GameTime.dayLabel(game('g', 'Tomorrow'), now), 'Tomorrow');
+  });
+
+  test('a game is found under its current day and its weekday', () {
+    final g = game('g', 'Tomorrow', startsAt: GameTime.startOf('Today', 20, 0, now)); // Wednesday
+    bool on(String day, [DateTime? at]) => GameTime.isOnDay(g, day, at ?? now);
+    expect([on('today'), on('wednesday'), on('tomorrow')], [true, true, false]);
+    expect(on('wednesday', now.add(const Duration(days: 2))), isFalse); // played
+    expect(GameTime.isOnDay(game('g', 'Tomorrow'), 'tomorrow', now), isTrue);
   });
 }

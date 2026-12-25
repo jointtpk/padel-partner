@@ -444,7 +444,7 @@ class _UpcomingCard extends StatelessWidget {
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          '${GameTime.dayLabel(g, DateTime.now())} · ${g.time}',
+                          '${GameTime.dayLabel(g)} · ${g.time}',
                           style: AppFonts.mono(10,
                             color: isDark ? Colors.white.withOpacity(0.70) : AppColors.ink.withOpacity(0.70),
                             letterSpacing: 0.08,

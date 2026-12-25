@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/game.dart';
+import '../models/game_time.dart';
 import '../services/deep_link_service.dart';
 import '../theme/tokens.dart';
 import 'ball_widget.dart';
@@ -36,7 +37,7 @@ String shareGameMessage(Game game, String url, {required bool isHost}) {
     isHost ? "I'm hosting a padel game!" : 'Check out this padel game!',
     '',
     '${game.club}, ${game.area}',
-    '${game.when}, ${game.time} (${game.duration})',
+    '${GameTime.dayLabel(game)}, ${game.time} (${game.duration})',
     'Rs ${_fmt(game.price)} per head',
     '$spots',
     '',
@@ -348,7 +349,7 @@ class GamePoster extends StatelessWidget {
                     style: AppFonts.body(16, color: white70),
                   ),
                   const SizedBox(height: 22),
-                  Text('${game.when}, ${game.time}',
+                  Text('${GameTime.dayLabel(game)}, ${game.time}',
                       style: AppFonts.display(20, color: AppColors.ball)),
                   const SizedBox(height: 4),
                   Text('${game.duration} · Rs ${_fmt(game.price)} per head',

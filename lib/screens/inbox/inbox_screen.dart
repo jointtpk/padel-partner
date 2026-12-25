@@ -7,6 +7,7 @@ import '../../core/widgets/count_badge.dart';
 import '../../core/widgets/floating_nav.dart';
 import '../../app/controllers/app_controller.dart';
 import '../../app/routes.dart' show Routes;
+import '../../core/models/game_time.dart';
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
@@ -142,7 +143,7 @@ class _GameChatsTab extends StatelessWidget {
           return _GameChatRow(
             gameId: gameId,
             clubName: game?.club ?? 'Game chat',
-            subtitle: game != null ? '${game.area} · ${game.when}' : gameId,
+            subtitle: game != null ? '${game.area} · ${GameTime.dayLabel(game)}' : gameId,
             lastMessage: last?.text,
             lastTime: last?.t,
             unread: store.unreadInGame(gameId),

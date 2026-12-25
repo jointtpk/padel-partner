@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 import 'game.dart';
 
 /// Works out when games start. Days and times are in Pakistan time, whatever
@@ -69,21 +71,36 @@ class GameTime {
 
   /// The day [game] is on, as seen from [now]. The text the host picked goes
   /// out of date: a game made for 'Tomorrow' is 'Today' a day later.
-  static String dayLabel(Game game, DateTime now) {
+  static String dayLabel(Game game, [DateTime? now]) {
     if (game.startsAt == null) return game.when;
-    DateTime day(DateTime t) {
+    final (on, ahead) = _dayOf(game.startsAt!, now ?? DateTime.now());
+    return switch (ahead) {
+      -1 => 'Yesterday',
+      0 => 'Today',
+      1 => 'Tomorrow',
+      > 1 && <= 7 => DateFormat('EEEE', 'en_US').format(on),
+      _ => DateFormat('EEE d MMM', 'en_US').format(on),
+    };
+  }
+
+  /// Whether [game] is on [day]: 'today', 'tomorrow' or a weekday. Tomorrow's
+  /// game is also found under the weekday that tomorrow is.
+  static bool isOnDay(Game game, String day, DateTime now) {
+    if (dayLabel(game, now).toLowerCase() == day) return true;
+    if (game.startsAt == null) return false;
+    final (on, ahead) = _dayOf(game.startsAt!, now);
+    return ahead >= 0 && _weekdays[on.weekday - 1] == day;
+  }
+
+  /// The date of [startsAt], and how many days after [now] it is.
+  static (DateTime, int) _dayOf(int startsAt, DateTime now) {
+    DateTime date(DateTime t) {
       final p = t.toUtc().add(_pakistan);
       return DateTime.utc(p.year, p.month, p.day);
     }
 
-    final on = day(DateTime.fromMillisecondsSinceEpoch(game.startsAt!));
-    final ahead = on.difference(day(now)).inDays;
-    if (ahead == -1) return 'Yesterday'; // still being played after midnight
-    if (ahead == 0) return 'Today';
-    if (ahead == 1) return 'Tomorrow';
-    if (ahead < 0 || ahead > 7) return game.when;
-    final name = _weekdays[on.weekday - 1];
-    return name[0].toUpperCase() + name.substring(1);
+    final on = date(DateTime.fromMillisecondsSinceEpoch(startsAt));
+    return (on, on.difference(date(now)).inDays);
   }
 
   /// Orders games by start, earliest first. Unknown starts go last.

@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
 import '../../core/models/game.dart';
+import '../../core/models/game_time.dart';
 import '../../core/models/player.dart';
 import '../../core/widgets/avatar_widget.dart';
 import '../../core/widgets/chip_widget.dart';
@@ -154,7 +155,7 @@ class _CelebrationStepState extends State<_CelebrationStep>
               Text('Match over!', style: AppFonts.display(38, color: Colors.white, letterSpacing: -0.8)),
               const SizedBox(height: 8),
               Text(
-                '${widget.game.club} · ${widget.game.when}',
+                '${widget.game.club} · ${GameTime.dayLabel(widget.game)}',
                 style: AppFonts.body(14, color: Colors.white.withOpacity(0.55)),
               ),
 
