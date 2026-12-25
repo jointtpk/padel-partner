@@ -36,9 +36,9 @@ class AppFonts {
 
   // Screens pass their design size; these steps make all text larger in one
   // place. Small text grows the most because it was the hardest to read.
-  static double _displaySize(double s) => s + 2;
-  static double _bodySize(double s) => s < 15 ? s + 2 : s + 1.5;
-  static double _labelSize(double s) => s < 9.5 ? 12 : s + 2.5; // never under 12
+  static double _displaySize(double s) => s + 3;
+  static double _bodySize(double s) => s < 15 ? s + 3.5 : s + 3;
+  static double _labelSize(double s) => s < 9.5 ? 13.5 : s + 4; // never under 13.5
 
   /// Lifts faded text to a readable strength. Nearly invisible text is left
   /// alone, because that is a deliberate fade.
