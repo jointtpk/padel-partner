@@ -33,15 +33,16 @@ class GameCard extends StatelessWidget {
       color: color,
       radius: 22,
       padding: const EdgeInsets.all(16),
-      child: _CardBody(game: game, dark: dark),
+      child: _CardBody(game: game, color: color, dark: dark),
     );
   }
 }
 
 // ─── Shared card body ─────────────────────────────────────────────────────────
 class _CardBody extends StatelessWidget {
-  const _CardBody({required this.game, required this.dark});
+  const _CardBody({required this.game, required this.color, required this.dark});
   final Game game;
+  final Color color;
   final bool dark;
 
   Color get _fg => dark ? Colors.white : AppColors.ink;
@@ -95,6 +96,8 @@ class _CardBody extends StatelessWidget {
                   Text('${game.time} · ${game.duration}', style: AppFonts.body(11, color: _fgSub)),
                   const SizedBox(height: 8),
                   LevelBadge(levelKey: game.levelKey),
+                  const SizedBox(height: 8),
+                  GamePhotos(game: game, edge: color),
                 ],
               ),
             ),

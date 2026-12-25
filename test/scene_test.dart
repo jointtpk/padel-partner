@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:padel_partner/core/mock_data.dart';
 import 'package:padel_partner/core/models/player.dart';
 import 'package:padel_partner/core/scene/camera.dart';
+import 'package:padel_partner/core/scene/figure.dart';
 import 'package:padel_partner/core/scene/moving.dart';
 import 'package:padel_partner/core/scene/pictures.dart';
 import 'package:padel_partner/core/scene/rally.dart';
@@ -94,18 +95,36 @@ void main() {
     expect(rally.ball, isNull);
   });
 
-  testWidgets('players land on the court, and tapping one says which', (tester) async {
+  testWidgets('tapping a player, their photo or an open place says which', (tester) async {
     final semantics = tester.ensureSemantics();
     final tapped = <int>[];
     await show(tester, court(onTap: tapped.add));
-    final falling = tester.getCenter(find.byType(AvatarWidget).first);
     await run(tester, 3);
-    expect(tester.getCenter(find.byType(AvatarWidget).first).dy, greaterThan(falling.dy));
     for (final (i, label) in ['Ali Khan, far left', 'Sana Mir, near left', 'Omar Shah, far right', 'Open place, near right'].indexed) {
       await tester.tapAt(marker(tester, label));
       expect(tapped.last, i);
     }
+    await tester.tap(find.byType(AvatarWidget).first);
+    expect(tapped.last, 0);
     semantics.dispose();
+  });
+
+  test('a player stands on the court, and drops onto it from above', () {
+    final camera = CourtCamera(yaw: .5, pitch: .7, box: const Rect.fromLTWH(0, 0, 360, 300));
+    Figure at(double y) => Figure(camera,
+        x: 2.6, z: 5.4, height: 3, pose: (y: y, swing: 0, cheer: 0, sway: 0));
+    final feet = camera.at(2.6, 0, 5.4);
+    expect(at(0).area.contains(feet), isTrue);
+    expect(at(0).area.center.dy, lessThan(feet.dy));
+    expect(at(5).area.bottom, lessThan(at(0).area.bottom));
+  });
+
+  test('a hull goes around all the points and drops the ones inside', () {
+    final hull = hullOf(const [
+      Offset(0, 0), Offset(10, 0), Offset(5, 5), Offset(10, 10), Offset(0, 10),
+    ]);
+    expect(hull.getBounds(), const Rect.fromLTWH(0, 0, 10, 10));
+    expect(hull.contains(const Offset(9, 5)), isTrue);
   });
 
   testWidgets('the court turns with a finger, and lies flat from above', (tester) async {

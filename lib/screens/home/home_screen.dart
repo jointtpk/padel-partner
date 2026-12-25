@@ -269,11 +269,13 @@ class _UpcomingSection extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
               child: Row(
                 children: [
-                  Text(
-                    'My upcoming matches',
-                    style: AppFonts.display(18, color: AppColors.ink, letterSpacing: -0.36),
+                  Expanded(
+                    child: Text(
+                      'My upcoming matches',
+                      style: AppFonts.display(18, color: AppColors.ink, letterSpacing: -0.36),
+                    ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 12),
                   Text(
                     '${upcoming.length}',
                     style: AppFonts.mono(11, color: AppColors.ink.withOpacity(0.60)),
@@ -456,6 +458,8 @@ class _UpcomingCard extends StatelessWidget {
                           ),
                         ),
                       ),
+                      const SizedBox(height: 8),
+                      GamePhotos(game: g, edge: isDark ? AppColors.ink : Colors.white),
                     ],
                   ),
                 ),
