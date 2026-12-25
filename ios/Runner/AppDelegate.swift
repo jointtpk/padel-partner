@@ -1,3 +1,4 @@
+import AudioToolbox
 import UIKit
 import FirebaseCore
 import Flutter
@@ -12,7 +13,27 @@ import GoogleMaps
     GMSServices.provideAPIKey("AIzaSyComvJLAEofRoYMijFa1YVAkXJX7U-kuN4")
     configureFirebase()
     GeneratedPluginRegistrant.register(with: self)
+    setUpTone()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  /// Plays the notification sound for news inside the app. Like a notification,
+  /// it is quiet when the phone is on silent.
+  private func setUpTone() {
+    guard let messenger = registrar(forPlugin: "PadelNotifications")?.messenger(),
+      let url = Bundle.main.url(forResource: "padel_tone", withExtension: "wav")
+    else { return }
+    var tone: SystemSoundID = 0
+    AudioServicesCreateSystemSoundID(url as CFURL, &tone)
+    FlutterMethodChannel(name: "padel_partner/notifications", binaryMessenger: messenger)
+      .setMethodCallHandler { [tone] call, result in
+        guard call.method == "playTone" else {
+          result(FlutterMethodNotImplemented)
+          return
+        }
+        AudioServicesPlaySystemSound(tone)
+        result(nil)
+      }
   }
 
   /// A link can open the app from closed. iOS passes it to the Firebase sign-in

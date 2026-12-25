@@ -22,7 +22,7 @@ import { APP_ID, applyPurchase } from './purchases.js';
 import * as players from './players.js';
 import * as push from './push.js';
 import { fail } from './shared.js';
-import { tournament as runTournament } from './tournaments.js';
+import { matchChanged, tournament as runTournament } from './tournaments.js';
 
 initializeApp();
 const db = getFirestore();
@@ -234,6 +234,9 @@ export const onJoinRequest = onDocumentWritten('games/{gameId}/requests/{uid}', 
 
 export const onGame = onDocumentWritten('games/{gameId}', (event) =>
   alerts.gameChanged(context(), { ...event.params, eventId: idOf(event) }, ...changeOf(event)));
+
+export const onMatch = onDocumentWritten('tournaments/{tournamentId}/matches/{matchId}', (event) =>
+  matchChanged(context(), event.params.tournamentId, ...changeOf(event)));
 
 export const onFriend = onDocumentWritten('users/{uid}/friends/{otherUid}', (event) =>
   alerts.friendChanged(context(), { ...event.params, eventId: idOf(event) }, ...changeOf(event)));

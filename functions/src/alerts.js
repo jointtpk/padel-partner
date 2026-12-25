@@ -63,18 +63,33 @@ export async function alert({ db, now }, uids, alertOf, id = randomUUID()) {
 export const tell = (ctx, uids, alertOf) => alert(ctx, uids, alertOf)
   .catch((e) => console.error('Alert failed:', e));
 
-const CHANNELS = { friendRequest: 'friends', friendAccepted: 'friends' };
+const CHANNELS = { friendRequest: 'friends', friendAccepted: 'friends', gameHosted: 'friends' };
+
+/** News that replaces older news on the phone's screen instead of adding to it:
+ *  an invite to a game a friend hosts, and the latest change to a game. */
+const TAGS = { gameHosted: 'game', gameInvite: 'game', gameChanged: 'changed' };
 
 /** An alert was added: show it on the player's phones. */
 export const pushAlert = (ctx, uid, id, a) => push(ctx, [uid], {
   title: a.title,
   body: a.body,
   fromUid: a.fromUid,
-  tag: id,
+  tag: TAGS[a.kind] ? `${TAGS[a.kind]}_${a.gameId}` : id,
   channel: CHANNELS[a.kind] ?? (a.tournamentId ? 'tournaments' : 'games'),
   ttlMs: a.kind === 'gameReminder' ? HOUR : undefined,
   data: { kind: a.kind, alertId: id, fromUid: a.fromUid, gameId: a.gameId, tournamentId: a.tournamentId },
 });
+
+/** Whether this may alert once more. For what someone could repeat as often as they like. */
+async function allowed({ db, now }, key, max) {
+  try {
+    await rateLimit(db, key, max, DAY, now);
+    return true;
+  } catch (e) {
+    if (e.code === 'resource-exhausted') return false;
+    throw e;
+  }
+}
 
 // ─── Games ─────────────────────────────────────────────────────────────────
 
@@ -135,7 +150,16 @@ export async function directMessage(ctx, conversationId, messageId, m) {
 }
 
 export async function requestChanged(ctx, { gameId, uid, eventId }, before, after) {
-  if (!after || after.status === before?.status) return;
+  if (!after) {
+    // Only cancelling the game deletes a request that waits for an answer.
+    // Players who were in are told by gameChanged.
+    if (before.status !== 'pending' || !isAhead(before, ctx.now)) return;
+    await alert(ctx, [uid], {
+      kind: 'gameCancelled', title: 'Game cancelled', body: `${before.club}, which you asked to join`, fromUid: before.hostUid,
+    }, eventId);
+    return;
+  }
+  if (after.status === before?.status) return;
   const g = (await ctx.db.doc(`games/${gameId}`).get()).data();
   if (!g) return;
   const about = { gameId, body: `${g.club}, ${startText(g)}` };
@@ -145,6 +169,8 @@ export async function requestChanged(ctx, { gameId, uid, eventId }, before, afte
   } else if (after.status === 'approved' && before?.status === 'pending') {
     await send(uid, { kind: 'joinApproved', title: "You're in!", fromUid: g.hostUid });
   } else if (after.status === 'invited') {
+    // The invite says it all, so it takes the place of "is hosting a game".
+    await ctx.db.doc(`users/${uid}/alerts/${hostedId(gameId)}`).delete();
     await send(uid, { kind: 'gameInvite', title: `${await nameOf(ctx.db, g.hostUid)} invited you to play`, fromUid: g.hostUid });
   } else if (after.status === 'declined' && before?.status === 'invited') {
     await send(g.hostUid, { kind: 'inviteDeclined', title: `${await nameOf(ctx.db, uid)} can't play`, fromUid: uid });
@@ -157,10 +183,44 @@ export async function requestChanged(ctx, { gameId, uid, eventId }, before, afte
 
 const isAhead = (g, now) => g.startsAt > now.getTime(); // false without a start time
 
+const hostedId = (gameId) => `hosted_${gameId}`;
+
+/** Checked on both sides, because each player can only accept on their own. */
+async function friendsOf(db, uid) {
+  const mine = (await db.collection(`users/${uid}/friends`).where('status', '==', 'friends').get()).docs;
+  if (!mine.length) return [];
+  const theirs = await db.getAll(...mine.map((d) => db.doc(`users/${d.id}/friends/${uid}`)));
+  return mine.map((d) => d.id).filter((_, i) => theirs[i].data()?.status === 'friends');
+}
+
+/** Tells the host's friends about a new game: at most 3 games a day from one
+ *  host, and 5 a day to one player. */
+async function gameHosted(ctx, gameId, g) {
+  const { db } = ctx;
+  const friends = await friendsOf(db, g.hostUid);
+  if (!friends.length || !(await allowed(ctx, `hostedAlerts:from:${g.hostUid}`, 3))) return;
+  const involved = await joinersOf(db, gameId, ['pending', 'approved', 'invited']);
+  const to = await Promise.all(friends.filter((uid) => !involved.includes(uid))
+    .map(async (uid) => ((await allowed(ctx, `hostedAlerts:to:${uid}`, 5)) ? uid : null)));
+  await alert(ctx, to, {
+    kind: 'gameHosted',
+    title: `${await nameOf(db, g.hostUid)} is hosting a game`,
+    body: `${g.club}, ${startText(g)}`,
+    gameId,
+    fromUid: g.hostUid,
+  }, hostedId(gameId));
+}
+
 export async function gameChanged(ctx, { gameId, eventId }, before, after) {
   const { db, now } = ctx;
-  if (!before || !isAhead(before, now)) return;
+  if (!isAhead(before ?? after, now)) return;
+  if (!before) {
+    await gameHosted(ctx, gameId, after);
+    return;
+  }
   if (!after) {
+    const friends = await friendsOf(db, before.hostUid);
+    await Promise.all(friends.map((uid) => db.doc(`users/${uid}/alerts/${hostedId(gameId)}`).delete()));
     // The app deletes the requests first, so check what the server recorded
     // when each player asked to join. Games are at most 30 days ahead.
     const months = [monthKey(now), monthKey(new Date(now.getTime() - 31 * DAY))];
@@ -213,13 +273,8 @@ export async function friendChanged(ctx, { uid, otherUid, eventId }, before, aft
   if (!asked && !(after.status === 'friends' && before?.status === 'pending_out')) return;
   if (asked) {
     // Asking can be undone and repeated as often as someone likes.
-    try {
-      await rateLimit(ctx.db, `friendAlert:${otherUid}:${uid}`, 3, DAY, ctx.now);
-      await rateLimit(ctx.db, `friendAlerts:${otherUid}`, 50, DAY, ctx.now);
-    } catch (e) {
-      if (e.code === 'resource-exhausted') return;
-      throw e;
-    }
+    if (!(await allowed(ctx, `friendAlert:${otherUid}:${uid}`, 3))
+      || !(await allowed(ctx, `friendAlerts:${otherUid}`, 50))) return;
   }
   const name = await nameOf(ctx.db, otherUid);
   await alert(ctx, [uid], {
