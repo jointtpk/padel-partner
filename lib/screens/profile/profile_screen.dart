@@ -19,6 +19,8 @@ import '../../core/widgets/safety_menu.dart';
 import '../../core/widgets/verified_tick.dart';
 import '../../app/controllers/app_controller.dart';
 import '../../app/routes.dart' show Routes;
+import '../../core/navigation.dart';
+import '../../core/messages.dart';
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
@@ -94,15 +96,6 @@ class _ProfileScreenState extends State<ProfileScreen>
               child: Obx(() => FloatingNavBar(
                 active: NavTab.profile,
                 unreadCount: store.unreadMessages.clamp(0, 9),
-                onTab: (tab) {
-                  switch (tab) {
-                    case NavTab.home:    Get.offAllNamed(Routes.home);
-                    case NavTab.browse:  Get.offAllNamed(Routes.browse);
-                    case NavTab.host:    Get.toNamed(Routes.host);
-                    case NavTab.chat:    Get.toNamed(Routes.inbox);
-                    case NavTab.profile: break;
-                  }
-                },
               )),
             ),
         ],
@@ -143,7 +136,7 @@ class _ProfileHeaderSliver extends StatelessWidget {
             // Top bar
             Row(
               children: [
-                CircleIconButton.back(onTap: Get.back),
+                PageBackButton(),
                 const Spacer(),
                 if (isOwn) ...[
                   CircleIconButton(
@@ -342,7 +335,7 @@ class _SettingsMenu extends StatelessWidget {
                     : 'Notifications are off on this phone',
                 badge: AlertService.instance.unread,
                 onTap: () {
-                  Get.back();
+                  goBack();
                   Get.toNamed(Routes.alerts);
                 },
               ),
@@ -354,7 +347,7 @@ class _SettingsMenu extends StatelessWidget {
                     : 'Manage your friend list',
                 badge: pendingFriend,
                 onTap: () {
-                  Get.back();
+                  goBack();
                   Get.toNamed(Routes.friends);
                 },
               ),
@@ -366,7 +359,7 @@ class _SettingsMenu extends StatelessWidget {
                     : 'Approve or decline players',
                 badge: pendingReq,
                 onTap: () {
-                  Get.back();
+                  goBack();
                   Get.toNamed(Routes.requests);
                 },
               ),
@@ -376,7 +369,7 @@ class _SettingsMenu extends StatelessWidget {
                   label: 'Subscription',
                   sub: 'Manage your plan',
                   onTap: () {
-                    Get.back();
+                    goBack();
                     Get.toNamed(Routes.subscription);
                   },
                 ),
@@ -389,7 +382,7 @@ class _SettingsMenu extends StatelessWidget {
                   label: 'Claim coupon',
                   sub: 'Enter a code you were given',
                   onTap: () {
-                    Get.back();
+                    goBack();
                     showClaimCouponSheet();
                   },
                 ),
@@ -399,7 +392,7 @@ class _SettingsMenu extends StatelessWidget {
                   label: 'Coupons',
                   sub: 'Give players 14 days of Pro',
                   onTap: () {
-                    Get.back();
+                    goBack();
                     Get.toNamed(Routes.coupons);
                   },
                 ),
@@ -408,7 +401,7 @@ class _SettingsMenu extends StatelessWidget {
                 label: 'Blocked players',
                 sub: 'See and unblock players',
                 onTap: () {
-                  Get.back();
+                  goBack();
                   showBlockedUsers((uid) => playerById(uid)?.name ?? 'Player');
                 },
               ),
@@ -428,7 +421,7 @@ class _SettingsMenu extends StatelessWidget {
                 sub: 'Log out of this account',
                 danger: true,
                 onTap: () {
-                  Get.back();
+                  goBack();
                   _confirmSignOut(context);
                 },
               ),
@@ -438,7 +431,7 @@ class _SettingsMenu extends StatelessWidget {
                 sub: 'Permanently erase your account and data',
                 danger: true,
                 onTap: () {
-                  Get.back();
+                  goBack();
                   _confirmDelete();
                 },
               ),
@@ -463,18 +456,13 @@ class _SettingsMenu extends StatelessWidget {
           'your App Store or Google Play subscriptions.',
         ),
         actions: [
-          TextButton(onPressed: Get.back, child: const Text('Cancel')),
+          TextButton(onPressed: goBack, child: const Text('Cancel')),
           TextButton(
             onPressed: () async {
-              Get.back();
-              Get.dialog(
-                const Center(child: CircularProgressIndicator()),
-                barrierDismissible: false,
-              );
-              final deleted = await store.deleteAccount();
+              goBack();
+              final deleted = await whileBusy(store.deleteAccount);
               if (deleted) return; // navigation to sign-up replaced everything
-              Get.back();
-              Get.rawSnackbar(
+              showNote(
                 message: "Couldn't finish deleting your account. "
                     'Check your connection and try again.',
               );
@@ -498,14 +486,14 @@ class _SettingsMenu extends StatelessWidget {
         ),
         actions: [
           TextButton(
-            onPressed: Get.back,
+            onPressed: goBack,
             child: Text('Cancel',
                 style: AppFonts.body(13, color: AppColors.ink.withOpacity(0.70))),
           ),
           TextButton(
             onPressed: () async {
-              Get.back();
-              await store.signOut();
+              goBack();
+              await whileBusy(store.signOut);
             },
             child: Text('Sign out',
                 style: AppFonts.body(13, color: AppColors.hot, weight: FontWeight.w700)),
@@ -854,17 +842,21 @@ class _PartnersTab extends StatelessWidget {
                     );
                   }
                   return GestureDetector(
-                    onTap: () => store.addFriend(p.id),
+                    onTap: status == 'pending_out' ? null : () => store.addFriend(p.id),
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                       decoration: BoxDecoration(
-                        color: status == 'none' ? AppColors.ink : AppColors.mist,
+                        color: status == 'pending_out' ? AppColors.mist : AppColors.ink,
                         borderRadius: BorderRadius.circular(kBorderRadiusPill),
                       ),
                       child: Text(
-                        status == 'none' ? '+ Add' : 'Sent',
+                        switch (status) {
+                          'pending_out' => 'Sent',
+                          'pending_in' => 'Accept',
+                          _ => '+ Add',
+                        },
                         style: AppFonts.body(12,
-                          color: status == 'none' ? Colors.white : AppColors.ink.withOpacity(0.45),
+                          color: status == 'pending_out' ? AppColors.ink.withOpacity(0.45) : Colors.white,
                           weight: FontWeight.w600,
                         ),
                       ),

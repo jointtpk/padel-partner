@@ -9,6 +9,7 @@ import '../../core/services/plan_service.dart';
 import '../../core/widgets/plan_limit_sheet.dart';
 import '../../core/widgets/safety_menu.dart';
 import '../../app/controllers/app_controller.dart';
+import '../../core/navigation.dart';
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 // Arguments: Map with keys:
@@ -138,7 +139,7 @@ class _ChatHeader extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(16, top + 10, 16, 14),
       child: Row(
         children: [
-          CircleIconButton.back(onTap: Get.back),
+          PageBackButton(),
           const SizedBox(width: 12),
           // Avatar / icon
           type == 'friend'
@@ -171,7 +172,7 @@ class _ChatHeader extends StatelessWidget {
           ),
           if (type == 'friend')
             SafetyMenuButton(
-              uid: id, name: title, color: Colors.white, onBlocked: Get.back),
+              uid: id, name: title, color: Colors.white, onBlocked: goBack),
         ],
       ),
     );

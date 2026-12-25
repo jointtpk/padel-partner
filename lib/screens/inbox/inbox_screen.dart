@@ -56,18 +56,7 @@ class _InboxScreenState extends State<InboxScreen> with SingleTickerProviderStat
           ),
           Positioned(
             left: 0, right: 0, bottom: 0,
-            child: FloatingNavBar(
-              active: NavTab.chat,
-              onTab: (NavTab tab) {
-                switch (tab) {
-                  case NavTab.home: Get.offAllNamed(Routes.home); break;
-                  case NavTab.browse: Get.offAllNamed(Routes.browse); break;
-                  case NavTab.profile: Get.toNamed(Routes.profile); break;
-                  case NavTab.host: Get.toNamed(Routes.host); break;
-                  default: break;
-                }
-              },
-            ),
+            child: const FloatingNavBar(active: NavTab.chat),
           ),
         ],
       ),

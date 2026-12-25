@@ -305,7 +305,7 @@ Every screen is registered in `lib/app/app_pages.dart` with a string constant fr
 ```dart
 Get.toNamed(Routes.detail, arguments: game);   // push
 Get.offAllNamed(Routes.home);                   // replace stack
-Get.back();                                      // pop
+goBack();                                          // pop, see lib/core/navigation.dart
 ```
 
 Arguments are read with `Get.arguments` inside the destination screen.

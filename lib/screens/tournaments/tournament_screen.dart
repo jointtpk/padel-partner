@@ -17,6 +17,7 @@ import '../../core/widgets/share_origin.dart';
 import '../../core/widgets/verified_tick.dart';
 import 'tournament_play.dart';
 import 'tournament_widgets.dart';
+import '../../core/navigation.dart';
 
 class TournamentScreen extends StatefulWidget {
   const TournamentScreen({super.key, required this.id});
@@ -69,7 +70,8 @@ class _TournamentScreenState extends State<TournamentScreen> {
           builder: (button) => CircleIconButton(
             icon: Icons.ios_share_rounded,
             label: 'Share tournament',
-            onTap: () => shareTournament(button, t, isOrganiser: isOrganiser),
+            onTap: () => onlyOnce(
+                shareTournament, () => shareTournament(button, t, isOrganiser: isOrganiser)),
           ),
         ),
         if (!isOrganiser)
@@ -77,7 +79,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
             uid: t.organiserUid,
             name: t.organiser.name,
             color: Colors.white,
-            onBlocked: Get.back,
+            onBlocked: goBack,
           ),
       ],
     );
@@ -390,7 +392,7 @@ class _EnterFormState extends State<_EnterForm> {
     await tryAction(() async {
       await TournamentService.instance.run('enter', widget.tournament.id,
           _partner != null ? {'partnerUid': _partner} : {'partnerName': _name.text.trim()});
-      Get.back();
+      if (mounted) goBack(); // may have been closed meanwhile
     });
   }
 
@@ -460,7 +462,7 @@ class _AddTeamFormState extends State<_AddTeamForm> {
         ActionButton('Add team', onPressed: () => tryAction(() async {
               await TournamentService.instance.run('addTeam', widget.id,
                   {'names': [for (final c in _names) c.text.trim()]});
-              Get.back();
+              if (mounted) goBack();
             })),
       ]);
 }
@@ -531,7 +533,7 @@ class _InviteFormState extends State<_InviteForm> {
         const SizedBox(height: 14),
         ActionButton('Send invites', onPressed: _chosen.isEmpty ? null : () => tryAction(() async {
               await TournamentService.instance.run('invite', t.id, {'uids': _chosen.toList()});
-              Get.back();
+              if (mounted) goBack();
               tournamentToast('Invited. It now shows in their tournaments.');
             })),
       ],

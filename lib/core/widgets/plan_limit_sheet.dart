@@ -5,6 +5,7 @@ import '../../app/routes.dart';
 import '../services/billing_service.dart';
 import '../services/plan_service.dart';
 import '../theme/tokens.dart';
+import '../navigation.dart';
 
 /// Explains that this month's free allowance for [action] is used up.
 void showPlanLimitSheet(LimitedAction action) {
@@ -50,7 +51,7 @@ void showProSheet(String title, String body, {required String notOnSale}) {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
               onPressed: () {
-                Get.back();
+                goBack();
                 if (onSale) Get.toNamed(Routes.subscription);
               },
               child: Text(onSale ? 'See Pro' : 'OK',
@@ -58,7 +59,7 @@ void showProSheet(String title, String body, {required String notOnSale}) {
             ),
             if (onSale)
               TextButton(
-                onPressed: Get.back,
+                onPressed: goBack,
                 child: Text('Not now',
                     style: AppFonts.body(14, color: AppColors.ink.withOpacity(0.65))),
               ),

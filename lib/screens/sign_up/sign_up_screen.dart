@@ -12,6 +12,8 @@ import '../../core/legal_links.dart';
 import '../../core/proper_case.dart';
 import '../../core/theme/tokens.dart';
 import 'sign_up_controller.dart';
+import '../../core/widgets/resend_code_button.dart';
+import '../../core/navigation.dart';
 
 // ─── Tag questions (step 4) ─────────────────────────────────────────────────
 const _tagQuestions = [
@@ -41,7 +43,13 @@ class SignUpScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ctrl = Get.put(SignUpController());
-    return Scaffold(
+    return Obx(() => PopScope(
+      // The phone's own back button goes one step back too.
+      canPop: !ctrl.canGoBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) ctrl.previousStep();
+      },
+      child: Scaffold(
       backgroundColor: AppColors.blue900,
       resizeToAvoidBottomInset: true,
       body: Stack(
@@ -90,7 +98,7 @@ class SignUpScreen extends StatelessWidget {
           ),
         ],
       ),
-    );
+    )));
   }
 }
 
@@ -107,19 +115,27 @@ class _Header extends StatelessWidget {
         children: [
           Row(
             children: [
-              GestureDetector(
-                onTap: ctrl.goBack,
-                child: Container(
-                  width: 40, height: 40,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.08),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.white.withOpacity(0.12)),
-                  ),
-                  child: const Center(
-                    child: Icon(Icons.arrow_back, color: Colors.white, size: 20),
-                  ),
-                ),
+              SizedBox(
+                width: 40, height: 40,
+                child: Obx(() => ctrl.canGoBack
+                    ? Semantics(
+                        button: true,
+                        label: 'Back',
+                        child: GestureDetector(
+                          onTap: ctrl.previousStep,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.08),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: Colors.white.withOpacity(0.12)),
+                            ),
+                            child: const Center(
+                              child: Icon(Icons.arrow_back, color: Colors.white, size: 20),
+                            ),
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink()),
               ),
               const Spacer(),
               Obx(() => Text(
@@ -174,9 +190,28 @@ class _CTA extends StatelessWidget {
       child: Obx(() {
         final valid = ctrl.currentStepValid;
         final loading = ctrl.isLoading.value;
-        final tappable = valid && !loading;
-        return GestureDetector(
-          onTap: tappable ? ctrl.proceed : null,
+        final error = ctrl.errorMsg.value;
+        return Column(mainAxisSize: MainAxisSize.min, children: [
+          if (error.isNotEmpty)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: AppColors.blue850,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.hotSoft.withOpacity(0.50)),
+              ),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(error,
+                    textAlign: TextAlign.center,
+                    style: AppFonts.body(13, color: AppColors.hotSoft)),
+              ),
+            ),
+          GestureDetector(
+          // Also while something is missing, to say what.
+          onTap: loading ? null : ctrl.proceed,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             width: double.infinity,
@@ -210,7 +245,7 @@ class _CTA extends StatelessWidget {
                     ),
             ),
           ),
-        );
+        )]);
       }),
     );
   }
@@ -253,7 +288,7 @@ class _StepInfo extends StatelessWidget {
           controller: ctrl.nameController,
           placeholder: 'Zara Ahmad',
           properCase: true,
-          onChanged: (_) => ctrl.step.refresh(),
+          onChanged: (_) => ctrl.edited(),
         ),
         const SizedBox(height: 12),
 
@@ -288,7 +323,7 @@ class _StepInfo extends StatelessWidget {
           controller: ctrl.emailController,
           placeholder: 'you@email.com',
           keyboardType: TextInputType.emailAddress,
-          onChanged: (_) => ctrl.step.refresh(),
+          onChanged: (_) => ctrl.edited(),
         ),
 
         const SizedBox(height: 16),
@@ -352,7 +387,10 @@ class _StepInfo extends StatelessWidget {
         child: child!,
       ),
     );
-    if (picked != null) ctrl.dob.value = picked;
+    if (picked != null) {
+      ctrl.dob.value = picked;
+      ctrl.edited();
+    }
   }
 }
 
@@ -423,8 +461,8 @@ class _StepOtp extends StatelessWidget {
             focusedPinTheme: focusedTheme,
             submittedPinTheme: submittedTheme,
             keyboardType: TextInputType.number,
-            onChanged: (_) => ctrl.step.refresh(),
-            onCompleted: (_) => ctrl.step.refresh(),
+            onChanged: (_) => ctrl.edited(),
+            onCompleted: (_) => ctrl.edited(),
           ),
         ),
         const SizedBox(height: 24),
@@ -432,16 +470,10 @@ class _StepOtp extends StatelessWidget {
         Center(
           child: Column(
             children: [
-              GestureDetector(
-                onTap: ctrl.resendCode,
-                child: Obx(() => Text(
-                  ctrl.isLoading.value ? 'PLEASE WAIT…' : 'RESEND CODE',
-                  style: AppFonts.mono(11,
-                    color: AppColors.ball,
-                    letterSpacing: 0.15,
-                  ).copyWith(decoration: TextDecoration.underline),
-                )),
-              ),
+              Obx(() => ResendCodeButton(
+                    busy: ctrl.isLoading.value,
+                    onResend: ctrl.resendCode,
+                  )),
               const SizedBox(height: 8),
               Text(
                 "Didn't get it? Check spam or junk folder.",
@@ -450,18 +482,6 @@ class _StepOtp extends StatelessWidget {
             ],
           ),
         ),
-
-        Obx(() {
-          if (ctrl.errorMsg.value.isEmpty) return const SizedBox.shrink();
-          return Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: Text(
-              ctrl.errorMsg.value,
-              style: AppFonts.body(13, color: AppColors.hotSoft),
-              textAlign: TextAlign.center,
-            ),
-          );
-        }),
       ],
     );
   }
@@ -507,7 +527,7 @@ class _StepProfile extends StatelessWidget {
             Obx(() {
               final path = ctrl.photoPath.value;
               return GestureDetector(
-                onTap: _pickPhoto,
+                onTap: () => onlyOnce(_pickPhoto, _pickPhoto),
                 child: Container(
                   width: 84, height: 84,
                   decoration: BoxDecoration(
@@ -573,7 +593,7 @@ class _StepProfile extends StatelessWidget {
                     LengthLimitingTextInputFormatter(18),
                   ],
                   style: AppFonts.body(15, color: Colors.white),
-                  onChanged: (_) => ctrl.step.refresh(),
+                  onChanged: (_) => ctrl.edited(),
                   decoration: InputDecoration(
                     hintText: 'zara.plays',
                     hintStyle: AppFonts.body(15, color: Colors.white.withOpacity(0.40)),
@@ -613,7 +633,7 @@ class _StepProfile extends StatelessWidget {
             maxLength: 100,
             textCapitalization: TextCapitalization.sentences,
             style: AppFonts.body(15, color: Colors.white),
-            onChanged: (_) => ctrl.step.refresh(),
+            onChanged: (_) => ctrl.edited(),
             decoration: InputDecoration(
               hintText: '3.0 level · weekend hitter · big forehand, bigger smack talk.',
               hintStyle: AppFonts.body(14, color: Colors.white.withOpacity(0.40)),

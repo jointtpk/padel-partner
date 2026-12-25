@@ -25,6 +25,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/widgets/alert_banner.dart';
 import '../../core/widgets/plan_limit_sheet.dart';
 import '../routes.dart';
+import '../../core/messages.dart';
 
 class AppController extends GetxController {
   static AppController get to => Get.find();
@@ -410,7 +411,7 @@ class AppController extends GetxController {
   }
 
   void _toast(String title, String body) {
-    Get.snackbar(
+    showMessage(
       '',
       '',
       titleText: Text(title, style: AppFonts.display(14, color: AppColors.ink)),
@@ -669,9 +670,22 @@ class AppController extends GetxController {
   String getBookingStatus(String gameId) =>
       bookings.firstWhereOrNull((b) => b.gameId == gameId)?.status ?? 'none';
 
+  /// Games that the server is being asked to let me into right now.
+  final joining = <String>{}.obs;
+
   /// Asks to join [gameId]. Returns the booking's status, 'confirmed' or
   /// 'pending', or null, after telling the player why, if the server refused.
+  /// Also null, without asking again, while an earlier request is on its way.
   Future<String?> requestJoin(String gameId) async {
+    if (!joining.add(gameId)) return null;
+    try {
+      return await _requestJoin(gameId);
+    } finally {
+      joining.remove(gameId);
+    }
+  }
+
+  Future<String?> _requestJoin(String gameId) async {
     final bool isIn;
     try {
       isIn = await GameSyncService.instance.requestJoin(gameId: gameId);

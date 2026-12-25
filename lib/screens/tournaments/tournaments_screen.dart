@@ -8,6 +8,7 @@ import '../../core/services/tournament_service.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/chip_widget.dart';
 import 'tournament_widgets.dart';
+import '../../core/navigation.dart';
 
 /// Opens the form, or explains Pro first. The server checks again.
 void createTournament({required bool needsPro}) {
@@ -115,6 +116,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
 
   Future<void> _enterCode() async {
     final code = TextEditingController();
+    var isOpen = true;
     await showTournamentSheet<void>(
       'Enter an invite code',
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -128,11 +130,13 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
         const SizedBox(height: 14),
         ActionButton('Open tournament', onPressed: () => tryAction(() async {
               final id = await TournamentService.instance.useCode(code.text);
-              Get.back();
+              if (!isOpen) return; // closed while the code was checked
+              goBack();
               Get.toNamed(Routes.tournament, arguments: id);
             })),
       ]),
     );
+    isOpen = false;
   }
 }
 

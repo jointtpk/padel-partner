@@ -15,6 +15,9 @@ import '../../core/services/coupon_service.dart';
 import '../../core/services/plan_service.dart';
 import '../../core/widgets/claim_coupon_sheet.dart';
 import '../../app/controllers/app_controller.dart';
+import '../../core/navigation.dart';
+import '../../core/messages.dart';
+import '../../core/widgets/circle_icon_button.dart';
 
 String get _storeName =>
     defaultTargetPlatform == TargetPlatform.iOS ? 'App Store' : 'Google Play';
@@ -89,17 +92,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Back
-                  GestureDetector(
-                    onTap: Get.back,
-                    child: Container(
-                      width: 36, height: 36,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.10),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 16),
-                    ),
-                  ),
+                  const PageBackButton(),
 
                   const SizedBox(height: 28),
 
@@ -651,8 +644,8 @@ class _UpgradeConfirmSheetState extends State<_UpgradeConfirmSheet> {
   void _onSuccess() {
     _resultSub?.cancel();
     Navigator.of(context).pop();
-    Get.back();
-    Get.snackbar(
+    goBack();
+    showMessage(
       '',
       '',
       titleText: Text(
@@ -671,7 +664,7 @@ class _UpgradeConfirmSheetState extends State<_UpgradeConfirmSheet> {
   void _showError(String msg) => _showMessage('Upgrade failed', msg);
 
   void _showMessage(String title, String msg) {
-    Get.snackbar(
+    showMessage(
       '',
       '',
       titleText: Text(title,
@@ -896,7 +889,7 @@ class _ClaimCouponLink extends StatelessWidget {
       await CouponService.instance.openAppStoreRedemption();
     } catch (e) {
       debugPrint('Offer code sheet error: $e');
-      Get.rawSnackbar(message: "Couldn't open the App Store. Please try again.");
+      showNote(message: "Couldn't open the App Store. Please try again.");
     }
   }
 
@@ -943,7 +936,7 @@ class _RestorePurchasesLinkState extends State<_RestorePurchasesLink> {
     switch (result.kind) {
       case PurchaseResultKind.success:
         _toast('Purchases restored. Welcome back to Pro!');
-        Get.back();
+        goBack();
         break;
       case PurchaseResultKind.pending:
         _toast('Your payment is still being confirmed.');
@@ -958,7 +951,7 @@ class _RestorePurchasesLinkState extends State<_RestorePurchasesLink> {
   }
 
   void _toast(String msg) {
-    Get.snackbar(
+    showMessage(
       '',
       '',
       titleText: Text('Restore purchases',

@@ -52,7 +52,7 @@ class _Header extends StatelessWidget {
         children: [
           Row(
             children: [
-              CircleIconButton.back(onTap: Get.back),
+              PageBackButton(),
               const SizedBox(width: 14),
               Expanded(
                 child: Text(

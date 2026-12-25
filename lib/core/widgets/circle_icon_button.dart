@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../navigation.dart';
+
 /// Round icon button at the 44pt minimum touch size, with a spoken [label]
 /// for screen readers because the icon has no visible text.
 class CircleIconButton extends StatelessWidget {
@@ -12,14 +14,6 @@ class CircleIconButton extends StatelessWidget {
     this.foreground = Colors.white,
     this.border,
   });
-
-  /// The back button used in the dark headers.
-  const CircleIconButton.back({super.key, required this.onTap})
-      : icon = Icons.arrow_back_ios_new_rounded,
-        label = 'Back',
-        background = null,
-        foreground = Colors.white,
-        border = null;
 
   final IconData icon;
   final String label;
@@ -45,4 +39,23 @@ class CircleIconButton extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// The back button used in the dark headers. Shows nothing when there is
+/// nothing to go back to, unless [onTap] goes back within the page itself.
+class PageBackButton extends StatelessWidget {
+  const PageBackButton({super.key, this.onTap});
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (onTap == null && !(ModalRoute.of(context)?.canPop ?? false)) {
+      return const SizedBox.shrink();
+    }
+    return CircleIconButton(
+      icon: Icons.arrow_back_ios_new_rounded,
+      label: 'Back',
+      onTap: onTap ?? goBack,
+    );
+  }
 }

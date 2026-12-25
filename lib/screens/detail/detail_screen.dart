@@ -23,6 +23,8 @@ import '../../core/widgets/share_game_sheet.dart';
 import '../../core/widgets/verified_tick.dart';
 import '../../app/controllers/app_controller.dart';
 import '../../app/routes.dart' show Routes;
+import '../../core/navigation.dart';
+import '../../core/messages.dart';
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
@@ -746,7 +748,7 @@ class _HostSection extends StatelessWidget {
 class _BackBtn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return CircleIconButton.back(onTap: Get.back);
+    return const PageBackButton();
   }
 }
 
@@ -915,6 +917,15 @@ class _StickyCtaBar extends StatelessWidget {
             ),
           );
         }
+        if (store.joining.contains(game.id)) {
+          return _CtaBtn(
+            label: game.autoApprove ? 'Joining…' : 'Sending request…',
+            color: AppColors.mist,
+            textColor: AppColors.ink.withOpacity(0.55),
+            fullWidth: true,
+            onTap: null,
+          );
+        }
         return _CtaBtn(
           label: game.autoApprove ? 'Join game · Rs ${_fmt(game.price)}' : 'Request to join · Rs ${_fmt(game.price)}',
           color: AppColors.ink,
@@ -931,7 +942,7 @@ class _StickyCtaBar extends StatelessWidget {
             if (status == 'confirmed') {
               Get.toNamed(Routes.join, arguments: game);
             } else {
-              Get.snackbar(
+              showMessage(
                 '',
                 '',
                 titleText: Text('Request sent!', style: AppFonts.display(14, color: AppColors.ink)),
@@ -968,7 +979,7 @@ class _CtaBtn extends StatelessWidget {
   final String label;
   final Color color;
   final Color textColor;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final bool fullWidth;
 
   @override
@@ -1142,7 +1153,7 @@ class _EditGameSheetState extends State<_EditGameSheet> {
     final club = _clubCtrl.text.trim();
     final courtName = _courtNameCtrl.text.trim();
     if (club.isEmpty || courtName.isEmpty || _area.isEmpty) {
-      Get.snackbar(
+      showMessage(
         '',
         '',
         titleText: Text('Hold up',
@@ -1165,7 +1176,7 @@ class _EditGameSheetState extends State<_EditGameSheet> {
             _when, _time.hour, _time.minute, DateTime.now())!;
     if (!(sameDay && sameTime) &&
         startsAt <= DateTime.now().millisecondsSinceEpoch) {
-      Get.snackbar('Hold up 👋', 'That time has already passed.',
+      showMessage('Hold up 👋', 'That time has already passed.',
           backgroundColor: AppColors.ball,
           borderRadius: 14,
           margin: const EdgeInsets.all(16),
@@ -1197,7 +1208,7 @@ class _EditGameSheetState extends State<_EditGameSheet> {
     );
     AppController.to.updateHostedGame(updated);
     if (mounted) Navigator.of(context).pop();
-    Get.snackbar(
+    showMessage(
       '',
       '',
       titleText: Text('Game updated', style: AppFonts.display(14, color: AppColors.ink)),
@@ -1376,18 +1387,18 @@ class _EditGameSheetState extends State<_EditGameSheet> {
                       children: [
                         _StepBtn(
                           icon: Icons.remove_rounded,
-                          onTap: () {
-                            if (_spots > _minSpots) setState(() => _spots--);
-                          },
+                          onTap: _spots > _minSpots
+                              ? () => setState(() => _spots--)
+                              : null,
                         ),
                         const SizedBox(width: 18),
                         Text('$_spots', style: AppFonts.display(28, color: AppColors.ink)),
                         const SizedBox(width: 18),
                         _StepBtn(
                           icon: Icons.add_rounded,
-                          onTap: () {
-                            if (_players < 4) setState(() => _spots++);
-                          },
+                          onTap: _players < 4
+                              ? () => setState(() => _spots++)
+                              : null,
                         ),
                         const SizedBox(width: 14),
                         Text('$_players players total',
@@ -1568,17 +1579,20 @@ class _EditGameSheetState extends State<_EditGameSheet> {
         ),
         actions: [
           TextButton(
-            onPressed: Get.back,
+            onPressed: goBack,
             child: Text('Keep match',
                 style: AppFonts.body(13, color: AppColors.ink.withOpacity(0.70))),
           ),
           TextButton(
             onPressed: () async {
-              Get.back(); // close dialog
+              goBack(); // close dialog
               if (mounted) Navigator.of(context).pop(); // close edit sheet
-              await AppController.to.cancelHostedGame(widget.game.id);
+              await whileBusy(() => AppController.to
+                  .cancelHostedGame(widget.game.id)
+                  // Offline it finishes by itself later, so don't wait for it.
+                  .timeout(const Duration(seconds: 10), onTimeout: () {}));
               Get.offAllNamed(Routes.home);
-              Get.snackbar(
+              showMessage(
                 '',
                 '',
                 titleText: Text('Match cancelled',
@@ -1653,7 +1667,9 @@ class _Pills<T> extends StatelessWidget {
 class _StepBtn extends StatelessWidget {
   const _StepBtn({required this.icon, required this.onTap});
   final IconData icon;
-  final VoidCallback onTap;
+
+  /// Null when there is nothing left to add or take away.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -1669,7 +1685,8 @@ class _StepBtn extends StatelessWidget {
           shape: BoxShape.circle,
           border: Border.all(color: AppColors.line),
         ),
-        child: Icon(icon, color: AppColors.ink, size: 20),
+        child: Icon(icon,
+            color: AppColors.ink.withOpacity(onTap == null ? 0.25 : 1), size: 20),
       ),
     ));
   }

@@ -4,6 +4,8 @@ import 'package:get/get.dart';
 import '../../app/controllers/app_controller.dart';
 import '../services/safety_service.dart';
 import '../theme/tokens.dart';
+import '../navigation.dart';
+import '../messages.dart';
 
 /// Report / block entry point for another user. Pass [content] when the menu
 /// is opened from a specific message, so the report carries what was said.
@@ -46,11 +48,11 @@ void showSafetyMenu({
 }) {
   _sheet(name, [
     _row(Icons.flag_outlined, content == null ? 'Report $name' : 'Report message', () {
-      Get.back();
+      goBack();
       _sheet('Why are you reporting this?', [
         for (final reason in _reasons)
           _row(Icons.chevron_right_rounded, reason, () async {
-            Get.back();
+            goBack();
             final ok = await AppController.to.reportUser(uid, reason, content: content);
             _toast(ok
                 ? 'Report sent. Thanks for telling us.'
@@ -59,16 +61,16 @@ void showSafetyMenu({
       ]);
     }),
     _row(Icons.block_rounded, 'Block $name', () {
-      Get.back();
+      goBack();
       Get.dialog(AlertDialog(
         title: Text('Block $name?'),
         content: const Text(
             "You won't see their games, messages or requests. You can unblock them from your account settings."),
         actions: [
-          TextButton(onPressed: Get.back, child: const Text('Cancel')),
+          TextButton(onPressed: goBack, child: const Text('Cancel')),
           TextButton(
             onPressed: () async {
-              Get.back();
+              goBack();
               await AppController.to.blockUser(uid);
               onBlocked?.call();
               _toast('$name is blocked.');
@@ -136,7 +138,7 @@ void _sheet(String title, List<Widget> children) => Get.bottomSheet(
       isScrollControlled: true,
     );
 
-void _toast(String msg) => Get.rawSnackbar(
+void _toast(String msg) => showNote(
       message: msg,
       margin: const EdgeInsets.all(16),
       borderRadius: 14,

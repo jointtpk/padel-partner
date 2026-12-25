@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -14,6 +16,8 @@ import '../../core/models/game_time.dart';
 import '../../app/controllers/app_controller.dart';
 import '../../app/routes.dart' show Routes;
 import 'court_location_picker.dart';
+import '../../core/navigation.dart';
+import '../../core/messages.dart';
 
 // ─── Controller ───────────────────────────────────────────────────────────────
 
@@ -117,16 +121,25 @@ class HostController extends GetxController {
     }
   }
 
+  /// Set just after moving on. The button stays in the same place, so a quick
+  /// second press would otherwise skip a step, or publish without a review.
+  Timer? _justMoved;
+
   void nextStep() {
-    if (step.value < 4) step.value++;
+    if (step.value == 4 || isSettling) return;
+    step.value++;
+    _justMoved = Timer(const Duration(milliseconds: 600), () {});
   }
 
+  bool get isSettling => _justMoved?.isActive ?? false;
+
   void prevStep() {
-    if (step.value > 1) step.value--;
+    if (step.value > 1 && !isPublishing.value) step.value--;
   }
 
   @override
   void onClose() {
+    _justMoved?.cancel();
     clubCtrl.dispose();
     courtCtrl.dispose();
     mapLinkCtrl.dispose();
@@ -139,15 +152,15 @@ class HostController extends GetxController {
     super.onReady();
     // Say so before the form is filled in, not after.
     if (!PlanService.instance.allows(LimitedAction.host)) {
-      Get.back();
+      goBack();
       showPlanLimitSheet(LimitedAction.host);
     }
   }
 
-  bool _publishing = false;
+  final isPublishing = false.obs;
 
   Future<void> publish() async {
-    if (_publishing) return;
+    if (isPublishing.value || isSettling) return;
     if (!PlanService.instance.allows(LimitedAction.host)) {
       showPlanLimitSheet(LimitedAction.host);
       return;
@@ -186,13 +199,17 @@ class HostController extends GetxController {
       mapLink: mapLinkCtrl.text.trim().isEmpty ? null : mapLinkCtrl.text.trim(),
     );
 
-    _publishing = true;
-    final published = await store.addHostedGame(game);
-    _publishing = false;
+    isPublishing.value = true;
+    final bool published;
+    try {
+      published = await store.addHostedGame(game);
+    } finally {
+      isPublishing.value = false;
+    }
     if (!published) return;
     Get.offAllNamed(Routes.home);
 
-    Get.snackbar(
+    showMessage(
       '',
       '',
       titleText: Text('Game published!', style: AppFonts.display(14, color: AppColors.ink)),
@@ -220,7 +237,13 @@ class HostScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ctrl = Get.put(HostController());
-    return Scaffold(
+    return Obx(() => PopScope(
+      // The phone's own back button goes one step back too.
+      canPop: ctrl.step.value == 1,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) ctrl.prevStep();
+      },
+      child: Scaffold(
       backgroundColor: AppColors.blue900,
       body: Column(
         children: [
@@ -248,7 +271,7 @@ class HostScreen extends StatelessWidget {
           _CtaBar(ctrl: ctrl),
         ],
       ),
-    );
+    )));
   }
 }
 
@@ -274,7 +297,7 @@ class _Header extends StatelessWidget {
             // Back + step counter
             Row(
               children: [
-                CircleIconButton.back(onTap: s == 1 ? Get.back : ctrl.prevStep),
+                PageBackButton(onTap: s == 1 ? null : ctrl.prevStep),
                 const Spacer(),
                 Text(
                   'STEP $s OF 4',
@@ -623,7 +646,7 @@ class _Step3Vibe extends StatelessWidget {
             children: [
               _StepperBtn(
                 icon: Icons.remove_rounded,
-                onTap: () { if (ctrl.spots.value > 1) ctrl.spots.value--; },
+                onTap: ctrl.spots.value > 1 ? () => ctrl.spots.value-- : null,
               ),
               const SizedBox(width: 20),
               Text(
@@ -633,7 +656,7 @@ class _Step3Vibe extends StatelessWidget {
               const SizedBox(width: 20),
               _StepperBtn(
                 icon: Icons.add_rounded,
-                onTap: () { if (ctrl.spots.value < 3) ctrl.spots.value++; },
+                onTap: ctrl.spots.value < 3 ? () => ctrl.spots.value++ : null,
               ),
               const SizedBox(width: 16),
               Text(
@@ -877,6 +900,7 @@ class _CtaBar extends StatelessWidget {
     return Obx(() {
       final s = ctrl.step.value;
       final isLast = s == 4;
+      final publishing = ctrl.isPublishing.value;
       final isValid = switch (s) {
         2 => ctrl.step2Valid,
         3 => ctrl.step3Valid,
@@ -892,10 +916,11 @@ class _CtaBar extends StatelessWidget {
         ),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () {
+          onTap: publishing ? null : () {
+            if (ctrl.isSettling) return;
             if (!isValid) {
               final msg = ctrl.validationError() ?? 'Please complete this step.';
-              Get.snackbar(
+              showMessage(
                 '',
                 '',
                 titleText: Text('Hold up', style: AppFonts.display(13, color: AppColors.ink)),
@@ -918,13 +943,13 @@ class _CtaBar extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 17),
             decoration: BoxDecoration(
-              color: isValid ? AppColors.ball : Colors.white.withOpacity(0.10),
+              color: isValid && !publishing ? AppColors.ball : Colors.white.withOpacity(0.10),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Center(
               child: Text(
-                isLast ? 'Publish game' : 'Continue',
-                style: AppFonts.body(16, color: isValid ? AppColors.ink : Colors.white.withOpacity(0.35), weight: FontWeight.w700),
+                publishing ? 'Publishing…' : isLast ? 'Publish game' : 'Continue',
+                style: AppFonts.body(16, color: isValid && !publishing ? AppColors.ink : Colors.white.withOpacity(0.60), weight: FontWeight.w700),
               ),
             ),
           ),
@@ -1039,7 +1064,9 @@ class _DropdownField<T> extends StatelessWidget {
 class _StepperBtn extends StatelessWidget {
   const _StepperBtn({required this.icon, required this.onTap});
   final IconData icon;
-  final VoidCallback onTap;
+
+  /// Null when there is nothing left to add or take away.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -1055,7 +1082,8 @@ class _StepperBtn extends StatelessWidget {
           shape: BoxShape.circle,
           border: Border.all(color: Colors.white.withOpacity(0.18)),
         ),
-        child: Icon(icon, color: Colors.white, size: 20),
+        child: Icon(icon,
+            color: Colors.white.withOpacity(onTap == null ? 0.25 : 1), size: 20),
       ),
     ));
   }

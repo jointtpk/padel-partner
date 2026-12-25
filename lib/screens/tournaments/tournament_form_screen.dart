@@ -8,6 +8,7 @@ import '../../core/models/tournament.dart';
 import '../../core/services/tournament_service.dart';
 import '../../core/theme/tokens.dart';
 import 'tournament_widgets.dart';
+import '../../core/navigation.dart';
 
 /// Creates a tournament, or changes [existing] before its draw.
 class TournamentFormScreen extends StatefulWidget {
@@ -86,9 +87,9 @@ class _TournamentFormScreenState extends State<TournamentFormScreen> {
     }
     final ok = await tryAction(() => TournamentService.instance
         .run('save', _id, {'details': _details.toMap()}));
-    if (!ok) return;
+    if (!ok || !mounted) return;
     if (widget.existing != null) {
-      Get.back();
+      goBack();
     } else {
       Get.offNamed(Routes.tournament, arguments: _id);
     }

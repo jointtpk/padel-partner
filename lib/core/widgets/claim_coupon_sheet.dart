@@ -7,6 +7,7 @@ import '../services/coupon_service.dart';
 import '../theme/tokens.dart';
 import 'dark_form.dart';
 import 'pp_button.dart';
+import '../navigation.dart';
 
 /// Asks for a coupon code and claims it.
 void showClaimCouponSheet() => Get.bottomSheet<void>(
@@ -124,7 +125,7 @@ class _ClaimCouponSheetState extends State<ClaimCouponSheet> {
         ),
         PPButton(
           variant: PPButtonVariant.ball,
-          onTap: Get.back,
+          onTap: goBack,
           child: const Text('Done'),
         ),
       ];

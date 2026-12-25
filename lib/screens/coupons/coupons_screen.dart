@@ -11,6 +11,8 @@ import '../../core/widgets/circle_icon_button.dart';
 import '../../core/widgets/dark_form.dart';
 import '../../core/widgets/pp_button.dart';
 import '../../core/widgets/share_origin.dart';
+import '../../core/navigation.dart';
+import '../../core/messages.dart';
 
 /// Where the owner of Padel Partner makes coupons. Only shown to the owner,
 /// and the server refuses anyone else.
@@ -119,13 +121,13 @@ class _CouponsScreenState extends State<CouponsScreen> {
       ),
       actions: [
         TextButton(
-          onPressed: Get.back,
+          onPressed: goBack,
           child: Text('Cancel',
               style: AppFonts.body(13, color: Colors.white.withOpacity(0.70))),
         ),
         TextButton(
           onPressed: () {
-            Get.back();
+            goBack();
             _run(() async {
               await CouponService.instance.stop(c.code);
               await _load();
@@ -141,16 +143,16 @@ class _CouponsScreenState extends State<CouponsScreen> {
 
   Future<void> _copy(Coupon c) async {
     await Clipboard.setData(ClipboardData(text: c.displayCode));
-    Get.rawSnackbar(message: '${c.displayCode} copied');
+    showNote(message: '${c.displayCode} copied');
   }
 
-  void _share(BuildContext button, Coupon c) => Share.share(
+  void _share(BuildContext button, Coupon c) => onlyOnce(_share, () => Share.share(
         sharePositionOrigin: shareOrigin(button),
         'Here\'s ${c.days} days of Padel Partner Pro: ${c.displayCode}\n'
         'In the Android app, open Profile, Settings, then Claim '
         'coupon. Claim it by '
         '${_date(c.expiresAt.subtract(const Duration(seconds: 1)))}.',
-      );
+      ));
 
   @override
   Widget build(BuildContext context) {
@@ -166,7 +168,7 @@ class _CouponsScreenState extends State<CouponsScreen> {
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
               child: Row(
                 children: [
-                  CircleIconButton.back(onTap: Get.back),
+                  PageBackButton(),
                   const SizedBox(width: 14),
                   Text('Coupons',
                       style: AppFonts.display(22,
