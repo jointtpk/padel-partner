@@ -11,6 +11,7 @@ import '../../core/widgets/avatar_widget.dart';
 import '../../core/widgets/chip_widget.dart';
 import '../../core/widgets/game_card.dart' show lineUpPlayer;
 import '../../app/routes.dart' show Routes;
+import '../../core/navigation.dart';
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
@@ -59,9 +60,11 @@ class _JoinScreenState extends State<JoinScreen> with TickerProviderStateMixin {
     super.dispose();
   }
 
+  // Read once: Get.arguments changes when another screen opens on top.
+  final game = Get.arguments as Game;
+
   @override
   Widget build(BuildContext context) {
-    final game = Get.arguments as Game;
     final bottom = MediaQuery.of(context).padding.bottom;
     final top = MediaQuery.of(context).padding.top;
 
@@ -152,7 +155,7 @@ class _JoinScreenState extends State<JoinScreen> with TickerProviderStateMixin {
                       _CtaBtn(
                         label: 'Open match chat',
                         primary: true,
-                        onTap: () => Get.offAllNamed(
+                        onTap: () => openOverHome(
                           Routes.chat,
                           arguments: {'gameId': game.id, 'title': game.club},
                         ),

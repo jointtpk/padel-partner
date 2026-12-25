@@ -8,6 +8,8 @@ import '../../core/services/auth_service.dart';
 import '../../core/services/backend_service.dart';
 import '../../core/services/user_storage.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/messages.dart';
+import '../../core/widgets/resend_code_button.dart';
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
@@ -33,11 +35,12 @@ class _SignInScreenState extends State<SignInScreen> {
     super.dispose();
   }
 
-  Future<void> _sendCode() async {
+  /// Returns whether a code was sent.
+  Future<bool> _sendCode() async {
     final email = _emailCtrl.text.trim();
     if (!_emailRe.hasMatch(email)) {
       setState(() => _error = 'Enter a valid email.');
-      return;
+      return false;
     }
 
     setState(() {
@@ -46,19 +49,39 @@ class _SignInScreenState extends State<SignInScreen> {
     });
     try {
       await AuthService.instance.requestCode(email);
-      if (!mounted) return;
+      if (!mounted) return false;
       _otpCtrl.clear();
       setState(() => _step = 2);
+      return true;
     } on BackendException catch (e) {
       if (mounted) setState(() => _error = e.message);
+      return false;
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
+  Future<bool> _resendCode() async {
+    final sent = await _sendCode();
+    if (sent) showNote(message: 'A new code is on its way.');
+    return sent;
+  }
+
+  void _backToEmail() {
+    if (_loading) return;
+    setState(() {
+      _step = 1;
+      _error = '';
+    });
+  }
+
   Future<void> _verify() async {
     final code = _otpCtrl.text.trim();
-    if (code.length != 6 || _loading) return;
+    if (_loading) return;
+    if (code.length != 6) {
+      setState(() => _error = 'Enter the 6-digit code from the email.');
+      return;
+    }
     final email = _emailCtrl.text.trim();
     setState(() {
       _loading = true;
@@ -88,7 +111,12 @@ class _SignInScreenState extends State<SignInScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      canPop: _step == 1,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _backToEmail();
+      },
+      child: Scaffold(
       backgroundColor: AppColors.blue900,
       resizeToAvoidBottomInset: true,
       body: SafeArea(
@@ -98,10 +126,14 @@ class _SignInScreenState extends State<SignInScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Top bar
-              Row(
-                children: [
-                  GestureDetector(
-                    onTap: Get.back,
+              // Nothing to go back to from the email, as this is the first page.
+              SizedBox(
+                height: 40,
+                child: _step == 1 ? null : Semantics(
+                  button: true,
+                  label: 'Back',
+                  child: GestureDetector(
+                    onTap: _backToEmail,
                     child: Container(
                       width: 40, height: 40,
                       decoration: BoxDecoration(
@@ -114,7 +146,7 @@ class _SignInScreenState extends State<SignInScreen> {
                       ),
                     ),
                   ),
-                ],
+                ),
               ),
               const SizedBox(height: 28),
 
@@ -149,9 +181,7 @@ class _SignInScreenState extends State<SignInScreen> {
               GestureDetector(
                 onTap: _loading
                     ? null
-                    : (_step == 1
-                        ? _sendCode
-                        : (_otpCtrl.text.length == 6 ? _verify : null)),
+                    : (_step == 1 ? _sendCode : _verify),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
                   width: double.infinity,
@@ -182,7 +212,7 @@ class _SignInScreenState extends State<SignInScreen> {
               const SizedBox(height: 12),
               Center(
                 child: GestureDetector(
-                  onTap: () => Get.offAllNamed(Routes.signUp),
+                  onTap: _loading ? null : () => Get.offAllNamed(Routes.signUp),
                   child: Text.rich(
                     TextSpan(
                       text: "New here? ",
@@ -202,7 +232,7 @@ class _SignInScreenState extends State<SignInScreen> {
           ),
         ),
       ),
-    );
+    ));
   }
 
   Widget _buildEmailStep() {
@@ -267,14 +297,7 @@ class _SignInScreenState extends State<SignInScreen> {
         ),
         const SizedBox(height: 18),
         Center(
-          child: GestureDetector(
-            onTap: _loading ? null : _sendCode,
-            child: Text(
-              _loading ? 'PLEASE WAIT…' : 'RESEND CODE',
-              style: AppFonts.mono(11, color: AppColors.ball, letterSpacing: 0.15)
-                  .copyWith(decoration: TextDecoration.underline),
-            ),
-          ),
+          child: ResendCodeButton(busy: _loading, onResend: _resendCode),
         ),
       ],
     );

@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 
 import '../../app/controllers/app_controller.dart';
 import '../theme/tokens.dart';
+import '../messages.dart';
 
 /// Adds the player with [uid] as a friend, or accepts them if they asked first.
 /// Shows where things stand once a request is sent. With [compact] it is only
@@ -26,20 +27,22 @@ class FriendButton extends StatelessWidget {
         final (icon, text, label, back, front) = switch (status) {
           'friends' => (Icons.check_rounded, 'Friends',
               'You and $name are friends', AppColors.success, Colors.white),
-          'pending_out' => (Icons.schedule_rounded, 'Pending',
+          'pending_out' => (Icons.schedule_rounded, 'Sent',
               'Friend request to $name is waiting', AppColors.mist, AppColors.ink),
           'pending_in' => (Icons.person_add_alt_1_rounded, 'Accept',
               "Accept $name's friend request", AppColors.hot, Colors.white),
           _ => (Icons.person_add_alt_1_rounded, 'Add',
               'Add $name as a friend', AppColors.ink, Colors.white),
         };
+        // Once a request is sent there is nothing more to press.
+        final canPress = status == 'none' || status == 'pending_in';
         return Semantics(
-          button: true,
+          button: canPress,
           label: label,
           excludeSemantics: true,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () => _tap(status, label),
+            onTap: canPress ? () => _tap(status) : null,
             child: compact
                 ? Align(
                     alignment: Alignment.topLeft,
@@ -75,17 +78,13 @@ class FriendButton extends StatelessWidget {
         );
       });
 
-  void _tap(String status, String label) {
-    if (status == 'none' || status == 'pending_in') {
-      HapticFeedback.lightImpact();
-      AppController.to.addFriend(uid);
-    }
-    final message = switch (status) {
-      'none' => 'Friend request sent to $name.',
-      'pending_in' => 'You and $name are friends now.',
-      _ => '$label.',
-    };
-    Get.rawSnackbar(
+  void _tap(String status) {
+    HapticFeedback.lightImpact();
+    AppController.to.addFriend(uid);
+    final message = status == 'none'
+        ? 'Friend request sent to $name.'
+        : 'You and $name are friends now.';
+    showNote(
       messageText: Text(message, style: AppFonts.body(13, color: AppColors.ink)),
       backgroundColor: AppColors.ball,
       borderRadius: 14,

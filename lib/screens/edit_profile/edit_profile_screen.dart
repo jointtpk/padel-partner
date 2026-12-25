@@ -10,6 +10,8 @@ import '../../core/widgets/circle_icon_button.dart';
 import '../../core/proper_case.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/avatar_widget.dart';
+import '../../core/navigation.dart';
+import '../../core/messages.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -59,7 +61,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   void _save() {
     if (_nameCtrl.text.trim().isEmpty) {
-      Get.snackbar('Name required', 'Please enter your name',
+      showMessage('Name required', 'Please enter your name',
           backgroundColor: AppColors.hot, colorText: Colors.white,
           margin: const EdgeInsets.all(16), borderRadius: 12);
       return;
@@ -72,8 +74,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       city: _cityCtrl.text.trim().isEmpty ? null : _cityCtrl.text.trim(),
       photoPath: _photoPath,
     );
-    Get.back();
-    Get.snackbar('Profile updated', 'Your changes were saved',
+    goBack();
+    showMessage('Profile updated', 'Your changes were saved',
         backgroundColor: AppColors.ball, colorText: AppColors.ink,
         margin: const EdgeInsets.all(16), borderRadius: 12,
         duration: const Duration(seconds: 2));
@@ -91,7 +93,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
               child: Row(
                 children: [
-                  CircleIconButton.back(onTap: Get.back),
+                  PageBackButton(),
                   const SizedBox(width: 14),
                   Text('Edit profile',
                       style: AppFonts.display(22, color: Colors.white, letterSpacing: -0.4)),
@@ -122,7 +124,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     // Photo
                     Center(
                       child: GestureDetector(
-                        onTap: _pickPhoto,
+                        onTap: () => onlyOnce(_pickPhoto, _pickPhoto),
                         child: Stack(
                           children: [
                             Container(
@@ -235,13 +237,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: Get.back,
+            onPressed: goBack,
             child: Text('Cancel', style: AppFonts.body(13, color: Colors.white.withOpacity(0.70))),
           ),
           TextButton(
             onPressed: () async {
-              Get.back(); // close dialog
-              await _store.signOut();
+              goBack(); // close dialog
+              await whileBusy(_store.signOut);
             },
             child: Text('Sign out', style: AppFonts.body(13, color: AppColors.hotSoft, weight: FontWeight.w700)),
           ),

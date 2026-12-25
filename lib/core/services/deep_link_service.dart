@@ -12,6 +12,8 @@ import '../theme/tokens.dart';
 import 'game_sync_service.dart';
 import 'identity_service.dart';
 import 'tournament_service.dart';
+import '../messages.dart';
+import '../navigation.dart';
 
 /// Listens for incoming `padelpartner://join?…` deep links and routes the
 /// user into the matching game's detail screen.
@@ -103,16 +105,22 @@ class DeepLinkService {
   /// Opens the game with this id, or says that it's gone.
   Future<void> openGame(String gameId) => _handleByIdLookup(gameId);
 
-  Future<void> _handleByIdLookup(String gameId) async {
+  Future<void> _handleByIdLookup(String gameId) =>
+      onlyOnce('open $gameId', () => _lookUp(gameId));
+
+  Future<void> _lookUp(String gameId) async {
     if (!isValidGameId(gameId)) return;
     if (IdentityService.instance.cached == null) {
       _pendingGameId = gameId; // games are only visible once signed in
       return;
     }
-    final game = await GameSyncService.instance.fetchGame(gameId);
+    final game = await GameSyncService.instance
+        .fetchGame(gameId)
+        // Firestore waits forever when offline.
+        .timeout(const Duration(seconds: 10), onTimeout: () => null);
     if (game == null) {
       debugPrint('DeepLinkService: no Firestore game for id=$gameId');
-      Get.snackbar(
+      showMessage(
         "Couldn't open that game",
         'The host may have cancelled it. Check your connection and try the link again.',
         backgroundColor: AppColors.ink,
@@ -201,7 +209,16 @@ class DeepLinkService {
 
   void _navigate(Game game) {
     // Microtask so the navigator is mounted on cold start.
-    Future.microtask(() => Get.toNamed(Routes.detail, arguments: game));
+    Future.microtask(() {
+      final open = Get.arguments;
+      final isOpen = Get.currentRoute == Routes.detail &&
+          open is Game &&
+          open.id == game.id;
+      // Another game's page may be open, and this one still has to show.
+      if (!isOpen) {
+        Get.toNamed(Routes.detail, arguments: game, preventDuplicates: false);
+      }
+    });
   }
 
   static String _padBase64(String s) {

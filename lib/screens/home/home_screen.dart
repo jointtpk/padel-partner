@@ -59,22 +59,11 @@ class HomeScreen extends StatelessWidget {
             child: Obx(() => FloatingNavBar(
               active: NavTab.home,
               unreadCount: store.unreadMessages.clamp(0, 9),
-              onTab: (tab) => _onNavTap(tab),
             )),
           ),
         ],
       ),
     );
-  }
-
-  void _onNavTap(NavTab tab) {
-    switch (tab) {
-      case NavTab.home:    Get.offAllNamed(Routes.home);
-      case NavTab.browse:  Get.toNamed(Routes.browse);
-      case NavTab.host:    Get.toNamed(Routes.host);
-      case NavTab.chat:    Get.toNamed(Routes.inbox);
-      case NavTab.profile: Get.toNamed(Routes.profile);
-    }
   }
 }
 

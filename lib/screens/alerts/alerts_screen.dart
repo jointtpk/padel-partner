@@ -40,7 +40,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
             padding: EdgeInsets.fromLTRB(20, top + 12, 20, 18),
             child: Row(
               children: [
-                CircleIconButton.back(onTap: Get.back),
+                PageBackButton(),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Text('Alerts',

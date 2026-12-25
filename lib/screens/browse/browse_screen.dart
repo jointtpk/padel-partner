@@ -8,6 +8,7 @@ import '../../core/models/game.dart';
 import '../../core/widgets/game_card.dart';
 import '../../core/widgets/floating_nav.dart';
 import '../../app/routes.dart' show Routes;
+import '../../core/navigation.dart';
 
 // ─── Controller ───────────────────────────────────────────────────────────────
 
@@ -104,15 +105,6 @@ class BrowseScreen extends StatelessWidget {
             child: Obx(() => FloatingNavBar(
               active: NavTab.browse,
               unreadCount: AppController.to.unreadMessages.clamp(0, 9),
-              onTab: (NavTab tab) {
-                switch (tab) {
-                  case NavTab.home: Get.offAllNamed(Routes.home); break;
-                  case NavTab.chat: Get.toNamed(Routes.inbox); break;
-                  case NavTab.profile: Get.toNamed(Routes.profile); break;
-                  case NavTab.host: Get.toNamed(Routes.host); break;
-                  default: break;
-                }
-              },
             )),
           ),
         ],
@@ -327,7 +319,7 @@ class _FilterStrip extends StatelessWidget {
         currentValue: rx.value,
         onSelect: (v) {
           rx.value = v;
-          Get.back();
+          goBack();
         },
       ),
       backgroundColor: Colors.transparent,
@@ -453,7 +445,7 @@ class _FilterSheet extends StatelessWidget {
                 Text(title, style: AppFonts.display(20, color: AppColors.ink, letterSpacing: -0.4)),
                 const Spacer(),
                 GestureDetector(
-                  onTap: Get.back,
+                  onTap: goBack,
                   child: Icon(Icons.close_rounded, color: AppColors.ink.withOpacity(0.50)),
                 ),
               ],

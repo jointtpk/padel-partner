@@ -1,18 +1,32 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import '../../app/routes.dart';
+import '../navigation.dart';
 import '../theme/tokens.dart';
 
 enum NavTab { home, browse, host, chat, profile }
+
+/// Opens [tab]. The tabs replace each other on top of home, instead of piling
+/// up. Hosting keeps the page it was opened from, to go back to.
+void _openTab(NavTab tab) {
+  switch (tab) {
+    case NavTab.home:    Get.offAllNamed(Routes.home);
+    case NavTab.browse:  openOverHome(Routes.browse);
+    case NavTab.host:    Get.toNamed(Routes.host);
+    case NavTab.chat:    openOverHome(Routes.inbox);
+    case NavTab.profile: openOverHome(Routes.profile);
+  }
+}
 
 class FloatingNavBar extends StatelessWidget {
   const FloatingNavBar({
     super.key,
     required this.active,
-    required this.onTab,
     this.unreadCount = 0,
   });
 
   final NavTab active;
-  final void Function(NavTab) onTab;
   final int unreadCount;
 
   @override
@@ -48,11 +62,11 @@ class FloatingNavBar extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _NavItem(id: NavTab.home,    label: 'Home',     icon: _HomeIcon(),    active: active, onTap: onTab),
-                _NavItem(id: NavTab.browse,  label: 'Browse',   icon: _SearchIcon(),  active: active, onTap: onTab),
-                _HostFAB(onTap: () => onTab(NavTab.host)),
-                _NavItem(id: NavTab.chat,    label: 'Messages', icon: _ChatIcon(),    active: active, onTap: onTab, badge: unreadCount),
-                _NavItem(id: NavTab.profile, label: 'Me',       icon: _ProfileIcon(), active: active, onTap: onTab),
+                _NavItem(id: NavTab.home,    label: 'Home',     icon: _HomeIcon(),    active: active),
+                _NavItem(id: NavTab.browse,  label: 'Browse',   icon: _SearchIcon(),  active: active),
+                _HostFAB(onTap: () => _openTab(NavTab.host)),
+                _NavItem(id: NavTab.chat,    label: 'Messages', icon: _ChatIcon(),    active: active, badge: unreadCount),
+                _NavItem(id: NavTab.profile, label: 'Me',       icon: _ProfileIcon(), active: active),
               ],
             ),
           ))),
@@ -68,7 +82,6 @@ class _NavItem extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.active,
-    required this.onTap,
     this.badge = 0,
   });
 
@@ -76,20 +89,21 @@ class _NavItem extends StatelessWidget {
   final String label;
   final Widget icon;
   final NavTab active;
-  final void Function(NavTab) onTap;
   final int badge;
 
   @override
   Widget build(BuildContext context) {
     final isActive = active == id;
+    // Already there, so pressing it again does nothing.
+    final onTap = isActive ? null : () => _openTab(id);
     return Semantics(
       button: true,
       selected: isActive,
       label: badge > 0 ? '$label, $badge new' : label,
       excludeSemantics: true,
-      onTap: () => onTap(id),
+      onTap: onTap,
       child: GestureDetector(
-      onTap: () => onTap(id),
+      onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 250),
         padding: isActive

@@ -251,7 +251,7 @@ class _CourtLocationPickerState extends State<CourtLocationPicker> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               child: Row(
                 children: [
-                  CircleIconButton.back(onTap: () => Navigator.of(context).pop()),
+                  const PageBackButton(),
                   const SizedBox(width: 12),
                   Expanded(child: _searchBox()),
                 ],

@@ -6,6 +6,7 @@ import '../../core/models/player.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/backend_service.dart';
 import '../../core/services/user_storage.dart';
+import '../../core/messages.dart';
 
 class SignUpController extends GetxController {
   // ── Step ──────────────────────────────────────────────────────────────────
@@ -53,6 +54,28 @@ class SignUpController extends GetxController {
         _ => false,
       };
 
+  String get _whatIsMissing => switch (step.value) {
+        1 => 'Please add ${_listed([
+            if (nameController.text.trim().length < 2) 'your full name',
+            if (dob.value == null) 'your date of birth',
+            if (!_emailRe.hasMatch(emailController.text.trim())) 'a valid email',
+          ])}.',
+        2 => 'Enter the 6-digit code from the email.',
+        3 => 'Choose a username with at least 3 characters.',
+        _ => 'Answer at least 3 questions.',
+      };
+
+  /// 'a', 'a and b', or 'a, b and c'.
+  static String _listed(List<String> items) => items.length < 2
+      ? items.join()
+      : '${items.take(items.length - 1).join(', ')} and ${items.last}';
+
+  /// Call when the player changes something on the current step.
+  void edited() {
+    errorMsg.value = '';
+    step.refresh();
+  }
+
   String get maskedEmail {
     final e = emailController.text.trim();
     final at = e.indexOf('@');
@@ -65,9 +88,9 @@ class SignUpController extends GetxController {
 
   // ── Proceed ───────────────────────────────────────────────────────────────
   Future<void> proceed() async {
-    if (!currentStepValid) return;
     if (isLoading.value) return;
-    errorMsg.value = '';
+    errorMsg.value = currentStepValid ? '' : _whatIsMissing;
+    if (!currentStepValid) return;
 
     if (step.value == 1) {
       await _sendCode();
@@ -85,7 +108,7 @@ class SignUpController extends GetxController {
     final ok = await AppController.to.startSession(_newProfile());
     isLoading.value = false;
     if (!ok) {
-      Get.rawSnackbar(
+      showNote(
         message: "Couldn't save your profile. Check your connection and try again.",
       );
     }
@@ -122,7 +145,7 @@ class SignUpController extends GetxController {
             'and tap Resend.';
         return;
       }
-      Get.snackbar(
+      showMessage(
         'Welcome back',
         'Signed in as ${existing.name}',
         snackPosition: SnackPosition.BOTTOM,
@@ -137,16 +160,19 @@ class SignUpController extends GetxController {
     }
   }
 
-  Future<void> resendCode() async {
-    if (isLoading.value) return;
-    if (emailController.text.trim().isEmpty) return;
+  /// Returns whether a new code was sent.
+  Future<bool> resendCode() async {
+    if (isLoading.value) return false;
+    errorMsg.value = '';
     await _sendCode();
-    if (errorMsg.value.isEmpty) {
-      Get.snackbar('Sent', 'A new code is on its way',
+    final sent = errorMsg.value.isEmpty;
+    if (sent) {
+      showMessage('Sent', 'A new code is on its way',
           snackPosition: SnackPosition.BOTTOM,
           margin: const EdgeInsets.all(16), borderRadius: 12,
           duration: const Duration(seconds: 2));
     }
+    return sent;
   }
 
   Player _newProfile() {
@@ -164,17 +190,17 @@ class SignUpController extends GetxController {
     );
   }
 
-  void goBack() {
-    // The email is already verified, so there is nothing to go back to.
-    if (step.value == 3) return;
-    if (step.value > 1) {
-      step.value--;
-    } else {
-      Get.back();
-    }
+  /// Step 1 is the first page, and after step 2 the email is verified.
+  bool get canGoBack => step.value == 2 || step.value == 4;
+
+  void previousStep() {
+    if (!canGoBack || isLoading.value) return;
+    errorMsg.value = '';
+    step.value--;
   }
 
   void toggleTag(String key, String value) {
+    errorMsg.value = '';
     if (tags[key] == value) {
       tags.remove(key);
     } else {

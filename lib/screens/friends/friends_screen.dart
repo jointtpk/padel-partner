@@ -82,7 +82,7 @@ class _Header extends StatelessWidget {
         children: [
           Row(
             children: [
-              CircleIconButton.back(onTap: Get.back),
+              PageBackButton(),
               const SizedBox(width: 14),
               Text('Friends', style: AppFonts.display(24, color: Colors.white, letterSpacing: -0.4)),
             ],
@@ -320,10 +320,8 @@ class _IncomingRequestCard extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               GestureDetector(
-                onTap: () {
-                  // Remove the pending_in entry
-                  store.friends.removeWhere((f) => f.userId == player.id);
-                },
+                // Also on the server, or the request would come back.
+                onTap: () => store.removeFriend(player.id),
                 child: Text('Decline', style: AppFonts.body(12, color: AppColors.ink.withOpacity(0.45))),
               ),
             ],

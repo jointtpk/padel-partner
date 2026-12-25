@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/models/padel_score.dart';
@@ -12,6 +11,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/widgets/circle_icon_button.dart';
 import 'tournament_play.dart';
 import 'tournament_widgets.dart';
+import '../../core/navigation.dart';
 
 /// One match, live. The organiser also gets the buttons to keep the score.
 class ScoreScreen extends StatefulWidget {
@@ -123,7 +123,7 @@ class _ScoreScreenState extends State<ScoreScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
             child: Row(children: [
-              CircleIconButton.back(onTap: Get.back),
+              PageBackButton(),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -225,7 +225,7 @@ class _ScoreScreenState extends State<ScoreScreen> {
           leading: Icon(icon, color: AppColors.ink),
           title: Text(label, style: AppFonts.body(14)),
           onTap: () {
-            Get.back();
+            goBack();
             onTap();
           },
         );
@@ -257,7 +257,6 @@ class _ScoreScreenState extends State<ScoreScreen> {
           onSave: (sets) => tryAction(() async {
             await _service.run('finishMatch', widget.id,
                 {'matchId': widget.matchId, 'sets': sets});
-            Get.back();
           }),
         ),
       );
@@ -278,7 +277,7 @@ class _ScoreScreenState extends State<ScoreScreen> {
               padding: const EdgeInsets.only(bottom: 8),
               child: ActionButton(schedule.side(match, side), primary: false,
                   onPressed: () async {
-                Get.back();
+                goBack();
                 await _finish({'kind': kind, 'winner': side});
               }),
             ),
@@ -305,7 +304,7 @@ class _ScoreScreenState extends State<ScoreScreen> {
             label: Text('Court $court'),
             backgroundColor: court == match.court ? AppColors.ball : Colors.white,
             onPressed: () {
-              Get.back();
+              goBack();
               _service
                   .updateMatch(widget.id, widget.matchId,
                       court: court,
@@ -357,7 +356,8 @@ class _FinalScoreForm extends StatefulWidget {
   const _FinalScoreForm({required this.teams, required this.rules, required this.onSave});
   final List<String> teams;
   final ScoringRules rules;
-  final Future<void> Function(List<Map<String, int>> sets) onSave;
+  /// Returns whether it was saved.
+  final Future<bool> Function(List<Map<String, int>> sets) onSave;
 
   @override
   State<_FinalScoreForm> createState() => _FinalScoreFormState();
@@ -388,7 +388,7 @@ class _FinalScoreFormState extends State<_FinalScoreForm> {
       }
       sets.add({'a': a, 'b': b});
     }
-    await widget.onSave(sets);
+    if (await widget.onSave(sets) && mounted) goBack();
   }
 
   @override

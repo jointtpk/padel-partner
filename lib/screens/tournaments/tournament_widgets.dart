@@ -7,6 +7,8 @@ import '../../core/services/plan_service.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/circle_icon_button.dart';
 import '../../core/widgets/plan_limit_sheet.dart';
+import '../../core/navigation.dart';
+import '../../core/messages.dart';
 
 void showNeedsProSheet() => showProSheet(
       BillingService.instance.isProOnSale
@@ -24,7 +26,7 @@ bool canOfferCreating({required bool needsPro}) =>
     PlanService.instance.plan.value.plan == 'pro' ||
     !needsPro;
 
-void tournamentToast(String message) => Get.rawSnackbar(
+void tournamentToast(String message) => showNote(
       message: message,
       margin: const EdgeInsets.all(16),
       borderRadius: 14,
@@ -59,7 +61,7 @@ class TournamentHeader extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(children: [
-              CircleIconButton.back(onTap: Get.back),
+              PageBackButton(),
               const Spacer(),
               for (final a in actions) ...[const SizedBox(width: 8), a],
             ]),
@@ -178,9 +180,9 @@ Future<bool> confirm(String title, String body, String action) async =>
       title: Text(title),
       content: Text(body),
       actions: [
-        TextButton(onPressed: () => Get.back(result: false), child: const Text('Not now')),
+        TextButton(onPressed: () => goBack(false), child: const Text('Not now')),
         TextButton(
-          onPressed: () => Get.back(result: true),
+          onPressed: () => goBack(true),
           child: Text(action, style: const TextStyle(color: AppColors.hot)),
         ),
       ],
