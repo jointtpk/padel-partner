@@ -17,8 +17,7 @@ Items are loosely ordered by impact. Anything blocking real users sits at the to
 - [ ] **Chat history isn't persisted locally** — messages live in `gameChats` / `friendChats` Rx maps; on app restart they're empty until the Firestore listener catches up. Add `StateStorage.saveChats` / `loadChats` for an instant cold-boot experience.
 - [ ] **Booking stays in joiner's list after host cancels** — when a host cancels a game, joiners' `bookings` still reference it. They get a "game disappeared" experience. Need a listener on game existence to prune.
 - [ ] **`mounted` check missing** in a few async gaps in dialogs (post-`await Navigator.pop()`). Low-impact, but tighten before release.
-- [ ] **Snapshot staleness** — embedded `playerSnapshot` / `hostSnapshot` / `otherSnapshot` documents go stale when a user updates their name, photo, or level. Either invalidate on profile edit, or move to a real `users/{uid}` collection that everyone reads from.
-- [ ] **No avatar upload to Firebase Storage** — `image_picker` returns a local file path, but the path is unique per device. Other users see no photo. Wire up `firebase_storage` upload + remote URL.
+- [ ] **Snapshot staleness** — embedded `playerSnapshot` / `hostSnapshot` / `otherSnapshot` documents go stale when a user updates their name or level. Either invalidate on profile edit, or move to a real `users/{uid}` collection that everyone reads from.
 - [ ] **Friend list isn't persisted locally** — only Firestore-backed. On app launch with no network, friends appear empty until the stream connects. Mirror to `StateStorage`.
 
 ## P2 — UX polish

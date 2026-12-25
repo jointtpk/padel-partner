@@ -85,13 +85,13 @@ void main() {
         find.descendant(of: find.byType(CourtDiagram), matching: find.byType(type));
     Iterable<String> names(WidgetTester tester) => tester
         .widgetList<AvatarWidget>(onCourt(AvatarWidget))
-        .map((a) => a.player.name);
+        .map((a) => a.initials);
 
     testWidgets('shows the host to other players, and approved players as they join',
         (tester) async {
       store.remoteGames.add(_game());
       await open(tester, _game());
-      expect(names(tester), ['Sana Host']);
+      expect(names(tester), ['SH']);
       expect(onCourt(EmptySlotWidget), findsNWidgets(3));
       // They can't arrange the line-up, so nothing invites a tap.
       expect(find.descendant(of: find.byType(CourtDiagram), matching: find.text('+')),
@@ -99,28 +99,28 @@ void main() {
 
       store.remoteGames.assignAll([_game(joined: ['ali'])]);
       await tester.pumpAndSettle();
-      expect(names(tester), ['Sana Host', 'Ali Joiner']);
+      expect(names(tester), ['SH', 'AJ']);
       expect(find.text('2 spots left'), findsOneWidget);
 
       store.remoteGames.assignAll([
         _game(joined: ['ali']).copyWith(positions: {'ali': 0, 'me': 3}),
       ]);
       await tester.pumpAndSettle();
-      expect(names(tester), ['Ali Joiner', 'Sana Host']);
+      expect(names(tester), ['AJ', 'SH']);
     });
 
     testWidgets('lets the host move a player by tapping a place', (tester) async {
       final game = _game(joined: ['ali'], published: false);
       store.hostedGames.add(game);
       await open(tester, game);
-      expect(names(tester), ['Sana Host', 'Ali Joiner']);
+      expect(names(tester), ['SH', 'AJ']);
 
       await tester.tap(onCourt(EmptySlotWidget).last);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Currently in position 1'));
       await tester.pumpAndSettle();
       expect(store.courtLineUp(game), [null, 'ali', null, 'me']);
-      expect(names(tester), ['Ali Joiner', 'Sana Host']);
+      expect(names(tester), ['AJ', 'SH']);
       // There is no database here, and the host is told.
       expect(find.text("Couldn't save the line-up"), findsOneWidget);
       await tester.pump(const Duration(seconds: 4));
@@ -133,7 +133,7 @@ void main() {
       store.remoteGames.add(game.copyWith(positions: {'me': 3, 'ali': 2}));
       await open(tester, game);
       expect(store.courtLineUp(game), [null, null, 'ali', 'me']);
-      expect(names(tester), ['Ali Joiner', 'Sana Host']);
+      expect(names(tester), ['AJ', 'SH']);
     });
 
     testWidgets('a friend icon on other players, also the host, but not on me', (tester) async {
@@ -279,7 +279,7 @@ void main() {
       final game = _game(published: false);
       store.hostedGames.add(game);
       await open(tester, game);
-      expect(names(tester), ['Sana Host']);
+      expect(names(tester), ['SH']);
       await tester.tap(find.text('Edit'));
       await tester.pumpAndSettle();
 
@@ -293,7 +293,7 @@ void main() {
       expect([after.spots, after.total], [2, 4]);
       // It didn't move, so nobody should be told that it did.
       expect([after.when, after.startsAt], [game.when, game.startsAt]);
-      expect(names(tester), ['Sana Host', 'Ali Joiner']);
+      expect(names(tester), ['SH', 'AJ']);
     });
 
     testWidgets("the ticket shows the host and me once I'm in", (tester) async {

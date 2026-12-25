@@ -276,7 +276,10 @@ class _MatchTicket extends StatelessWidget {
                   style: AppFonts.mono(9, color: AppColors.ink.withOpacity(0.40), letterSpacing: 0.8),
                 ),
                 const SizedBox(height: 12),
-                Row(
+                // One line, however long the first names are
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
                   children: [
                     ...players.take(4).map((p) => Padding(
                       padding: const EdgeInsets.only(right: 8),
@@ -302,7 +305,7 @@ class _MatchTicket extends StatelessWidget {
                       ),
                     )),
                   ],
-                ),
+                )),
 
                 const SizedBox(height: 20),
                 const Divider(color: AppColors.line, height: 1),

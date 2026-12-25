@@ -20,7 +20,7 @@ Cloud Functions that do what the app can't be trusted to do itself: check sign-i
 | `countGames` | Every hour, adds finished games to `stats/{uid}`. A game counts once, for the host and each approved player, if at least two people were in it. Cancelled games don't count, nor do games from app versions that don't send a start time |
 | `registerDevice`, `forgetDevice` | Which phone gets a player's push notifications, and who is blocked on it. See `src/push.js` |
 | `onGameMessage`, `onTournamentMessage`, `onDirectMessage` | Push a chat message to the other players |
-| `onJoinRequest`, `onGame`, `onFriend` | Add an alert when someone asks to join, joins, is accepted or declined, when a game changes or is cancelled, and for friend requests. See `src/alerts.js`; tournaments add theirs in `src/tournaments.js` |
+| `onJoinRequest`, `onGame`, `onFriend`, `onMatch` | Add an alert when someone asks to join, joins, is accepted or declined, when a friend hosts a game (at most 3 a day from one host and 5 to one player), when a game changes or is cancelled, for friend requests, and when a tournament match moves. See `src/alerts.js`; tournaments add theirs in `src/tournaments.js` |
 | `onAlert` | Pushes each new alert to the player's phones |
 | `remindPlayers` | Every 10 minutes, reminds everyone in a game that starts within the hour, once |
 | `deleteAccount` | Deletes the account's data |
@@ -74,6 +74,27 @@ Everything here only adds to the server, so app versions without notifications k
 4. **iPhone.** In Firebase, Project settings, Cloud Messaging, upload an Apple push key (APNs) for the iOS app. The App ID `pk.jointt.padelpartner` needs the Push Notifications capability; Xcode's automatic signing adds it. Android needs neither.
 5. **Website.** Publish the privacy policy and deletion page before the app version goes out.
 6. **Check on real phones:** a message, a join request and a friend request, each with the app closed. Tap each one.
+
+### The app's own sound
+
+`tool/make_tone.py` makes it. Deploy the server before releasing the first app version that has it: that version replaces its Android notification channels when it opens. Phones with older versions keep the standard sound.
+
+```bash
+test/firestore_rules/node_modules/.bin/firebase deploy --config firebase.server.json --only functions:registerDevice,functions:requestToJoin,functions:onAlert,functions:onGameMessage,functions:onTournamentMessage,functions:onDirectMessage,functions:onJoinRequest,functions:onGame,functions:onMatch
+```
+
+## Turning on profile photos
+
+Photos are small JPEGs in Firestore (`photos/{uid}`), so there is no storage bucket to set up. App versions without them keep working. With the old rules, the new app shows initials and can't save a photo.
+
+1. **Rules and `deleteAccount`**, before the app version goes out.
+   ```bash
+   test/firestore_rules/node_modules/.bin/firebase deploy --config firebase.server.json --only firestore:rules,functions:deleteAccount
+   ```
+2. **Website.** Publish the privacy policy and deletion page.
+3. **Store answers.** Add photos in App Store Connect and Play Console, see `store/listing/privacy-and-rating.md`.
+
+To take down a reported photo: in the Firebase console, open Firestore, `photos`, the document named after the report's `reportedUid`. Delete its `jpeg` field and add the boolean `removed` = `true`. The player can't add another until that document is deleted. Phones that already have the photo open can show it for about 10 more minutes.
 
 ## Going live
 

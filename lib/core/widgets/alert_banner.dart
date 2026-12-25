@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../services/push_service.dart';
 import '../theme/tokens.dart';
 
 /// Whether something happened just now, rather than while the app was closed.
@@ -16,6 +17,7 @@ void showAlertBanner(String title, String body, VoidCallback onTap) {
       (state != null && state != AppLifecycleState.resumed)) {
     return;
   }
+  PushService.instance.playTone();
   // Only the latest, instead of a queue that takes minutes to get through.
   if (Get.isSnackbarOpen) Get.closeCurrentSnackbar();
   Get.snackbar(

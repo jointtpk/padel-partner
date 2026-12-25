@@ -42,6 +42,21 @@ Checked on 24 December 2026 against the notifications branch.
 - **Privacy policy and deletion page:** both change on that branch and must go live before or with the app version.
 - Signing out removes the token. Deleting the account removes the tokens, the alerts and other players' alerts about that person.
 
+## When profile photos go live
+
+Checked on 25 December 2026 against the profile photo branch. This replaces what is said above about photos staying on the phone.
+
+| New data | Where it goes | Why |
+|---|---|---|
+| Profile photo, if the player adds one. A small copy without location or camera details | Firebase, visible to every signed-in player | Profile |
+
+- **App Store:** add **Photos or Videos**, for app functionality, linked to the user, not used for tracking.
+- **Google Play:** add **Photos**: collected, not shared, optional, for app functionality and account management.
+- **Privacy policy and deletion page:** both change on that branch and must go live before or with the app version.
+- **Age rating:** no change. User-generated content, reporting and blocking are already declared.
+- Photos chosen in earlier versions stay on the phone. Players are asked to add one again.
+- Deleting the account deletes the photo.
+
 ## Google Play: Data safety
 
 - Does the app collect or share user data? **Yes**

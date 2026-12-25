@@ -22,7 +22,7 @@ import { APP_ID, applyPurchase } from './purchases.js';
 import * as players from './players.js';
 import * as push from './push.js';
 import { fail } from './shared.js';
-import { tournament as runTournament } from './tournaments.js';
+import { matchChanged, tournament as runTournament } from './tournaments.js';
 
 initializeApp();
 const db = getFirestore();
@@ -218,7 +218,8 @@ const changeOf = (event) => [event.data.before.data(), event.data.after.data()];
 const idOf = (event) => event.id.replaceAll('/', '_');
 
 export const onAlert = onDocumentCreated('users/{uid}/alerts/{id}', (event) =>
-  alerts.pushAlert(context(), event.params.uid, event.params.id, event.data.data()));
+  // Without data it was taking away an alert that wasn't there.
+  event.data?.data() && alerts.pushAlert(context(), event.params.uid, event.params.id, event.data.data()));
 
 export const onGameMessage = onDocumentCreated('games/{gameId}/messages/{id}', (event) =>
   alerts.gameMessage(context(), event.params.gameId, event.params.id, event.data.data()));
@@ -234,6 +235,9 @@ export const onJoinRequest = onDocumentWritten('games/{gameId}/requests/{uid}', 
 
 export const onGame = onDocumentWritten('games/{gameId}', (event) =>
   alerts.gameChanged(context(), { ...event.params, eventId: idOf(event) }, ...changeOf(event)));
+
+export const onMatch = onDocumentWritten('tournaments/{tournamentId}/matches/{matchId}', (event) =>
+  matchChanged(context(), event.params.tournamentId, ...changeOf(event)));
 
 export const onFriend = onDocumentWritten('users/{uid}/friends/{otherUid}', (event) =>
   alerts.friendChanged(context(), { ...event.params, eventId: idOf(event) }, ...changeOf(event)));

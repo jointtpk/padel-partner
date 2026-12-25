@@ -639,7 +639,11 @@ class _HostSection extends StatelessWidget {
             ),
             child: Row(
               children: [
-                AvatarWidget(player: host, size: 52, ring: true),
+                AvatarWidget(
+                  player: amLocalHost ? host : host.copyWith(id: game.hostUid ?? ''),
+                  size: 52,
+                  ring: true,
+                ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -802,7 +806,7 @@ class _StickyCtaBar extends StatelessWidget {
           Expanded(
             flex: canEdit ? 2 : 3,
             child: _CtaBtn(
-              label: 'Manage requests',
+              label: MediaQuery.sizeOf(Get.context!).width < 360 ? 'Requests' : 'Manage requests',
               color: AppColors.ink,
               textColor: Colors.white,
               onTap: () => Get.toNamed(Routes.requests, arguments: game),

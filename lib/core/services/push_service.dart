@@ -23,6 +23,7 @@ class PushService {
   static final PushService instance = PushService._();
 
   static const _native = MethodChannel('padel_partner/notifications');
+  static const _toneGap = Duration(seconds: 15); // a busy chat stays pleasant
   static const _staleKey = 'push_token_stale';
 
   /// False once the phone's settings are known to block notifications.
@@ -32,6 +33,8 @@ class PushService {
   String? _token;
   String? _registered; // what the server was last told
   AppLifecycleListener? _lifecycle;
+  @visibleForTesting
+  DateTime? lastTone;
   StreamSubscription<String>? _tokenSub;
   Worker? _blockedSub;
 
@@ -112,11 +115,30 @@ class PushService {
       await BackendService.instance.call('registerDevice', {
         'token': token,
         'platform': Platform.isIOS ? 'ios' : 'android',
+        'tone': true, // this version has the app's own sound
         'blocked': blocked,
       });
       _registered = state;
     } catch (e) {
       debugPrint('PushService.register error: $e'); // tried again on resume
+    }
+  }
+
+  /// Plays the notification sound for news inside the app, unless the player
+  /// turned notifications off or it has only just played. The phone keeps it
+  /// quiet in silent mode.
+  Future<void> playTone() async {
+    final now = DateTime.now();
+    final last = lastTone;
+    if (!isAllowed.value ||
+        (last != null && now.difference(last).abs() < _toneGap)) {
+      return;
+    }
+    lastTone = now;
+    try {
+      await _native.invokeMethod<void>('playTone');
+    } catch (e) {
+      debugPrint('PushService.playTone error: $e');
     }
   }
 

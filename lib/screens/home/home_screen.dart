@@ -17,6 +17,7 @@ import '../../core/widgets/count_badge.dart';
 import '../../core/widgets/share_game_sheet.dart';
 import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/verified_tick.dart';
+import '../../core/widgets/add_photo_card.dart';
 import '../../core/widgets/game_card.dart';
 import '../../core/widgets/pp_logo.dart';
 
@@ -44,6 +45,7 @@ class HomeScreen extends StatelessWidget {
               ),
               slivers: [
                 SliverToBoxAdapter(child: _HeroHeader(store: store)),
+                const SliverToBoxAdapter(child: AddPhotoCard()),
                 SliverToBoxAdapter(child: _UpcomingSection(store: store)),
                 SliverToBoxAdapter(child: _TrialBannerSection(store: store)),
                 SliverToBoxAdapter(child: _QuickActions()),
@@ -445,6 +447,7 @@ class _UpcomingCard extends StatelessWidget {
                         fit: BoxFit.scaleDown,
                         child: Text(
                           '${GameTime.dayLabel(g)} · ${g.time}',
+                          maxLines: 1, // else the card is measured as if it wrapped
                           style: AppFonts.mono(10,
                             color: isDark ? Colors.white.withOpacity(0.70) : AppColors.ink.withOpacity(0.70),
                             letterSpacing: 0.08,
@@ -608,7 +611,7 @@ class _QuickActions extends StatelessWidget {
             child: GestureDetector(
               onTap: () => Get.toNamed(Routes.browse),
               child: Container(
-                height: MediaQuery.textScalerOf(context).clamp(minScaleFactor: 1).scale(122),
+                height: MediaQuery.textScalerOf(context).clamp(minScaleFactor: 1).scale(132),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: AppColors.ink,
@@ -635,7 +638,7 @@ class _QuickActions extends StatelessWidget {
             child: GestureDetector(
               onTap: () => Get.toNamed(Routes.host),
               child: Container(
-                height: MediaQuery.textScalerOf(context).clamp(minScaleFactor: 1).scale(122),
+                height: MediaQuery.textScalerOf(context).clamp(minScaleFactor: 1).scale(132),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: AppColors.ball,
@@ -733,11 +736,12 @@ class _FeedSection extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 22, 20, 12),
             child: Row(
               children: [
-                Text(
-                  'Open courts',
-                  style: AppFonts.display(22, color: AppColors.ink, letterSpacing: -0.44),
+                Expanded(
+                  child: Text(
+                    'Open courts',
+                    style: AppFonts.display(22, color: AppColors.ink, letterSpacing: -0.44),
+                  ),
                 ),
-                const Spacer(),
                 GestureDetector(
                   onTap: () => Get.toNamed(Routes.browse),
                   child: Text(

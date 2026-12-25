@@ -469,6 +469,22 @@ export function settle(t, all) {
   return { standings, champion, status: champion ? 'finished' : 'live' };
 }
 
+async function tellTeams(ctx, id, t, m, title) {
+  const teams = [m.a, m.b].map((x) => t.teams.find((team) => team.id === x));
+  await tell(ctx, teams.flatMap(uidsOf), about(id, t, t.organiserUid, 'tournamentMatch', title,
+    `${teams.map(namesOf).join(' against ')}. Court ${m.court}, ${whenText(m.startsAt.toMillis())}`));
+}
+
+/** The organiser's app moves matches itself, so this follows the database. */
+export async function matchChanged(ctx, id, before, after) {
+  if (!before || !after?.a || !after.b || after.result) return;
+  const at = after.startsAt.toMillis();
+  if (before.court === after.court && before.startsAt.toMillis() === at) return;
+  if (at <= ctx.now.getTime()) return;
+  const t = (await refs(ctx.db, id).doc.get()).data();
+  if (t) await tellTeams(ctx, id, t, after, `Your match in ${t.name} has moved`);
+}
+
 async function changeMatch(ctx, uid, { id, matchId }, change) {
   const { db } = ctx;
   const { doc, matches } = refs(db, id);
@@ -504,9 +520,7 @@ async function changeMatch(ctx, uid, { id, matchId }, change) {
   const { t, next, champion } = done;
   const teamOf = (x) => t.teams.find((team) => team.id === x);
   for (const m of next) {
-    await tell(ctx, [m.a, m.b].flatMap((x) => uidsOf(teamOf(x))), about(id, t, uid, 'tournamentMatch',
-      `Your next match in ${t.name}`,
-      `${namesOf(teamOf(m.a))} against ${namesOf(teamOf(m.b))}. Court ${m.court}, ${whenText(m.startsAt.toMillis())}`));
+    await tellTeams(ctx, id, t, m, `Your next match in ${t.name}`);
   }
   if (champion) {
     await tell(ctx, playersOf(t), about(id, t, uid, 'tournamentFinished', `${t.name} is finished`,

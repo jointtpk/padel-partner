@@ -78,7 +78,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
 IconData _iconFor(PlayerAlert a) => switch (a.kind) {
       'joinRequest' || 'playerJoined' => Icons.person_add_alt_1_outlined,
       'joinApproved' => Icons.check_circle_outline_rounded,
-      'gameInvite' => Icons.sports_tennis_rounded,
+      'gameInvite' || 'gameHosted' => Icons.sports_tennis_rounded,
       'joinDeclined' || 'inviteDeclined' || 'gameCancelled' || 'tournamentCancelled' =>
         Icons.event_busy_outlined,
       'gameChanged' || 'tournamentChanged' => Icons.edit_calendar_outlined,
