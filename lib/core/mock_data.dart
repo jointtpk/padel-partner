@@ -44,6 +44,10 @@ const _kDefaultUser = Player(
   gender: 'M',
 );
 
+/// Stands in for a player whose profile hasn't been received.
+Player unknownPlayer(String uid) =>
+    _kDefaultUser.copyWith(id: uid, name: 'Player', handle: '', initials: '?');
+
 // Mutable: AppController.updateCurrentUser keeps this in sync so legacy
 // (non-reactive) reads of kMe still see the latest profile.
 Player kMe = _kDefaultUser;

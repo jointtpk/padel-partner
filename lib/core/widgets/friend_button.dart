@@ -5,9 +5,10 @@ import 'package:get/get.dart';
 import '../../app/controllers/app_controller.dart';
 import '../theme/tokens.dart';
 import '../messages.dart';
+import 'safety_menu.dart';
 
 /// Adds the player with [uid] as a friend, or accepts them if they asked first.
-/// Shows where things stand once a request is sent. With [compact] it is only
+/// Then shows where things stand, and pressing it offers to undo that. With [compact] it is only
 /// a small round icon, to sit on the corner of an avatar.
 class FriendButton extends StatelessWidget {
   const FriendButton({
@@ -26,23 +27,22 @@ class FriendButton extends StatelessWidget {
         final status = AppController.to.getFriendStatus(uid);
         final (icon, text, label, back, front) = switch (status) {
           'friends' => (Icons.check_rounded, 'Friends',
-              'You and $name are friends', AppColors.success, Colors.white),
+              'You and $name are friends. Remove friend', AppColors.success, Colors.white),
           'pending_out' => (Icons.schedule_rounded, 'Sent',
-              'Friend request to $name is waiting', AppColors.mist, AppColors.ink),
+              'Friend request to $name is waiting. Cancel request', AppColors.mist, AppColors.ink),
           'pending_in' => (Icons.person_add_alt_1_rounded, 'Accept',
               "Accept $name's friend request", AppColors.hot, Colors.white),
           _ => (Icons.person_add_alt_1_rounded, 'Add',
               'Add $name as a friend', AppColors.ink, Colors.white),
         };
-        // Once a request is sent there is nothing more to press.
-        final canPress = status == 'none' || status == 'pending_in';
         return Semantics(
-          button: canPress,
+          container: true, // not read out as part of the row it is in
+          button: true,
           label: label,
           excludeSemantics: true,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: canPress ? () => _tap(status) : null,
+            onTap: () => _tap(status),
             child: compact
                 ? Align(
                     alignment: Alignment.topLeft,
@@ -80,6 +80,10 @@ class FriendButton extends StatelessWidget {
 
   void _tap(String status) {
     HapticFeedback.lightImpact();
+    if (status == 'friends' || status == 'pending_out') {
+      confirmRemoveFriend(uid: uid, name: name);
+      return;
+    }
     AppController.to.addFriend(uid);
     final message = status == 'none'
         ? 'Friend request sent to $name.'

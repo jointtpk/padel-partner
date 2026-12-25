@@ -57,9 +57,10 @@ void _open({
   } else if (kind == 'joinRequest') {
     Get.toNamed(Routes.requests);
   } else if (kind == 'friendRequest') {
-    Get.toNamed(Routes.friends, arguments: FriendsScreen.requestsTab);
+    Get.toNamed(Routes.friends,
+        arguments: FriendsScreen.requestsTab, preventDuplicates: false);
   } else if (kind == 'friendAccepted') {
-    Get.toNamed(Routes.friends);
+    Get.toNamed(Routes.friends, preventDuplicates: false);
   } else if (tournamentId != null) {
     Get.toNamed(Routes.tournament,
         arguments: tournamentId, preventDuplicates: false);

@@ -59,6 +59,12 @@ const as = (uid, provider = 'custom') =>
 /** Writes past the rules, as the server does. */
 const seed = (path, data) => env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), path), data));
 
+/** The joiner asked the host in the data below; this is the host's yes. */
+const befriend = async () => {
+  await seed(`users/${HOST}/friends/${JOINER}`, entry('friends', JOINER));
+  await seed(`users/${JOINER}/friends/${HOST}`, entry('friends', HOST));
+};
+
 before(async () => {
   env = await initializeTestEnvironment({
     projectId: 'demo-padel-partner',
@@ -132,7 +138,8 @@ describe('app flows keep working', () => {
   });
   test('watching my own request before it exists', () =>
     assertSucceeds(getDoc(doc(joiner, `games/g_1/requests/${JOINER}`))));
-  test('game chat between players, direct messages between two people', async () => {
+  test('game chat between players, direct messages between two friends', async () => {
+    await befriend();
     for (const [db, uid] of [[host, HOST], [joiner, JOINER]]) {
       for (const path of ['games/g_1/messages', `dms/${DM}/messages`]) {
         await assertSucceeds(addDoc(collection(db, path), message(uid)));
@@ -152,6 +159,31 @@ describe('app flows keep working', () => {
     b = writeBatch(host);
     b.delete(doc(host, `users/${HOST}/friends/${OTHER}`));
     b.delete(doc(host, `users/${OTHER}/friends/${HOST}`));
+    await assertSucceeds(b.commit());
+  });
+  test('cancel or decline a friend request, and update my profile at a friend', async () => {
+    for (const [db, uid, otherUid] of [[joiner, JOINER, HOST], [host, HOST, JOINER]]) {
+      await seed(`users/${HOST}/friends/${JOINER}`, entry('pending_in', JOINER));
+      await seed(`users/${JOINER}/friends/${HOST}`, entry('pending_out', HOST));
+      await assertSucceeds(updateDoc(doc(db, `users/${otherUid}/friends/${uid}`),
+        { otherSnapshot: { ...player, name: 'New name' }, updatedAt: now() }));
+      const b = writeBatch(db);
+      b.delete(doc(db, `users/${uid}/friends/${otherUid}`));
+      b.delete(doc(db, `users/${otherUid}/friends/${uid}`));
+      await assertSucceeds(b.commit());
+      // Never brings back a friendship that has ended.
+      await assertFails(updateDoc(doc(db, `users/${otherUid}/friends/${uid}`),
+        { otherSnapshot: player, updatedAt: now() }));
+    }
+  });
+  test('two players asking each other: the second is refused, and can accept instead', async () => {
+    let b = writeBatch(host);
+    b.set(doc(host, `users/${HOST}/friends/${JOINER}`), entry('pending_out', JOINER));
+    b.set(doc(host, `users/${JOINER}/friends/${HOST}`), entry('pending_in', HOST));
+    await assertFails(b.commit());
+    b = writeBatch(host);
+    b.set(doc(host, `users/${HOST}/friends/${JOINER}`), { status: 'friends', otherUid: JOINER, updatedAt: now() }, { merge: true });
+    b.set(doc(host, `users/${JOINER}/friends/${HOST}`), entry('friends', HOST), { merge: true });
     await assertSucceeds(b.commit());
   });
   test('save and read my profile, my plan and my usage', async () => {
@@ -191,6 +223,22 @@ describe('attacks are rejected', () => {
     await assertFails(addDoc(collection(joiner, 'games/g_1/messages'), message(HOST)));
     await assertFails(addDoc(collection(other, `dms/${DM}/messages`), message(OTHER)));
     await assertFails(addDoc(collection(other, 'games/g_1/messages'), message(OTHER)));
+  });
+  test('messaging someone who is not a friend, or no longer one', async () => {
+    const send = (db, uid) => addDoc(collection(db, `dms/${DM}/messages`), message(uid));
+    const bothFail = async () => {
+      await assertFails(send(host, HOST));
+      await assertFails(send(joiner, JOINER));
+    };
+    await bothFail(); // only asked
+    await befriend();
+    await assertSucceeds(send(joiner, JOINER));
+    const b = writeBatch(host);
+    b.delete(doc(host, `users/${HOST}/friends/${JOINER}`));
+    b.delete(doc(host, `users/${JOINER}/friends/${HOST}`));
+    await b.commit();
+    await bothFail();
+    await assertSucceeds(getDocs(collection(host, `dms/${DM}/messages`))); // still readable
   });
   test('rewriting or deleting a sent message', async () => {
     for (const db of [host, joiner]) {

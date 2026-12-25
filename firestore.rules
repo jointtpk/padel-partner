@@ -129,9 +129,17 @@ service cloud.firestore {
       function isMember() {
         return signedIn() && request.auth.uid in conversationId.split('__');
       }
+      // Removing or blocking someone ends the chat for both.
+      function areFriends() {
+        let uids = conversationId.split('__');
+        let other = uids[0] == request.auth.uid ? uids[1] : uids[0];
+        return get(/databases/$(database)/documents/users/$(request.auth.uid)/friends/$(other))
+                 .data.status == 'friends';
+      }
       allow read: if isMember();
       allow create: if isMember() && validMessage()
-        && exists(/databases/$(database)/documents/dms/$(conversationId));
+        && exists(/databases/$(database)/documents/dms/$(conversationId))
+        && areFriends();
     }
 
     match /users/{uid} {
