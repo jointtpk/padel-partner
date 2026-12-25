@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import '../../core/widgets/circle_icon_button.dart';
 import '../../core/services/plan_service.dart';
 import '../../core/widgets/plan_limit_sheet.dart';
+import '../../core/game_people.dart';
 import '../../core/proper_case.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
@@ -18,7 +19,7 @@ import '../../core/widgets/avatar_widget.dart';
 import '../../core/widgets/chip_widget.dart';
 import '../../core/widgets/court_diagram.dart';
 import '../../core/widgets/friend_button.dart';
-import '../../core/widgets/game_card.dart' show lineUpPlayer;
+import '../../core/widgets/raised.dart';
 import '../../core/widgets/safety_menu.dart';
 import '../../core/widgets/share_game_sheet.dart';
 import '../../core/widgets/verified_tick.dart';
@@ -47,7 +48,7 @@ class _DetailScreenState extends State<DetailScreen> {
   void initState() {
     super.initState();
     final store = AppController.to;
-    _invites = store.followInvites(_opened.id, asHost: _isHost(_opened, store));
+    _invites = store.followInvites(_opened.id, asHost: isHostOf(_opened, store));
   }
 
   @override
@@ -71,8 +72,32 @@ class _DetailScreenState extends State<DetailScreen> {
           CustomScrollView(
             controller: _scroll,
             slivers: [
-              _HeroSliver(game: game),
-              SliverToBoxAdapter(child: _CourtSection(game: game)),
+              SliverToBoxAdapter(
+                child: Container(
+                  decoration: const BoxDecoration(
+                    gradient: RadialGradient(
+                      center: Alignment(0, 0.35),
+                      radius: 0.95,
+                      colors: [Color(0xFF35509F), AppColors.blue900],
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _Header(game: game),
+                      _CourtSection(game: game),
+                      // The rest of the page lies over the dark part.
+                      Container(
+                        height: 26,
+                        decoration: const BoxDecoration(
+                          color: AppColors.paper,
+                          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
               SliverToBoxAdapter(child: _InfoGrid(game: game)),
               SliverToBoxAdapter(child: _PlayersSection(game: game, store: store)),
               SliverToBoxAdapter(child: _HostSection(game: game, store: store)),
@@ -118,107 +143,68 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 }
 
-// ─── Hero sliver ─────────────────────────────────────────────────────────────
+// ─── Header ──────────────────────────────────────────────────────────────────
 
-class _HeroSliver extends StatelessWidget {
-  const _HeroSliver({required this.game});
+class _Header extends StatelessWidget {
+  const _Header({required this.game});
   final Game game;
 
   @override
   Widget build(BuildContext context) {
-    return SliverToBoxAdapter(
-      child: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [AppColors.blue900, AppColors.blue850],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
-        padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 68, 20, 28),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Chips row
-            Row(
-              children: [
-                if (game.hot) ...[
-                  PPChip(
-                    variant: ChipVariant.hot,
-                    child: Text('Filling fast', style: AppFonts.body(10, color: Colors.white, weight: FontWeight.w700)),
-                  ),
-                  const SizedBox(width: 6),
-                ],
+    final quiet = Colors.white.withOpacity(0.82);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 66, 20, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (game.hot)
                 PPChip(
-                  variant: ChipVariant.defaultStyle,
-                  child: Text(game.vibe, style: AppFonts.body(10, color: Colors.white, weight: FontWeight.w600)),
+                  variant: ChipVariant.hot,
+                  child: Text('Filling fast', style: AppFonts.body(10, color: Colors.white, weight: FontWeight.w700)),
                 ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            // Club name
-            Text(
-              game.club,
-              style: AppFonts.display(28, color: Colors.white, letterSpacing: -0.6),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${game.area} · ${game.court}',
-              style: AppFonts.body(13, color: Colors.white.withOpacity(0.65)),
-            ),
-            const SizedBox(height: 20),
-            // Stats row
-            Row(
-              children: [
-                Expanded(
-                  child: Wrap(
-                    spacing: 10,
-                    runSpacing: 8,
-                    children: [
-                      _HeroStat(label: GameTime.dayLabel(game), sub: game.time),
-                      _HeroStat(label: game.duration.replaceAll(' min', ''), sub: 'min'),
-                      if (_hasWeather(game)) _HeroStat(label: game.weather, sub: ''),
-                    ],
-                  ),
+              PPChip(
+                variant: ChipVariant.defaultStyle,
+                child: Text(game.vibe, style: AppFonts.body(10, color: Colors.white, weight: FontWeight.w600)),
+              ),
+              LevelBadge(levelKey: game.levelKey),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            game.club,
+            style: AppFonts.display(23, color: Colors.white, letterSpacing: -0.5, height: 1.2),
+          ),
+          const SizedBox(height: 4),
+          Text('${game.area}\n${game.court}', style: AppFonts.body(12, color: quiet)),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  [
+                    '${GameTime.dayLabel(game)}, ${game.time}',
+                    game.duration,
+                    if (_hasWeather(game)) game.weather,
+                  ].join(' · '),
+                  style: AppFonts.body(12.5, color: Colors.white, weight: FontWeight.w600),
                 ),
-                const SizedBox(width: 10),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      'Rs ${_fmt(game.price)}',
-                      style: AppFonts.display(20, color: AppColors.ball),
-                    ),
-                    Text('per head', style: AppFonts.mono(9, color: Colors.white.withOpacity(0.50))),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            // Level badge + spots
-            Row(
-              children: [
-                LevelBadge(levelKey: game.levelKey),
-                const SizedBox(width: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: game.spots > 0
-                        ? AppColors.ball.withOpacity(0.15)
-                        : Colors.white.withOpacity(0.08),
-                    borderRadius: BorderRadius.circular(kBorderRadiusPill),
-                  ),
-                  child: Text(
-                    game.spots > 0 ? '${game.spots} spot${game.spots == 1 ? '' : 's'} left' : 'FULL',
-                    style: AppFonts.mono(10,
-                      color: game.spots > 0 ? AppColors.ball : Colors.white.withOpacity(0.55),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text('Rs ${_fmt(game.price)}', style: AppFonts.display(18, color: AppColors.ball)),
+                  Text('per head', style: AppFonts.mono(9, color: quiet)),
+                ],
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -227,126 +213,178 @@ class _HeroSliver extends StatelessWidget {
 /// Outdoor games carry a dash until there is a forecast to show.
 bool _hasWeather(Game g) => g.weather.isNotEmpty && g.weather != '—';
 
-class _HeroStat extends StatelessWidget {
-  const _HeroStat({required this.label, required this.sub});
-  final String label;
-  final String sub;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.10),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Column(
-        children: [
-          Text(label, style: AppFonts.display(13, color: Colors.white)),
-          if (sub.isNotEmpty)
-            Text(sub, style: AppFonts.mono(9, color: Colors.white.withOpacity(0.50))),
-        ],
-      ),
-    );
-  }
-}
-
-/// Goes by the uid the server put on the game. Without one, only this phone's
-/// own list knows. `hostId` is 'me' in every game, so it can't tell.
-bool _isHost(Game game, AppController store) => game.hostUid != null
-    ? game.hostUid == IdentityService.instance.cached
-    : store.hostedGames.any((g) => g.id == game.id);
-
-/// The player behind [id] in [game]'s line-up. The host's id is `'me'` in every
-/// game, so without a snapshot only the host's own phone knows who that is.
-Player? _playerInGame(Game game, String id, AppController store) {
-  if (id == IdentityService.instance.cached) return store.currentUser.value;
-  if (id == game.hostId && game.hostSnapshot == null) {
-    return store.hostedGames.any((g) => g.id == game.id)
-        ? store.currentUser.value
-        : null;
-  }
-  return lineUpPlayer(game, id);
-}
-
 // ─── Court diagram section ────────────────────────────────────────────────────
 
-class _CourtSection extends StatelessWidget {
+class _CourtSection extends StatefulWidget {
   const _CourtSection({required this.game});
   final Game game;
 
   @override
+  State<_CourtSection> createState() => _CourtSectionState();
+}
+
+class _CourtSectionState extends State<_CourtSection> {
+  bool _fromTop = false;
+
+  @override
   Widget build(BuildContext context) {
+    final game = widget.game;
     final store = AppController.to;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text('Line-up', style: AppFonts.display(16, color: AppColors.ink, letterSpacing: -0.3)),
-              const SizedBox(width: 12),
-              // The page around this follows the game.
-              if (_isHost(game, store))
-                Expanded(
-                  child: Text(
-                    game.spots > 0
-                        ? 'Tap + to invite a player'
-                        : 'Tap a player to move them',
-                    textAlign: TextAlign.right,
-                    style: AppFonts.mono(10, color: AppColors.ink.withOpacity(0.45), letterSpacing: 0.3),
+    // The page around this follows the game.
+    final isHost = isHostOf(game, store);
+    final hint = !isHost
+        ? (_fromTop ? null : 'Drag the court to look around')
+        : game.spots > 0 ? 'Tap + to invite a player' : 'Tap a player to move them';
+    return Column(
+      children: [
+        Stack(
+          children: [
+            Obx(() => _court(game, store, isHost)),
+            Positioned(
+              left: 20, right: 20, top: 18,
+              child: Row(
+                children: [
+                  Text('Line-up', style: AppFonts.display(16, color: Colors.white, letterSpacing: -0.3)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      game.spots > 0 ? '${game.spots} spot${game.spots == 1 ? '' : 's'} left' : 'FULL',
+                      style: AppFonts.mono(10,
+                          color: game.spots > 0 ? AppColors.ball : Colors.white.withOpacity(0.82),
+                          weight: FontWeight.w700),
+                    ),
                   ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Obx(() {
-            final lineUp = store.courtLineUp(game);
-            final assignments = <int, Player>{};
-            final friendButtons = <int, Widget>{};
-            final myUid = IdentityService.instance.cached;
-            final amLocalHost = store.hostedGames.any((g) => g.id == game.id);
-            for (var slot = 0; slot < lineUp.length; slot++) {
-              final id = lineUp[slot];
-              final p = id == null ? null : _playerInGame(game, id, store);
-              if (p == null) continue;
-              assignments[slot] = p;
-              final isHostSlot = id == game.hostId;
-              final uid = isHostSlot ? game.hostUid : id;
-              final isMe = uid == myUid || (isHostSlot && amLocalHost);
-              if (uid != null && !isMe) {
-                friendButtons[slot] =
-                    FriendButton(uid: uid, name: p.name, compact: true);
-              }
-            }
-            return CourtDiagram(
-              slotAssignments: assignments,
-              slotCount: lineUp.length,
-              badges: friendButtons,
-              // Only the host can shuffle the line-up — every other viewer
-              // gets a read-only diagram.
-              onClaimSlot: _isHost(game, store)
-                  ? (slot) {
-                      HapticFeedback.lightImpact();
-                      Get.bottomSheet<void>(
-                        SlotSheet(
-                          game: game,
-                          slot: slot,
-                          playerOf: (game, id) => _playerInGame(game, id, store),
-                        ),
-                        isScrollControlled: true,
-                        backgroundColor: Colors.transparent,
-                      );
-                    }
-                  : null,
-            );
-          }),
-        ],
-      ),
+                  _ViewSwitch(
+                    fromTop: _fromTop,
+                    onChanged: (fromTop) => setState(() => _fromTop = fromTop),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+          child: Text(hint ?? '',
+              textAlign: TextAlign.center,
+              style: AppFonts.mono(10, color: Colors.white.withOpacity(0.82))),
+        ),
+      ],
     );
   }
+
+  Widget _court(Game game, AppController store, bool isHost) {
+    final lineUp = store.courtLineUp(game);
+    var (:players, :mine) = courtOf(game, store);
+    final badges = <int, Widget>{
+      for (final MapEntry(key: slot, value: player) in players.entries)
+        if (slot != mine)
+          if ((lineUp[slot] == game.hostId ? game.hostUid : lineUp[slot]) case final uid?)
+            slot: FriendButton(uid: uid, name: player.name, compact: true),
+    };
+    final labels = {if (mine != null) mine: 'You'};
+    // Someone waiting for the host sees where they would play.
+    final open = lineUp.indexOf(null);
+    if (!isHost && mine == null && open >= 0 && store.getBookingStatus(game.id) == 'pending') {
+      mine = open;
+      players[open] = store.currentUser.value;
+      labels[open] = 'Requested';
+      badges[open] = const _WaitingBadge();
+    }
+    return CourtDiagram(
+      slotAssignments: players,
+      slotCount: lineUp.length,
+      badges: badges,
+      labels: labels,
+      mine: mine,
+      fromTop: _fromTop,
+      // Only the host can shuffle the line-up. Everyone else just looks.
+      onClaimSlot: isHost
+          ? (slot) {
+              HapticFeedback.lightImpact();
+              Get.bottomSheet<void>(
+                SlotSheet(
+                  game: game,
+                  slot: slot,
+                  playerOf: (game, id) => playerInGame(game, id, store),
+                ),
+                isScrollControlled: true,
+                backgroundColor: Colors.transparent,
+              );
+            }
+          : null,
+    );
+  }
+}
+
+/// A clock on the marker of someone whom the host hasn't approved yet.
+class _WaitingBadge extends StatelessWidget {
+  const _WaitingBadge();
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.topLeft,
+        child: Container(
+          margin: const EdgeInsets.all(3),
+          width: 22,
+          height: 22,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.white,
+            border: Border.all(color: AppColors.ink, width: 1.5),
+          ),
+          child: const Icon(Icons.schedule_rounded, size: 13, color: AppColors.ink),
+        ),
+      );
+}
+
+class _ViewSwitch extends StatelessWidget {
+  const _ViewSwitch({required this.fromTop, required this.onChanged});
+  final bool fromTop;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: const Color(0xFF080D24).withOpacity(0.6),
+          borderRadius: BorderRadius.circular(kBorderRadiusPill),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (label, spoken, top) in const [
+              ('3D', 'Court at an angle', false),
+              ('Top', 'Court from above', true),
+            ])
+              Semantics(
+                button: true,
+                selected: top == fromTop,
+                label: spoken,
+                excludeSemantics: true,
+                onTap: () => onChanged(top),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onChanged(top),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    constraints: const BoxConstraints(minWidth: 54, minHeight: 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: top == fromTop ? AppColors.ball : AppColors.ball.withOpacity(0),
+                      borderRadius: BorderRadius.circular(kBorderRadiusPill),
+                    ),
+                    child: Text(label,
+                        style: AppFonts.body(11,
+                            color: top == fromTop ? AppColors.ink : Colors.white,
+                            weight: FontWeight.w700)),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
 }
 
 // ─── Info grid ────────────────────────────────────────────────────────────────
@@ -358,7 +396,7 @@ class _InfoGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -405,13 +443,10 @@ class _InfoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return Raised(
+      radius: 16,
+      depth: 4,
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.line),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -444,7 +479,7 @@ class _PlayersSection extends StatelessWidget {
     for (final id in game.playerIds) {
       final isHostSlot = id == game.hostId;
       final isMeSlot = id == myUid;
-      final p = _playerInGame(game, id, store);
+      final p = playerInGame(game, id, store);
       if (p != null) {
         rows.add((uid: isHostSlot ? game.hostUid : id, player: p, isHost: isHostSlot, isMe: isMeSlot || (isHostSlot && amLocalHost)));
       }
@@ -727,18 +762,17 @@ class _ShareBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Raised(
       onTap: () => showShareGameSheet(
         game,
         isHost: store.hostedGames.any((g) => g.id == game.id),
       ),
+      color: AppColors.ball,
+      radius: 22,
+      depth: 4,
       child: Container(
-        height: 44,
+        height: 42,
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        decoration: BoxDecoration(
-          color: AppColors.ball,
-          borderRadius: BorderRadius.circular(kBorderRadiusPill),
-        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -777,7 +811,7 @@ class _StickyCtaBar extends StatelessWidget {
             ),
           ],
         ),
-        child: _ctaContent(status, _isHost(game, store)),
+        child: _ctaContent(status, isHostOf(game, store)),
       );
     });
   }
@@ -969,16 +1003,15 @@ class _CtaBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Raised(
       onTap: onTap,
-      child: Container(
+      color: color,
+      radius: 17,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+      child: SizedBox(
         width: fullWidth ? double.infinity : null,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(14),
-        ),
         child: Center(
+          widthFactor: 1,
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(label, maxLines: 1, style: AppFonts.body(15, color: textColor, weight: FontWeight.w700)),

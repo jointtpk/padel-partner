@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../core/widgets/avatar_widget.dart';
+import '../../core/scene/pictures.dart';
+import '../../core/scene/props.dart';
 import '../../core/widgets/ball_widget.dart';
+import '../../core/widgets/game_court.dart';
+import '../../core/widgets/raised.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
 import '../../core/models/booking.dart';
@@ -91,9 +95,9 @@ class _Header extends StatelessWidget {
           TabBar(
             controller: tab,
             labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-            indicatorColor: AppColors.ball,
-            indicatorWeight: 2.5,
+            indicator: const _BallIndicator(),
             indicatorSize: TabBarIndicatorSize.label,
+            dividerColor: Colors.transparent,
             labelColor: AppColors.ball,
             unselectedLabelColor: Colors.white.withOpacity(0.75),
             labelStyle: AppFonts.body(14, weight: FontWeight.w600),
@@ -106,6 +110,28 @@ class _Header extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// A ball on a short line, under the open tab.
+class _BallIndicator extends Decoration {
+  const _BallIndicator();
+
+  @override
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _BallIndicatorPainter();
+}
+
+class _BallIndicatorPainter extends BoxPainter {
+  @override
+  void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
+    final tab = offset & configuration.size!;
+    final at = Offset(tab.center.dx, tab.bottom - 5);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(
+            Rect.fromCenter(center: at, width: tab.width, height: 3), const Radius.circular(2)),
+        Paint()..color = AppColors.ball);
+    // Rolls as it moves to another tab.
+    paintBall(canvas, at, 6.5, turnY: at.dx / 6.5);
   }
 }
 
@@ -127,8 +153,7 @@ class _ChatList extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListView.separated(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
-        separatorBuilder: (_, __) =>
-            const Divider(height: 1, color: AppColors.line, indent: 72),
+        separatorBuilder: (_, __) => const SizedBox(height: 12),
         itemCount: count,
         // Rows are built after the tab's own Obx has finished, so each needs
         // one to update, for example when its chat has been read.
@@ -166,7 +191,7 @@ class _GameChatsTab extends StatelessWidget {
 
       if (allIds.isEmpty) {
         return _EmptyTab(
-          icon: '🎾',
+          picture: const TurningRacket(),
           title: 'No game chats yet',
           sub: 'Join or host a game to start chatting with your team.',
         );
@@ -181,6 +206,12 @@ class _GameChatsTab extends StatelessWidget {
           final last = messages.isNotEmpty ? messages.last : null;
 
           return _GroupChatRow(
+            picture: game == null
+                ? const BallWidget(size: 30, glow: false)
+                : OverflowBox(
+                    maxWidth: 88, maxHeight: 70,
+                    child: GameCourt(game: game, size: const Size(88, 70)),
+                  ),
             title: game?.club ?? 'Game chat',
             subtitle: game == null ? null : '${game.area} · ${GameTime.dayLabel(game)}',
             lastMessage: last?.text,
@@ -212,7 +243,7 @@ class _TournamentChatsTab extends StatelessWidget {
               : newest(b).compareTo(newest(a)));
         if (all.isEmpty) {
           return const _EmptyTab(
-            icon: '🏆',
+            picture: TurningTrophy(size: Size(116, 124)),
             title: 'No tournament chats yet',
             sub: 'Enter or organise a tournament to chat with everyone in it.',
           );
@@ -223,6 +254,7 @@ class _TournamentChatsTab extends StatelessWidget {
             final t = all[i];
             final last = store.tournamentChats[t.id]?.lastOrNull;
             return _GroupChatRow(
+              picture: const TurningTrophy(size: Size(52, 56)),
               title: t.details.name,
               subtitle: '${t.details.club} · ${t.details.dates}',
               lastMessage: last == null ? null : last.from == 'me' ? 'You: ${last.text}' : last.text,
@@ -238,6 +270,7 @@ class _TournamentChatsTab extends StatelessWidget {
 
 class _GroupChatRow extends StatelessWidget {
   const _GroupChatRow({
+    required this.picture,
     required this.title,
     required this.subtitle,
     required this.lastMessage,
@@ -247,6 +280,7 @@ class _GroupChatRow extends StatelessWidget {
     required this.onTap,
   });
 
+  final Widget picture;
   final String title;
   final String? subtitle;
   final String? lastMessage;
@@ -259,84 +293,71 @@ class _GroupChatRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Raised(
       onTap: onTap,
-      child: Container(
-        color: Colors.transparent,
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Row(
-          children: [
-            // Court icon avatar
-            Container(
-              width: 52, height: 52,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [AppColors.blue800, AppColors.blue900],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Center(child: BallWidget(size: 24, glow: false)),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          title,
-                          style: AppFonts.body(14, color: AppColors.ink, weight: FontWeight.w700),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+      radius: 18,
+      depth: 4,
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        children: [
+          SizedBox(width: 62, height: 58, child: Center(child: picture)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: AppFonts.body(14, color: AppColors.ink, weight: FontWeight.w700),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(width: 8),
-                      if (lastTime != null)
-                        Text(lastTime!, style: AppFonts.mono(10, color: AppColors.ink.withOpacity(0.35))),
-                    ],
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppFonts.mono(10, color: AppColors.ink.withOpacity(0.40), letterSpacing: 0.2),
                     ),
+                    const SizedBox(width: 8),
+                    if (lastTime != null)
+                      Text(lastTime!, style: AppFonts.mono(10, color: AppColors.ink.withOpacity(0.35))),
                   ],
-                  if (lastMessage != null) ...[
-                    const SizedBox(height: 3),
-                    Text(
-                      lastMessage!,
-                      style: AppFonts.body(12, color: AppColors.ink.withOpacity(0.55)),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            if (unread > 0) ...[
-              const SizedBox(width: 8),
-              CountBadge(unread),
-            ],
-            if (role != null) ...[
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppColors.ball.withOpacity(0.20),
-                  borderRadius: BorderRadius.circular(6),
                 ),
-                child: Text(role!, style: AppFonts.mono(8, color: AppColors.ink, letterSpacing: 0.5)),
-              ),
-            ],
+                if (subtitle != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppFonts.mono(10, color: AppColors.ink.withOpacity(0.40), letterSpacing: 0.2),
+                  ),
+                ],
+                if (lastMessage != null) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    lastMessage!,
+                    style: AppFonts.body(12, color: AppColors.ink.withOpacity(0.55)),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (unread > 0) ...[
+            const SizedBox(width: 8),
+            CountBadge(unread),
           ],
-        ),
+          if (role != null) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              decoration: BoxDecoration(
+                color: AppColors.ball.withOpacity(0.20),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(role!, style: AppFonts.mono(8, color: AppColors.ink, letterSpacing: 0.5)),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -357,7 +378,7 @@ class _FriendChatsTab extends StatelessWidget {
 
       if (chatFriendIds.isEmpty) {
         return _EmptyTab(
-          icon: '👋',
+          picture: const BouncingBall(),
           title: 'No messages yet',
           sub: 'Add friends from a game and start chatting.',
         );
@@ -411,58 +432,57 @@ class _FriendChatRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Raised(
       onTap: () => Get.toNamed(
         Routes.chat,
         arguments: {'userId': uid, 'title': playerName, 'type': 'friend'},
       ),
-      child: Container(
-        color: Colors.transparent,
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Row(
-          children: [
-            // Avatar
-            AvatarWidget.of(uid: uid, initials: initials, color: avatarColor, size: 52),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          playerName,
-                          style: AppFonts.body(14, color: AppColors.ink, weight: FontWeight.w700),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+      radius: 18,
+      depth: 4,
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        children: [
+          // Avatar
+          AvatarWidget.of(uid: uid, initials: initials, color: avatarColor, size: 52),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        playerName,
+                        style: AppFonts.body(14, color: AppColors.ink, weight: FontWeight.w700),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(width: 8),
-                      if (lastTime != null)
-                        Text(lastTime!, style: AppFonts.mono(10, color: AppColors.ink.withOpacity(0.35))),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(handle, style: AppFonts.body(11, color: AppColors.ink.withOpacity(0.40))),
-                  if (lastMessage != null) ...[
-                    const SizedBox(height: 3),
-                    Text(
-                      lastMessage!,
-                      style: AppFonts.body(12, color: AppColors.ink.withOpacity(0.55)),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
+                    const SizedBox(width: 8),
+                    if (lastTime != null)
+                      Text(lastTime!, style: AppFonts.mono(10, color: AppColors.ink.withOpacity(0.35))),
                   ],
+                ),
+                const SizedBox(height: 2),
+                Text(handle, style: AppFonts.body(11, color: AppColors.ink.withOpacity(0.40))),
+                if (lastMessage != null) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    lastMessage!,
+                    style: AppFonts.body(12, color: AppColors.ink.withOpacity(0.55)),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ],
-              ),
+              ],
             ),
-            if (unread > 0) ...[
-              const SizedBox(width: 8),
-              CountBadge(unread),
-            ],
+          ),
+          if (unread > 0) ...[
+            const SizedBox(width: 8),
+            CountBadge(unread),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -471,8 +491,8 @@ class _FriendChatRow extends StatelessWidget {
 // ─── Empty tab ────────────────────────────────────────────────────────────────
 
 class _EmptyTab extends StatelessWidget {
-  const _EmptyTab({required this.icon, required this.title, required this.sub});
-  final String icon;
+  const _EmptyTab({required this.picture, required this.title, required this.sub});
+  final Widget picture;
   final String title;
   final String sub;
 
@@ -484,7 +504,7 @@ class _EmptyTab extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(icon, style: const TextStyle(fontSize: 40)),
+            picture,
             const SizedBox(height: 16),
             Text(title, style: AppFonts.display(18, color: AppColors.ink, letterSpacing: -0.3)),
             const SizedBox(height: 8),

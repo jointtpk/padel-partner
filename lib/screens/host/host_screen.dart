@@ -9,7 +9,10 @@ import '../../core/services/plan_service.dart';
 import '../../core/widgets/share_game_sheet.dart';
 import '../../core/widgets/plan_limit_sheet.dart';
 import '../../core/proper_case.dart';
+import '../../core/scene/pictures.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/court_diagram.dart';
+import '../../core/widgets/raised.dart';
 import '../../core/mock_data.dart';
 import '../../core/models/game.dart';
 import '../../core/models/game_time.dart';
@@ -311,22 +314,7 @@ class _Header extends StatelessWidget {
               style: AppFonts.display(26, color: Colors.white, letterSpacing: -0.5),
             ),
             const SizedBox(height: 14),
-            // Progress segments
-            Row(
-              children: List.generate(4, (i) {
-                final filled = i < s;
-                return Expanded(
-                  child: Container(
-                    height: 3,
-                    margin: EdgeInsets.only(right: i < 3 ? 6 : 0),
-                    decoration: BoxDecoration(
-                      color: filled ? AppColors.ball : Colors.white.withOpacity(0.18),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                );
-              }),
-            ),
+            BallBar(value: s / 4, steps: 4),
           ],
         ),
       );
@@ -641,6 +629,14 @@ class _Step3Vibe extends StatelessWidget {
             'You fill one spot as host',
             style: AppFonts.body(12, color: Colors.white.withOpacity(0.45)),
           ),
+          Obx(() => CourtDiagram(
+            height: 250,
+            slotCount: ctrl.spots.value + 1,
+            slotAssignments: {0: AppController.to.currentUser.value},
+            labels: const {0: 'You'},
+            mine: 0,
+            lamps: false,
+          )),
           const SizedBox(height: 10),
           Obx(() => Row(
             children: [
@@ -914,8 +910,10 @@ class _CtaBar extends StatelessWidget {
           color: AppColors.blue900,
           border: Border(top: BorderSide(color: Colors.white.withOpacity(0.08))),
         ),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        child: Raised(
+          color: isValid && !publishing ? AppColors.ball : AppColors.blue850,
+          radius: 17,
+          padding: const EdgeInsets.symmetric(vertical: 16),
           onTap: publishing ? null : () {
             if (ctrl.isSettling) return;
             if (!isValid) {
@@ -938,18 +936,12 @@ class _CtaBar extends StatelessWidget {
               ctrl.nextStep();
             }
           },
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
+          child: SizedBox(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 17),
-            decoration: BoxDecoration(
-              color: isValid && !publishing ? AppColors.ball : Colors.white.withOpacity(0.10),
-              borderRadius: BorderRadius.circular(14),
-            ),
             child: Center(
               child: Text(
                 publishing ? 'Publishing…' : isLast ? 'Publish game' : 'Continue',
-                style: AppFonts.body(16, color: isValid && !publishing ? AppColors.ink : Colors.white.withOpacity(0.60), weight: FontWeight.w700),
+                style: AppFonts.body(16, color: isValid && !publishing ? AppColors.ink : Colors.white.withOpacity(0.82), weight: FontWeight.w700),
               ),
             ),
           ),
@@ -1073,18 +1065,17 @@ class _StepperBtn extends StatelessWidget {
     return Semantics(
       button: true,
       label: icon == Icons.add || icon == Icons.add_rounded ? 'More' : 'Fewer',
-      child: GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 44, height: 44,
-        decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.10),
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white.withOpacity(0.18)),
+      child: Raised(
+        onTap: onTap,
+        color: onTap == null ? AppColors.blue850 : AppColors.blue800,
+        radius: 23,
+        depth: 4,
+        child: SizedBox.square(
+          dimension: 46,
+          child: Icon(icon,
+              color: Colors.white.withOpacity(onTap == null ? 0.25 : 1), size: 22),
         ),
-        child: Icon(icon,
-            color: Colors.white.withOpacity(onTap == null ? 0.25 : 1), size: 20),
       ),
-    ));
+    );
   }
 }

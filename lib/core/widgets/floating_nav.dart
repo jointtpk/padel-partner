@@ -43,20 +43,20 @@ class FloatingNavBar extends StatelessWidget {
           Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
-              color: AppColors.ink.withOpacity(0.92),
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF26325C), AppColors.ink],
+              ),
               borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: Colors.white.withOpacity(0.08)),
+              border: Border.all(color: Colors.white.withOpacity(0.10)),
               boxShadow: [
                 BoxShadow(
                   color: AppColors.ink.withOpacity(0.35),
-                  blurRadius: 40,
+                  blurRadius: 32,
                   offset: const Offset(0, 16),
                 ),
-                BoxShadow(
-                  color: AppColors.ball.withOpacity(0.06),
-                  spreadRadius: 1,
-                  blurRadius: 0,
-                ),
+                const BoxShadow(color: Color(0xFF070C1F), offset: Offset(0, 5)),
               ],
             ),
             child: Row(
@@ -110,7 +110,16 @@ class _NavItem extends StatelessWidget {
             ? const EdgeInsets.symmetric(horizontal: 14, vertical: 11)
             : const EdgeInsets.all(11),
         decoration: BoxDecoration(
-          color: isActive ? AppColors.blue800 : Colors.transparent,
+          gradient: isActive
+              ? const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [AppColors.blue700, AppColors.blue800],
+                )
+              : null,
+          boxShadow: isActive
+              ? const [BoxShadow(color: Color(0xFF1E3A94), offset: Offset(0, 3))]
+              : null,
           borderRadius: BorderRadius.circular(999),
         ),
         child: Row(
@@ -173,12 +182,19 @@ class _HostFAB extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             Container(
-              width: 52, height: 52,
+              width: 56, height: 56,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppColors.ball,
-                border: Border.all(color: AppColors.ink, width: 3),
-                boxShadow: [BoxShadow(color: AppColors.ball.withOpacity(0.40), blurRadius: 18, offset: const Offset(0, 8))],
+                gradient: const RadialGradient(
+                  center: Alignment(-0.32, -0.44),
+                  radius: 0.85,
+                  colors: [Color(0xFFFBFFDF), AppColors.ball, AppColors.ballDeep],
+                  stops: [0, 0.5, 1],
+                ),
+                boxShadow: [
+                  BoxShadow(color: AppColors.ball.withOpacity(0.40), blurRadius: 18, offset: const Offset(0, 8)),
+                  const BoxShadow(color: Color(0xFF8FAE2B), offset: Offset(0, 5)),
+                ],
               ),
               child: const Center(
                 child: Icon(Icons.add, color: AppColors.ink, size: 24, weight: 700),

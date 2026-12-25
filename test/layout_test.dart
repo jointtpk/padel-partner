@@ -100,6 +100,8 @@ void main() {
   for (var step = 1; step <= 4; step++) {
     fits(Routes.signUp, name: 'sign-up step $step',
         then: () => Get.find<SignUpController>().step.value = step);
+  }
+  for (var step = 1; step <= 3; step++) {
     fits(Routes.matchFinished, name: 'match finished step $step', arguments: () => _game('g1'),
         then: () => Get.find<MatchFinishedController>().step.value = step);
   }

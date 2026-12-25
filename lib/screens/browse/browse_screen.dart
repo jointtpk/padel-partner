@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../app/controllers/app_controller.dart';
-import '../../core/widgets/ball_widget.dart';
+import '../../core/scene/pictures.dart';
+import '../../core/scene/tilt.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart' show kPkAreas;
 import '../../core/models/game.dart';
 import '../../core/models/game_time.dart';
 import '../../core/widgets/game_card.dart';
+import '../../core/widgets/raised.dart';
 import '../../core/widgets/floating_nav.dart';
 import '../../app/routes.dart' show Routes;
 import '../../core/navigation.dart';
@@ -547,10 +549,14 @@ class _GameList extends StatelessWidget {
               delegate: SliverChildBuilderDelegate(
                 (ctx, i) => Padding(
                   padding: const EdgeInsets.only(bottom: 14),
-                  child: GameCard(
-                    game: games[i],
-                    cardStyle: games[i].levelKey == 'elite' ? 'glass' : 'sticker',
-                    onTap: () => Get.toNamed(Routes.detail, arguments: games[i]),
+                  child: TiltOnScroll(
+                    // Its marker drops in again if another game takes this place.
+                    key: ValueKey(games[i].id),
+                    child: GameCard(
+                      game: games[i],
+                      cardStyle: games[i].levelKey == 'elite' ? 'glass' : 'sticker',
+                      onTap: () => Get.toNamed(Routes.detail, arguments: games[i]),
+                    ),
                   ),
                 ),
                 childCount: games.length,
@@ -611,14 +617,7 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 72, height: 72,
-              decoration: const BoxDecoration(
-                color: AppColors.blue50,
-                shape: BoxShape.circle,
-              ),
-              child: const Center(child: BallWidget(size: 36, glow: false)),
-            ),
+            const TurningRacket(),
             const SizedBox(height: 20),
             Text('No games found', style: AppFonts.display(20, color: AppColors.ink, letterSpacing: -0.4)),
             const SizedBox(height: 8),
@@ -628,18 +627,14 @@ class _EmptyState extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 24),
-            GestureDetector(
+            Raised(
               onTap: ctrl.clearAll,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                decoration: BoxDecoration(
-                  color: AppColors.ink,
-                  borderRadius: BorderRadius.circular(kBorderRadiusPill),
-                ),
-                child: Text(
-                  'Clear filters',
-                  style: AppFonts.body(14, color: Colors.white, weight: FontWeight.w600),
-                ),
+              color: AppColors.ink,
+              radius: 24,
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+              child: Text(
+                'Clear filters',
+                style: AppFonts.body(14, color: Colors.white, weight: FontWeight.w600),
               ),
             ),
           ],
