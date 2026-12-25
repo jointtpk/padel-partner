@@ -11,6 +11,7 @@ import {
   countFinishedGames, createGame, endInvite, inviteToGame, positionsWith, requestToJoin, startChat,
 } from '../src/games.js';
 import { placeLocation, searchPlaces } from '../src/places.js';
+import { indexPlayer, searchPlayers } from '../src/players.js';
 import { applyPurchase } from '../src/purchases.js';
 import { sha256 } from '../src/shared.js';
 
@@ -432,6 +433,60 @@ describe('coupons', () => {
       { expiresAt: now.getTime() }, { expiresAt: now.getTime() + 400 * DAY }, { expiresAt: null }, { note: 'x'.repeat(61) }]) {
       await assert.rejects(createCoupon(ctx, boss, { ...ok, ...bad }), status('invalid-argument'), JSON.stringify(bad));
     }
+  });
+});
+
+describe('player search', () => {
+  const find = async (uid, query) =>
+    (await searchPlayers(ctx, uid, { query })).players.map((p) => p.name).sort();
+  const named = async (name, handle) => {
+    const uid = await player(handle);
+    await db.doc(`users/${uid}`).update({ name, handle: `@${handle}` });
+    return uid;
+  };
+
+  test('finds players by the start of any word in their name or username', async () => {
+    const me = await named('Ali Khan', 'ali.k');
+    await named('muhammad taqi', 'mtribnereza');
+    await named('Muhammad Hasnain', 'hasnain.wasaya');
+    await named('Zoë Al-Hassan', 'zoe');
+    for (const [query, names] of [
+      ['muhammad', ['Muhammad Hasnain', 'muhammad taqi']], ['MUHAMMAD T', ['muhammad taqi']],
+      ['taqi muh', ['muhammad taqi']], ['@mtrib', ['muhammad taqi']], ['wasaya', ['Muhammad Hasnain']],
+      ['hasnainwas', ['Muhammad Hasnain']], ['@hasnain.wasaya', ['Muhammad Hasnain']], ['zoe', ['Zoë Al-Hassan']],
+      ['has', ['Muhammad Hasnain', 'Zoë Al-Hassan']],
+      ['ali', []], ['m', []], ['  @ ', []], ['nobody', []],
+    ]) assert.deepEqual(await find(me, query), names, query);
+    await assert.rejects(find(me, 'x'.repeat(101)), status('invalid-argument'));
+    await assert.rejects(find(me, { a: 1 }), status('invalid-argument'));
+  });
+  test('shows no email, age, gender or bio', async () => {
+    const me = await player('me');
+    await player('ali');
+    const [found] = (await searchPlayers(ctx, me, { query: 'ali' })).players;
+    assert.deepEqual(Object.keys(found).sort(), ['avatarColor', 'badge', 'city', 'games', 'handle',
+      'initials', 'isPro', 'level', 'name', 'tier', 'uid']);
+    assert.equal(found.isPro, false);
+  });
+  test('follows new names and deleted accounts, and hides who blocked me', async () => {
+    const me = await player('me');
+    const ali = await named('Ali Khan', 'ali');
+    assert.deepEqual(await find(me, 'ali'), ['Ali Khan']);
+    await db.doc(`users/${ali}`).update({ name: 'Omar Khan', handle: '@omar' });
+    await indexPlayer(ctx, ali);
+    assert.deepEqual([await find(me, 'ali'), await find(me, 'omar')], [[], ['Omar Khan']]);
+    await db.doc('devices/d').set({ uid: ali, blocked: [me] });
+    assert.deepEqual(await find(me, 'omar'), []);
+    await db.doc('devices/d').delete();
+    await deleteAccount(ctx, ali);
+    await indexPlayer(ctx, ali); // arrives late
+    assert.equal(await count('directory'), 1);
+    assert.deepEqual(await find(me, 'omar'), []);
+  });
+  test('is limited', async () => {
+    const me = await player('me');
+    await db.doc(`rateLimits/${sha256(`players:${me}`)}`).set({ count: 200, expiresAt: new Date(now.getTime() + 1e6) });
+    await assert.rejects(find(me, 'ali'), reason('rate_limit'));
   });
 });
 
