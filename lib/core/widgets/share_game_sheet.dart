@@ -290,9 +290,12 @@ class _Option extends StatelessWidget {
                 child: Center(child: icon),
               ),
               const SizedBox(height: 8),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(label, style: AppFonts.body(12, weight: FontWeight.w600)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label, style: AppFonts.body(12, weight: FontWeight.w600)),
+                ),
               ),
             ],
           ),
@@ -348,13 +351,13 @@ class GamePoster extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: AppFonts.body(16, color: white70),
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 16),
                   Text('${GameTime.dayLabel(game)}, ${game.time}',
                       style: AppFonts.display(20, color: AppColors.ball)),
                   const SizedBox(height: 4),
                   Text('${game.duration} · Rs ${_fmt(game.price)} per head',
                       style: AppFonts.body(15, color: white70)),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 18),
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(vertical: 13),

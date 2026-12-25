@@ -172,6 +172,8 @@ class _FriendRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // An icon leaves room for the name on the smallest phones
+    final narrow = MediaQuery.sizeOf(context).width < 360;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
@@ -207,7 +209,9 @@ class _FriendRow extends StatelessWidget {
                 color: AppColors.ink,
                 borderRadius: BorderRadius.circular(kBorderRadiusPill),
               ),
-              child: Text('Message', style: AppFonts.body(12, color: Colors.white, weight: FontWeight.w600)),
+              child: narrow
+                  ? const Icon(Icons.chat_bubble_outline_rounded, color: Colors.white, size: 20, semanticLabel: 'Message')
+                  : Text('Message', style: AppFonts.body(12, color: Colors.white, weight: FontWeight.w600)),
             ),
           ),
           SafetyMenuButton(uid: player.id, name: player.name),

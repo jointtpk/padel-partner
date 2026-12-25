@@ -87,7 +87,10 @@ class LevelBadge extends StatelessWidget {
       _    => (const EdgeInsets.symmetric(horizontal: 10, vertical: 4), 10.0),
     };
 
-    return Container(
+    // Shrinks rather than overflows next to a long name on a small phone
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Container(
       padding: pad,
       decoration: BoxDecoration(
         color: lvl.color,
@@ -107,6 +110,6 @@ class LevelBadge extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ));
   }
 }
