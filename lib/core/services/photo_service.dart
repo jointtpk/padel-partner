@@ -81,6 +81,15 @@ class PhotoService {
     iHaveNone.value = false;
   }
 
+  /// The bytes of a stored photo. On iPhone they arrive as a plain list instead
+  /// of a [Blob], because Flutter converts them before the Firestore plugin can.
+  @visibleForTesting
+  static Uint8List? bytesFrom(Object? stored) => switch (stored) {
+        Blob(:final bytes) => bytes,
+        List() => Uint8List.fromList(stored.cast<int>()),
+        _ => null,
+      };
+
   /// What this phone remembers, if anything, then what the server has.
   @protected
   Stream<({Uint8List? jpeg, bool fromServer})> read(String uid) async* {
@@ -89,7 +98,7 @@ class PhotoService {
       try {
         final doc = await ref.get(GetOptions(source: source));
         yield (
-          jpeg: (doc.data()?['jpeg'] as Blob?)?.bytes,
+          jpeg: bytesFrom(doc.data()?['jpeg']),
           fromServer: source == Source.server,
         );
       } on FirebaseException {

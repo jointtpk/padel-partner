@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import nodemailer from 'nodemailer';
 
 // The mailbox at Hostinger (Titan) that codes come from. Its domain's SPF, DKIM
@@ -6,25 +5,24 @@ import nodemailer from 'nodemailer';
 const SENDER = 'codes@jointt.pk';
 const SUPPORT = 'padel@jointt.pk';
 
-const html = readFileSync(new URL('./verification-code.html', import.meta.url), 'utf8');
+const message = (code) => `Type ${code} in the app within 10 minutes to continue. See you on court!`;
 
-/** The email for a code, for nodemailer. */
+/**
+ * The email for a code, for nodemailer.
+ *
+ * It is this short on purpose. Gmail put longer versions from the same mailbox
+ * in spam: the designed one with a picture and a button, and plain ones that
+ * also had the usual safety and company lines. Before changing the words, send
+ * the new ones from the mailbox to a Gmail address and see where they land.
+ */
 export const codeEmail = (to, code) => ({
   from: { name: 'Padel Partner', address: SENDER },
   // As an object, so that no address can be read as a list of several.
   to: { name: '', address: to },
   replyTo: SUPPORT,
-  subject: 'Your Padel Partner verification code',
-  text: `Your Padel Partner verification code is ${code}
-
-Enter it in the app to continue. It expires in 10 minutes.
-
-Never share this code with anyone. If you didn't request it, you can ignore this email.
-
-Need help? ${SUPPORT}
-Padel Partner is run by JOINTT (PRIVATE) LIMITED, Pakistan
-`,
-  html: html.replaceAll('{{code}}', code),
+  subject: 'Your Padel Partner sign-in',
+  text: `${message(code)}\n`,
+  html: `<p>${message(code)}</p>`,
 });
 
 /** Sends a code from our own mailbox. `server` replaces its address in tests. */
