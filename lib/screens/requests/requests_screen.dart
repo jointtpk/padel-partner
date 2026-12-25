@@ -5,6 +5,7 @@ import '../../core/widgets/circle_icon_button.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
 import '../../core/models/game.dart';
+import '../../core/models/game_time.dart';
 import '../../core/models/booking.dart';
 import '../../core/models/player.dart';
 import '../../core/widgets/avatar_widget.dart';
@@ -69,7 +70,7 @@ class _Header extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(left: 50),
               child: Text(
-                '${focusGame!.area} · ${focusGame!.when}, ${focusGame!.time}',
+                '${focusGame!.area} · ${GameTime.dayLabel(focusGame!)}, ${focusGame!.time}',
                 style: AppFonts.body(12, color: Colors.white.withOpacity(0.55)),
               ),
             ),
@@ -186,7 +187,7 @@ class _GameLabel extends StatelessWidget {
               children: [
                 Text(game.club, style: AppFonts.display(14, color: Colors.white, letterSpacing: -0.2)),
                 Text(
-                  '${game.area} · ${game.when}, ${game.time}',
+                  '${game.area} · ${GameTime.dayLabel(game)}, ${game.time}',
                   style: AppFonts.body(11, color: Colors.white.withOpacity(0.55)),
                 ),
               ],

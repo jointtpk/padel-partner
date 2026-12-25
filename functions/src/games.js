@@ -1,6 +1,6 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import {
-  fail, FREE_LIMITS, isId, monthKey, planOf, publicSnapshot, text,
+  fail, FREE_LIMITS, isId, monthKey, planOf, publicSnapshot, rateLimit, text,
 } from './shared.js';
 
 const DAY = 86400e3;
@@ -83,7 +83,8 @@ export async function createGame({ db, now }, uid, input) {
   });
 }
 
-/** Asks to join a game, or joins it at once if the host turned on auto-approve.
+/** Asks to join a game, or joins it at once if the host turned on auto-approve
+ *  or invited this player. An invited player gets the place the host picked.
  *  Returns the request's status: 'pending' or 'approved'. */
 export async function requestToJoin({ db, now }, uid, { gameId, note = '' }) {
   if (!isId(gameId)) fail('invalid-argument', 'Invalid game id.');
@@ -102,7 +103,8 @@ export async function requestToJoin({ db, now }, uid, { gameId, note = '' }) {
     }
     if (request.data()?.status === 'pending') return 'pending';
     if (!(g.spots > 0)) fail('failed-precondition', 'This game is full.');
-    const joinsNow = g.autoApprove === true;
+    const invited = request.data()?.status === 'invited';
+    const joinsNow = g.autoApprove === true || invited;
     if (joinsNow && g.startsAt <= now.getTime()) {
       fail('failed-precondition', 'This game has already started.');
     }
@@ -124,10 +126,88 @@ export async function requestToJoin({ db, now }, uid, { gameId, note = '' }) {
         playerIds: [...g.playerIds, uid],
         spots: g.spots - 1,
         playerSnapshots: { ...g.playerSnapshots, [uid]: playerSnapshot },
+        ...(invited && { positions: positionsWith(g, uid, request.data().slot) }),
       });
     }
     if (!joins.includes(gameId)) tx.set(usage, { joins: [...joins, gameId] }, { merge: true });
     return status;
+  });
+}
+
+/**
+ * Everyone's place on the court after `uid` takes `slot`, or the first open
+ * place if someone else stands there by now. Players without a saved place are
+ * where the app shows them (lineUpOf in line_up.dart), so that nobody moves.
+ */
+export function positionsWith(g, uid, slot) {
+  const places = Array(g.total).fill(null);
+  const waiting = [];
+  for (const id of g.playerIds) {
+    const place = g.positions?.[id];
+    if (places[place] === null) places[place] = id;
+    else waiting.push(id);
+  }
+  for (const id of waiting) {
+    const open = places.indexOf(null);
+    if (open >= 0) places[open] = id;
+  }
+  const place = places[slot] === null ? slot : places.indexOf(null);
+  if (place >= 0) places[place] = uid;
+  return Object.fromEntries(places.flatMap((id, i) => (id === null ? [] : [[id, i]])));
+}
+
+/** The host invites a friend to a place on the court. The friend is in as soon
+ *  as they accept, which is a call to requestToJoin. */
+export async function inviteToGame({ db, now }, uid, { gameId, friendUid, slot }) {
+  if (!isId(gameId)) fail('invalid-argument', 'Invalid game id.');
+  if (!isId(friendUid) || friendUid === uid) fail('invalid-argument', 'Invalid player.');
+  if (![0, 1, 2, 3].includes(slot)) fail('invalid-argument', 'Invalid place.');
+  await rateLimit(db, `gameInvite:${uid}:${gameId}:${friendUid}`, 5, DAY, now);
+  const gameRef = db.doc(`games/${gameId}`);
+  const requestRef = gameRef.collection('requests').doc(friendUid);
+  await db.runTransaction(async (tx) => {
+    // The friend's own entry, because only they can have accepted there.
+    const [game, request, friendship, profile, entitlement, stats] = await tx.getAll(
+      gameRef, requestRef, db.doc(`users/${friendUid}/friends/${uid}`),
+      db.doc(`users/${friendUid}`), db.doc(`entitlements/${friendUid}`), db.doc(`stats/${friendUid}`));
+    if (!game.exists) fail('not-found', 'This game is no longer available.');
+    const g = game.data();
+    if (g.hostUid !== uid) fail('permission-denied', 'Only the host can invite players.');
+    if (!profile.exists || friendship.data()?.status !== 'friends') {
+      fail('failed-precondition', 'You can only invite your friends.');
+    }
+    if (g.playerIds.includes(friendUid)) fail('failed-precondition', "They're already in this game.");
+    if (request.data()?.status === 'pending') {
+      fail('failed-precondition', 'They already asked to join. Approve their request instead.');
+    }
+    if (g.startsAt <= now.getTime()) fail('failed-precondition', 'This game has already started.');
+    if (!(g.spots > 0)) fail('failed-precondition', 'This game is full.');
+    tx.set(requestRef, {
+      userId: friendUid,
+      playerSnapshot: publicSnapshot(profile.data(), planOf(entitlement.data(), now), stats.data()),
+      note: '',
+      status: 'invited',
+      slot,
+      createdAt: now,
+    });
+  });
+}
+
+/** The invited player says no, or, with `friendUid`, the host takes it back.
+ *  Does nothing if the invite has been answered already. */
+export async function endInvite({ db }, uid, { gameId, friendUid }) {
+  if (!isId(gameId)) fail('invalid-argument', 'Invalid game id.');
+  if (friendUid != null && !isId(friendUid)) fail('invalid-argument', 'Invalid player.');
+  const gameRef = db.doc(`games/${gameId}`);
+  const requestRef = gameRef.collection('requests').doc(friendUid ?? uid);
+  await db.runTransaction(async (tx) => {
+    const [game, request] = await tx.getAll(gameRef, requestRef);
+    if (friendUid != null && game.data()?.hostUid !== uid) {
+      fail('permission-denied', 'Only the host can take back an invite.');
+    }
+    if (request.data()?.status !== 'invited') return;
+    if (friendUid != null) tx.delete(requestRef);
+    else tx.update(requestRef, { status: 'declined' });
   });
 }
 

@@ -95,6 +95,18 @@ export const requestToJoin = signedIn(async (uid, data) => {
   return { status: await games.requestToJoin(context(), uid, data) };
 });
 
+/** data: { gameId, friendUid, slot: 0 to 3 } */
+export const inviteToGame = signedIn(async (uid, data) => {
+  await games.inviteToGame(context(), uid, data);
+  return {};
+});
+
+/** data: { gameId, friendUid? }, with friendUid when the host takes it back */
+export const endInvite = signedIn(async (uid, data) => {
+  await games.endInvite(context(), uid, data);
+  return {};
+});
+
 export const startChat = signedIn(async (uid, data) => {
   await games.startChat(context(), uid, data);
   return {};

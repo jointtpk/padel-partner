@@ -78,7 +78,7 @@ export const pushAlert = (ctx, uid, id, a) => push(ctx, [uid], {
 
 // ─── Games ─────────────────────────────────────────────────────────────────
 
-/** Who asked to join themselves. The host's app writes `playerIds`, so without
+/** Who asked to join themselves, or is a friend the host invited. The host's app writes `playerIds`, so without
  *  this check a host could send notifications to anyone. */
 async function joinersOf(db, gameId, statuses) {
   const docs = (await db.collection(`games/${gameId}/requests`).where('status', 'in', statuses).get()).docs;
@@ -144,7 +144,11 @@ export async function requestChanged(ctx, { gameId, uid, eventId }, before, afte
     await send(g.hostUid, { kind: 'joinRequest', title: `${await nameOf(ctx.db, uid)} wants to join`, fromUid: uid });
   } else if (after.status === 'approved' && before?.status === 'pending') {
     await send(uid, { kind: 'joinApproved', title: "You're in!", fromUid: g.hostUid });
-  } else if (after.status === 'approved') { // auto-approve
+  } else if (after.status === 'invited') {
+    await send(uid, { kind: 'gameInvite', title: `${await nameOf(ctx.db, g.hostUid)} invited you to play`, fromUid: g.hostUid });
+  } else if (after.status === 'declined' && before?.status === 'invited') {
+    await send(g.hostUid, { kind: 'inviteDeclined', title: `${await nameOf(ctx.db, uid)} can't play`, fromUid: uid });
+  } else if (after.status === 'approved') { // auto-approve, or accepted the invite
     await send(g.hostUid, { kind: 'playerJoined', title: `${await nameOf(ctx.db, uid)} joined your game`, fromUid: uid });
   } else if (after.status === 'declined') {
     await send(uid, { kind: 'joinDeclined', title: "The host couldn't fit you in", fromUid: g.hostUid });
@@ -174,7 +178,7 @@ export async function gameChanged(ctx, { gameId, eventId }, before, after) {
   const moved = ['when', 'time', 'startsAt', 'duration'].some((f) => before[f] !== after[f]);
   const elsewhere = ['club', 'area', 'court', 'address'].some((f) => (before[f] ?? null) !== (after[f] ?? null));
   if (!moved && !elsewhere) return;
-  await alert(ctx, await joinersOf(db, gameId, ['pending', 'approved']), {
+  await alert(ctx, await joinersOf(db, gameId, ['pending', 'approved', 'invited']), {
     kind: 'gameChanged',
     title: moved ? 'New time for your game' : 'Your game has moved',
     body: `${after.club}, ${after.court}, ${startText(after)}`,
