@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:cloud_firestore/cloud_firestore.dart' show Blob;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -67,6 +68,13 @@ final _game = Game(
 );
 
 void main() {
+  test('reads a photo in the form each kind of phone gives it', () {
+    final jpeg = Uint8List.fromList([255, 216, 255]);
+    expect(PhotoService.bytesFrom(Blob(jpeg)), jpeg); // Android
+    expect(PhotoService.bytesFrom(<dynamic>[255, 216, 255]), jpeg); // iPhone
+    expect(PhotoService.bytesFrom(null), isNull);
+  });
+
   late _Photos photos;
   late AppController store;
 
