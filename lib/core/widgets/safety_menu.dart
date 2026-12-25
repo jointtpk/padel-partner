@@ -36,6 +36,7 @@ class SafetyMenuButton extends StatelessWidget {
 const _reasons = [
   'Harassment or abuse',
   'Inappropriate content',
+  'Inappropriate photo',
   'Spam or fake profile',
   'Safety concern',
 ];

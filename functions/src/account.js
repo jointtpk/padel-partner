@@ -41,6 +41,7 @@ export async function deleteAccount({ db, auth }, uid) {
   await db.doc(`users/${uid}`).delete();
   await db.recursiveDelete(db.doc(`users/${uid}`));
   await db.doc(`directory/${uid}`).delete();
+  await db.doc(`photos/${uid}`).delete();
   await removeAll(db.collectionGroup('alerts').where('fromUid', '==', uid));
   await db.doc(`entitlements/${uid}`).delete();
   await db.doc(`stats/${uid}`).delete();

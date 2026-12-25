@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import '../../core/widgets/avatar_widget.dart';
 import '../../core/widgets/ball_widget.dart';
 import '../../core/widgets/circle_icon_button.dart';
 import '../../core/theme/tokens.dart';
@@ -196,11 +197,7 @@ class _FriendMiniAvatar extends StatelessWidget {
         decoration: BoxDecoration(color: AppColors.mist, shape: BoxShape.circle),
       );
     }
-    return Container(
-      width: 36, height: 36,
-      decoration: BoxDecoration(color: p.avatarColor, shape: BoxShape.circle),
-      child: Center(child: Text(p.initials, style: AppFonts.display(13, color: AppColors.ink))),
-    );
+    return AvatarWidget(player: p);
   }
 }
 
@@ -297,18 +294,11 @@ class _MessageBubble extends StatelessWidget {
             SizedBox(
               width: 28,
               child: showSender
-                  ? Container(
-                      width: 28, height: 28,
-                      decoration: BoxDecoration(
-                        color: player?.color ?? AppColors.mist,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Center(
-                        child: Text(
-                          player?.initials ?? '?',
-                          style: AppFonts.display(10, color: AppColors.ink),
-                        ),
-                      ),
+                  ? AvatarWidget.of(
+                      uid: from,
+                      initials: player?.initials ?? '?',
+                      color: player?.color ?? AppColors.mist,
+                      size: 28,
                     )
                   : null,
             ),

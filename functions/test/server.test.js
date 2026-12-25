@@ -478,7 +478,9 @@ describe('player search', () => {
     await db.doc('devices/d').set({ uid: ali, blocked: [me] });
     assert.deepEqual(await find(me, 'omar'), []);
     await db.doc('devices/d').delete();
+    await db.doc(`photos/${ali}`).set({ jpeg: Buffer.from('x') });
     await deleteAccount(ctx, ali);
+    assert.equal(await count('photos'), 0);
     await indexPlayer(ctx, ali); // arrives late
     assert.equal(await count('directory'), 1);
     assert.deepEqual(await find(me, 'omar'), []);

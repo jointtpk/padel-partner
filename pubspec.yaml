@@ -39,6 +39,7 @@ dependencies:
 
   # Media
   image_picker: ^1.1.2
+  image: ^4.5.0 # makes profile photos small and drops their location
   cached_network_image: ^3.4.1
 
   # OTP input

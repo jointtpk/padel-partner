@@ -17,7 +17,6 @@ class Player {
     required this.gender,
     this.email,
     this.bio,
-    this.photoPath,
     this.tags = const {},
     this.isPro = false,
   });
@@ -37,7 +36,6 @@ class Player {
   final String gender; // 'M' | 'F'
   final String? email;
   final String? bio;
-  final String? photoPath;
   final Map<String, String> tags;
   /// True when this user holds an active Pro subscription. Used to render
   /// the gold verified tick next to their name and avatar.
@@ -61,7 +59,6 @@ class Player {
     String? gender,
     String? email,
     String? bio,
-    String? photoPath,
     Map<String, String>? tags,
     bool? isPro,
   }) =>
@@ -81,7 +78,6 @@ class Player {
         gender: gender ?? this.gender,
         email: email ?? this.email,
         bio: bio ?? this.bio,
-        photoPath: photoPath ?? this.photoPath,
         tags: tags ?? this.tags,
         isPro: isPro ?? this.isPro,
       );
@@ -102,16 +98,13 @@ class Player {
         'gender': gender,
         'email': email,
         'bio': bio,
-        'photoPath': photoPath,
         'tags': tags,
         'isPro': isPro,
       };
 
   /// Profile fields other users may see. Everything published to Firestore or
   /// put in a share link uses this, so email addresses stay on the device.
-  Map<String, dynamic> toPublicMap() => toMap()
-    ..remove('email')
-    ..remove('photoPath'); // a local file path, meaningless elsewhere
+  Map<String, dynamic> toPublicMap() => toMap()..remove('email');
 
   /// The profile saved with the account. The email is held separately and Pro
   /// is decided by the server, so neither belongs here.
@@ -133,7 +126,6 @@ class Player {
         gender: m['gender'] as String,
         email: m['email'] as String?,
         bio: m['bio'] as String?,
-        photoPath: m['photoPath'] as String?,
         tags: (m['tags'] as Map?)?.map((k, v) => MapEntry(k.toString(), v.toString())) ?? const {},
         isPro: m['isPro'] as bool? ?? false,
       );
