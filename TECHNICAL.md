@@ -189,7 +189,7 @@ return kRemotePlayers[uid]                  (populated by listeners)
 `kRemotePlayers` is hydrated from three sources:
 
 1. **Firestore request listener** — when a request comes in, `_onRemoteRequestsChanged` registers the requester's snapshot.
-2. **Friends stream** — when a friend entry arrives, `_mergeRemoteFriends` registers the other party's snapshot.
+2. **Friends stream** — when a friend entry arrives, `syncFriends` registers the other party's snapshot.
 3. **Hydrate on launch** — `Game.playerSnapshots` (persisted on each hosted game) is replayed into `kRemotePlayers`. This is what makes the host's line-up picker work after an app restart.
 
 ---
@@ -286,7 +286,7 @@ The host can also invite a friend from an open place on the court. `inviteToGame
 
 [Recipient]
   streamMyFriends(myUid) emits the new pending_in entry
-    → _mergeRemoteFriends merges into local friends list
+    → syncFriends merges into local friends list
     → Friends screen "Requests" tab shows the request
 
   on accept:
