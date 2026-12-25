@@ -428,3 +428,25 @@ test("alerts that race with the sender's account deletion never keep their id", 
   assert.deepEqual(left.filter((a) => a.fromUid !== null), []);
   assert.ok(left.length > 0 && left.every((a) => a.kind === 'gameCancelled'));
 });
+
+test("deleting an account while waiting for a host doesn't say that the game is cancelled", async () => {
+  const waiting = { userId: 'ali', status: 'pending', club: 'Padel Up', hostUid: 'host', startsAt: START };
+  await db.doc('games/g').set(game({ playerIds: ['me'] }));
+  await db.doc('games/g/requests/ali').set(waiting);
+  let told;
+  // Reacts to the removed request at once, as the running functions may.
+  const watched = new Proxy(db, { get: (t, k) => {
+    if (k === 'recursiveDelete') {
+      return async (ref) => {
+        await t.recursiveDelete(ref);
+        if (ref.path !== 'games/g/requests/ali') return;
+        await alerts.requestChanged(ctx, { gameId: 'g', uid: 'ali', eventId: 'e1' }, waiting, undefined);
+        told = await kinds('ali');
+      };
+    }
+    return typeof t[k] === 'function' ? t[k].bind(t) : t[k];
+  } });
+  await deleteAccount({ ...ctx, db: watched, auth: { deleteUser: async () => {} } }, 'ali');
+  assert.deepEqual(told, []);
+  assert.equal((await db.doc('games/g/requests/ali').get()).exists, false);
+});
