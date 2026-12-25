@@ -37,7 +37,7 @@ test('sign in with an emailed code, then use the server', async () => {
 test('callers without a verified email are refused', async () => {
   const { idToken } = await identity('signUp', {}); // anonymous
   assert.ok(idToken);
-  for (const name of ['createGame', 'requestToJoin', 'startChat', 'searchPlaces', 'placeLocation',
+  for (const name of ['createGame', 'requestToJoin', 'inviteToGame', 'endInvite', 'startChat', 'searchPlaces', 'placeLocation',
     'deleteAccount', 'verifyPurchase', 'tournament', 'claimCoupon', 'createCoupon', 'listCoupons', 'stopCoupon',
     'registerDevice', 'forgetDevice']) {
     assert.equal((await call(name, {}, idToken)).status, 401, name);

@@ -297,6 +297,8 @@ class AppController extends GetxController {
           listEquals(mine.playerIds, latest.playerIds)) {
         continue;
       }
+      // Whoever accepted an invite has a place, which this device doesn't know.
+      courtPositions.remove(latest.id);
       hostedGames[i] = mine.copyWith(
         spots: latest.spots,
         total: latest.total,
@@ -713,6 +715,42 @@ class AppController extends GetxController {
     bookings.removeWhere((b) => b.gameId == gameId);
     bookings.add(Booking(gameId: gameId, status: status));
     return status;
+  }
+
+  // ─── Invites ──────────────────────────────────────────────────────────────
+  /// Friends who haven't answered yet: my game's id → their uids.
+  final invitedFriends = <String, Set<String>>{}.obs;
+
+  /// Games I'm invited to and haven't answered. Known while they're on screen.
+  final myInvites = <String>{}.obs;
+
+  /// Follows the invites to [gameId] until the result is cancelled.
+  StreamSubscription<void> followInvites(String gameId, {required bool asHost}) =>
+      asHost
+          ? GameSyncService.instance
+              .streamInvited(gameId)
+              .listen((uids) => invitedFriends[gameId] = uids)
+          : GameSyncService.instance.streamMyRequestStatus(gameId).listen(
+              (status) => status == 'invited'
+                  ? myInvites.add(gameId)
+                  : myInvites.remove(gameId));
+
+  /// Invites a friend to place [slot] of my game. They're in once they accept.
+  Future<void> inviteFriend(String gameId, String uid, int slot) =>
+      _orRefusal(() => GameSyncService.instance.inviteToGame(gameId, uid, slot));
+
+  Future<void> takeBackInvite(String gameId, String uid) =>
+      _orRefusal(() => GameSyncService.instance.endInvite(gameId, friendUid: uid));
+
+  Future<void> declineInvite(String gameId) =>
+      _orRefusal(() => GameSyncService.instance.endInvite(gameId));
+
+  Future<void> _orRefusal(Future<void> Function() ask) async {
+    try {
+      await ask();
+    } on BackendException catch (e) {
+      _showRefusal(e);
+    }
   }
 
   void _showRefusal(BackendException e) {

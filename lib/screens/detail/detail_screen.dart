@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' show max;
 
 import 'package:flutter/material.dart';
@@ -25,6 +26,7 @@ import '../../app/controllers/app_controller.dart';
 import '../../app/routes.dart' show Routes;
 import '../../core/navigation.dart';
 import '../../core/messages.dart';
+import 'slot_sheet.dart';
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
@@ -38,6 +40,22 @@ class DetailScreen extends StatefulWidget {
 class _DetailScreenState extends State<DetailScreen> {
   // Read once: Get.arguments changes when another screen opens on top.
   final _opened = Get.arguments as Game;
+  final _scroll = ScrollController();
+  late final StreamSubscription<void> _invites;
+
+  @override
+  void initState() {
+    super.initState();
+    final store = AppController.to;
+    _invites = store.followInvites(_opened.id, asHost: _isHost(_opened, store));
+  }
+
+  @override
+  void dispose() {
+    _invites.cancel();
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) =>
@@ -51,6 +69,7 @@ class _DetailScreenState extends State<DetailScreen> {
       body: Stack(
         children: [
           CustomScrollView(
+            controller: _scroll,
             slivers: [
               _HeroSliver(game: game),
               SliverToBoxAdapter(child: _CourtSection(game: game)),
@@ -59,6 +78,21 @@ class _DetailScreenState extends State<DetailScreen> {
               SliverToBoxAdapter(child: _HostSection(game: game, store: store)),
               const SliverToBoxAdapter(child: SizedBox(height: 120)),
             ],
+          ),
+          // Behind the buttons, so that they don't cover what scrolls under them
+          Positioned(
+            top: 0, left: 0, right: 0,
+            child: ListenableBuilder(
+              listenable: _scroll,
+              builder: (context, _) => IgnorePointer(
+                child: Container(
+                  key: const ValueKey('top bar'),
+                  height: MediaQuery.of(context).padding.top + 60,
+                  color: AppColors.blue900.withOpacity(
+                      _scroll.hasClients ? (_scroll.offset / 30).clamp(0, 1) : 0),
+                ),
+              ),
+            ),
           ),
           // Back button
           Positioned(
@@ -217,6 +251,12 @@ class _HeroStat extends StatelessWidget {
   }
 }
 
+/// Goes by the uid the server put on the game. Without one, only this phone's
+/// own list knows. `hostId` is 'me' in every game, so it can't tell.
+bool _isHost(Game game, AppController store) => game.hostUid != null
+    ? game.hostUid == IdentityService.instance.cached
+    : store.hostedGames.any((g) => g.id == game.id);
+
 /// The player behind [id] in [game]'s line-up. The host's id is `'me'` in every
 /// game, so without a snapshot only the host's own phone knows who that is.
 Player? _playerInGame(Game game, String id, AppController store) {
@@ -247,18 +287,18 @@ class _CourtSection extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Text('Line-up', style: AppFonts.display(16, color: AppColors.ink, letterSpacing: -0.3)),
-              const Spacer(),
-              Obx(() {
-                final myUid = IdentityService.instance.cached;
-                final amLocalHost = store.hostedGames.any((g) => g.id == game.id);
-                final isHost = (game.hostUid != null && game.hostUid == myUid) ||
-                    (game.hostUid == null && amLocalHost);
-                if (!isHost) return const SizedBox.shrink();
-                return Text(
-                  'Tap a slot to assign a player',
-                  style: AppFonts.mono(10, color: AppColors.ink.withOpacity(0.45), letterSpacing: 0.3),
-                );
-              }),
+              const SizedBox(width: 12),
+              // The page around this follows the game.
+              if (_isHost(game, store))
+                Expanded(
+                  child: Text(
+                    game.spots > 0
+                        ? 'Tap + to invite a player'
+                        : 'Tap a player to move them',
+                    textAlign: TextAlign.right,
+                    style: AppFonts.mono(10, color: AppColors.ink.withOpacity(0.45), letterSpacing: 0.3),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 12),
@@ -281,22 +321,23 @@ class _CourtSection extends StatelessWidget {
                     FriendButton(uid: uid, name: p.name, compact: true);
               }
             }
-            final isHost = (game.hostUid != null && game.hostUid == myUid) ||
-                (game.hostUid == null && amLocalHost);
             return CourtDiagram(
               slotAssignments: assignments,
               slotCount: lineUp.length,
               badges: friendButtons,
               // Only the host can shuffle the line-up — every other viewer
               // gets a read-only diagram.
-              onClaimSlot: isHost
-                  ? (slot) async {
+              onClaimSlot: _isHost(game, store)
+                  ? (slot) {
                       HapticFeedback.lightImpact();
-                      await _showSlotPicker(
-                        context: context,
-                        game: game,
-                        slot: slot,
-                        store: store,
+                      Get.bottomSheet<void>(
+                        SlotSheet(
+                          game: game,
+                          slot: slot,
+                          playerOf: (game, id) => _playerInGame(game, id, store),
+                        ),
+                        isScrollControlled: true,
+                        backgroundColor: Colors.transparent,
                       );
                     }
                   : null,
@@ -304,121 +345,6 @@ class _CourtSection extends StatelessWidget {
           }),
         ],
       ),
-    );
-  }
-
-  /// Opens a bottom sheet listing every player in the line-up so the host
-  /// can place one of them on [slot], swapping with whoever is there.
-  Future<void> _showSlotPicker({
-    required BuildContext context,
-    required Game game,
-    required int slot,
-    required AppController store,
-  }) async {
-    final players = <({String uid, Player player})>[];
-    for (final uid in game.playerIds) {
-      final p = _playerInGame(game, uid, store);
-      if (p != null) players.add((uid: uid, player: p));
-    }
-    final lineUp = store.courtLineUp(game);
-
-    await Get.bottomSheet(
-      Container(
-        decoration: const BoxDecoration(
-          color: AppColors.paper,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        padding: EdgeInsets.fromLTRB(
-          20, 16, 20, 20 + MediaQuery.of(context).padding.bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40, height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.ink.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text('Assign player to position ${slot + 1}',
-                style: AppFonts.display(18, color: AppColors.ink, letterSpacing: -0.3)),
-            const SizedBox(height: 4),
-            Text('Pick a confirmed player from the line-up.',
-                style: AppFonts.body(12, color: AppColors.ink.withOpacity(0.55))),
-            const SizedBox(height: 16),
-            if (players.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 24),
-                child: Text(
-                  'No confirmed players yet. Approve a request first.',
-                  style: AppFonts.body(13, color: AppColors.ink.withOpacity(0.55)),
-                ),
-              )
-            else
-              ...players.map((row) {
-                final placedSlot = lineUp.indexOf(row.uid);
-                final isOnThisSlot = placedSlot == slot;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: GestureDetector(
-                    onTap: () {
-                      if (isOnThisSlot) {
-                        Navigator.of(context).pop();
-                        return;
-                      }
-                      store.setCourtPosition(game, row.uid, slot);
-                      Navigator.of(context).pop();
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: isOnThisSlot ? AppColors.ball : AppColors.line,
-                          width: isOnThisSlot ? 2 : 1,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          AvatarWidget(player: row.player, size: 40),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(row.player.name,
-                                    style: AppFonts.body(14, color: AppColors.ink, weight: FontWeight.w700)),
-                                if (placedSlot >= 0)
-                                  Text(
-                                    isOnThisSlot
-                                        ? 'Currently in this slot'
-                                        : 'Currently in slot ${placedSlot + 1}',
-                                    style: AppFonts.body(11, color: AppColors.ink.withOpacity(0.50)),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            isOnThisSlot ? Icons.check_circle_rounded : Icons.chevron_right_rounded,
-                            color: isOnThisSlot ? AppColors.ball : AppColors.ink.withOpacity(0.40),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              }),
-          ],
-        ),
-      ),
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
     );
   }
 }
@@ -834,16 +760,6 @@ class _StickyCtaBar extends StatelessWidget {
     final bottom = MediaQuery.of(context).padding.bottom;
     return Obx(() {
       final status = store.getBookingStatus(game.id);
-      // Cross-device host check: prefer the Firebase/sync UID stamped on
-      // the game (set in AppController.addHostedGame). Only fall back to
-      // local presence in `hostedGames` when no uid is available — using
-      // `hostId == 'me'` directly is unsafe because every user's kMe.id is
-      // 'me' and would falsely flag joiners as the host.
-      final myUid = IdentityService.instance.cached;
-      final amLocalHost = store.hostedGames.any((g) => g.id == game.id);
-      final isHosting = (game.hostUid != null && game.hostUid == myUid) ||
-          (game.hostUid == null && amLocalHost);
-
       return Container(
         padding: EdgeInsets.fromLTRB(20, 14, 20, bottom + 14),
         decoration: BoxDecoration(
@@ -857,7 +773,7 @@ class _StickyCtaBar extends StatelessWidget {
             ),
           ],
         ),
-        child: _ctaContent(status, isHosting),
+        child: _ctaContent(status, _isHost(game, store)),
       );
     });
   }
@@ -953,17 +869,20 @@ class _StickyCtaBar extends StatelessWidget {
             ),
           );
         }
+        final invited = store.myInvites.contains(game.id);
+        // The server lets them in at once, without the host.
+        final joinsNow = game.autoApprove || invited;
         if (store.joining.contains(game.id)) {
           return _CtaBtn(
-            label: game.autoApprove ? 'Joining…' : 'Sending request…',
+            label: joinsNow ? 'Joining…' : 'Sending request…',
             color: AppColors.mist,
             textColor: AppColors.ink.withOpacity(0.55),
             fullWidth: true,
             onTap: null,
           );
         }
-        return _CtaBtn(
-          label: game.autoApprove ? 'Join game · Rs ${_fmt(game.price)}' : 'Request to join · Rs ${_fmt(game.price)}',
+        final join = _CtaBtn(
+          label: '${invited ? 'Accept' : joinsNow ? 'Join game' : 'Request to join'} · Rs ${_fmt(game.price)}',
           color: AppColors.ink,
           textColor: Colors.white,
           fullWidth: true,
@@ -990,6 +909,32 @@ class _StickyCtaBar extends StatelessWidget {
               );
             }
           },
+        );
+        if (!invited) return join;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '${game.hostSnapshot?.name ?? 'The host'} invited you to this game',
+              textAlign: TextAlign.center,
+              style: AppFonts.body(13, color: AppColors.ink, weight: FontWeight.w600),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: _CtaBtn(
+                    label: 'Decline',
+                    color: AppColors.mist,
+                    textColor: AppColors.ink,
+                    onTap: () => store.declineInvite(game.id),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(flex: 2, child: join),
+              ],
+            ),
+          ],
         );
     }
   }

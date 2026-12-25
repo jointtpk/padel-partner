@@ -7,7 +7,9 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { deleteAccount } from '../src/account.js';
 import { requestCode, verifyCode } from '../src/auth.js';
 import { claimCoupon, createCoupon, listCoupons, stopCoupon } from '../src/coupons.js';
-import { countFinishedGames, createGame, requestToJoin, startChat } from '../src/games.js';
+import {
+  countFinishedGames, createGame, endInvite, inviteToGame, positionsWith, requestToJoin, startChat,
+} from '../src/games.js';
 import { placeLocation, searchPlaces } from '../src/places.js';
 import { applyPurchase } from '../src/purchases.js';
 import { sha256 } from '../src/shared.js';
@@ -562,5 +564,75 @@ describe('games played', () => {
     await db.doc(`stats/${a}`).set({ games: 3 });
     await deleteAccount(ctx, a);
     assert.equal((await db.doc(`stats/${a}`).get()).exists, false);
+  });
+});
+
+describe('invites to a game', () => {
+  let host; let ali; let sara;
+  const data = async (path) => (await db.doc(path).get()).data();
+  const befriend = (a, b, s = 'friends') => db.doc(`users/${a}/friends/${b}`).set({ status: s, otherUid: b });
+  const invite = (friendUid, slot = 2) => inviteToGame(ctx, host, { gameId: 'g', friendUid, slot });
+  beforeEach(async () => {
+    [host, ali, sara] = [await player('host'), await player('ali'), await player('sara')];
+    await befriend(ali, host);
+    await befriend(sara, host);
+    await createGame(ctx, host, { ...game('g'), startsAt: now.getTime() + 3600e3 });
+  });
+
+  test('accepting takes the place the host picked, without asking again', async () => {
+    await invite(ali, 3);
+    assert.equal((await data(`games/g/requests/${ali}`)).status, 'invited');
+    assert.deepEqual((await data('games/g')).playerIds, ['me']);
+    assert.equal(await requestToJoin(ctx, ali, { gameId: 'g' }), 'approved');
+    const g = await data('games/g');
+    assert.deepEqual([g.playerIds, g.spots, g.positions], [['me', ali], 2, { me: 0, [ali]: 3 }]);
+    assert.equal(g.playerSnapshots[ali].name, 'ali');
+  });
+  test('two friends invited to the same place get one each, and nobody is squeezed in', async () => {
+    await invite(ali, 1);
+    await invite(sara, 1);
+    await Promise.all([ali, sara].map((u) => requestToJoin(ctx, u, { gameId: 'g' })));
+    const g = await data('games/g');
+    assert.equal(g.spots, 1);
+    assert.deepEqual([g.positions[ali], g.positions[sara]].sort(), [1, 2]);
+
+    const omar = await player('omar');
+    await befriend(omar, host);
+    await invite(omar);
+    await db.doc('games/g').update({ spots: 0 });
+    await assert.rejects(requestToJoin(ctx, omar, { gameId: 'g' }), status('failed-precondition'));
+  });
+  test('only the host can invite, and only friends who accepted', async () => {
+    await assert.rejects(inviteToGame(ctx, sara, { gameId: 'g', friendUid: ali, slot: 1 }), status('permission-denied'));
+    // The host's own list says friends, but the other player never agreed.
+    await befriend(host, ali);
+    await befriend(ali, host, 'pending_in');
+    await assert.rejects(invite(ali), status('failed-precondition'));
+    await assert.rejects(invite(sara, 4), status('invalid-argument'));
+    await requestToJoin(ctx, sara, { gameId: 'g' });
+    await assert.rejects(invite(sara), status('failed-precondition')); // already asked
+    later(3600e3);
+    await befriend(ali, host);
+    await assert.rejects(invite(ali), status('failed-precondition')); // started
+  });
+  test('can be declined or taken back, but not once they are in', async () => {
+    await invite(ali);
+    await endInvite(ctx, ali, { gameId: 'g' });
+    assert.equal((await data(`games/g/requests/${ali}`)).status, 'declined');
+    await invite(ali);
+    await assert.rejects(endInvite(ctx, sara, { gameId: 'g', friendUid: ali }), status('permission-denied'));
+    await endInvite(ctx, host, { gameId: 'g', friendUid: ali });
+    assert.equal(await requestToJoin(ctx, ali, { gameId: 'g' }), 'pending');
+
+    await invite(sara);
+    await requestToJoin(ctx, sara, { gameId: 'g' });
+    await endInvite(ctx, host, { gameId: 'g', friendUid: sara });
+    assert.equal((await data(`games/g/requests/${sara}`)).status, 'approved');
+  });
+  test('nobody else moves on the court', () => {
+    const g = { total: 4, playerIds: ['me', 'a', 'b'], positions: { a: 0, gone: 3 } };
+    assert.deepEqual(positionsWith(g, 'new', 3), { a: 0, me: 1, b: 2, new: 3 });
+    assert.deepEqual(positionsWith(g, 'new', 0), { a: 0, me: 1, b: 2, new: 3 });
+    assert.deepEqual(positionsWith({ total: 2, playerIds: ['me'] }, 'new', 3), { me: 0, new: 1 });
   });
 });

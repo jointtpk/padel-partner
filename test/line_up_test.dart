@@ -117,7 +117,7 @@ void main() {
 
       await tester.tap(onCourt(EmptySlotWidget).last);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Currently in slot 1'));
+      await tester.tap(find.text('Currently in position 1'));
       await tester.pumpAndSettle();
       expect(store.courtLineUp(game), [null, 'ali', null, 'me']);
       expect(names(tester), ['Ali Joiner', 'Sana Host']);
@@ -153,6 +153,83 @@ void main() {
       expect(find.text('Friend request sent to Sana Host.'), findsOneWidget);
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
+    });
+
+    group('invites', () {
+      Future<void> openAsHost(WidgetTester tester, Game game) async {
+        store.hostedGames.assignAll([game]);
+        registerRemotePlayer(_ali.copyWith(id: 'ali'));
+        registerRemotePlayer(_ali.copyWith(id: 'bo', name: 'Bo Friend'));
+        store.friends.assignAll(const [
+          FriendEntry(userId: 'ali', status: 'friends'),
+          FriendEntry(userId: 'bo', status: 'friends'),
+          FriendEntry(userId: 'me2', status: 'pending_in'),
+        ]);
+        await open(tester, game);
+      }
+
+      testWidgets('an open place offers friends who are not in the game yet',
+          (tester) async {
+        await openAsHost(tester, _game(joined: ['ali'], published: false));
+        await tester.tap(find.text('+').first);
+        await tester.pumpAndSettle();
+        expect(find.text('Invite to position 3'), findsOneWidget);
+        expect(find.byKey(const ValueKey('invite bo')), findsOneWidget);
+        expect(find.byKey(const ValueKey('invite ali')), findsNothing);
+        expect(find.text('Invite'), findsOneWidget);
+        expect(find.text('Invite someone else'), findsOneWidget);
+
+        store.invitedFriends['g_1'] = {'bo'};
+        await tester.pumpAndSettle();
+        expect(find.text('Invited, no answer yet'), findsOneWidget);
+        expect(find.text('Cancel'), findsOneWidget);
+      });
+
+      testWidgets('a taken place only offers to move players', (tester) async {
+        await openAsHost(tester, _game(joined: ['ali'], published: false));
+        await tester.tap(onCourt(AvatarWidget).first);
+        await tester.pumpAndSettle();
+        expect(find.text('Assign player to position 1'), findsOneWidget);
+        expect(find.byKey(const ValueKey('invite bo')), findsNothing);
+      });
+
+      testWidgets('an invited player can accept or decline', (tester) async {
+        store.remoteGames.add(_game());
+        await open(tester, _game());
+        expect(find.textContaining('Request to join'), findsOneWidget);
+        store.myInvites.add('g_1');
+        await tester.pumpAndSettle();
+        expect(find.text('Sana Host invited you to this game'), findsOneWidget);
+        expect(find.textContaining('Accept'), findsOneWidget);
+        expect(find.text('Decline'), findsOneWidget);
+
+        store.remoteGames.assignAll([_game(joined: ['a', 'b', 'c'])]);
+        await tester.pumpAndSettle();
+        expect(find.text('Game is full'), findsOneWidget);
+        expect(find.textContaining('Accept'), findsNothing);
+      });
+
+      test("the server's places win once an invited friend is in", () {
+        store.hostedGames.assignAll([_game()]);
+        store.courtPositions['g_1'] = {'me': 1};
+        final joined = _game(joined: ['ali']).copyWith(positions: {'me': 1, 'ali': 3});
+        store.remoteGames.assignAll([joined]);
+        store.syncHostedLineUps([joined]);
+        expect(store.courtLineUp(joined), [null, 'me', null, 'ali']);
+      });
+    });
+
+    testWidgets('a bar keeps the top buttons off what scrolls under them',
+        (tester) async {
+      await open(tester, _game());
+      double shown() => tester
+          .widget<Container>(find.byKey(const ValueKey('top bar')))
+          .color!
+          .a;
+      expect(shown(), 0);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(shown(), 1);
     });
 
     testWidgets('the friend button never covers a player, also on a small phone',
