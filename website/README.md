@@ -9,7 +9,7 @@ A plain HTML, CSS and JavaScript site. There is nothing to install or build: ope
 | `delete-account.html` | Account deletion page (Google Play asks for this link) |
 | `support.html` | Help and contact |
 | `g.html` | Shared game links (`/g/<id>`): shows the game and opens it in the app. Details come from the server's `gameInvite`. Also opens tournament links (`/t/<id>`) |
-| `code.html` | Where the "Copy code" button in older sign-in emails leads. New ones have no button. The code comes after the `#`, so it never reaches the server |
+| `code.html` | Where the link in a sign-in email leads. The app opens it itself and fills in the code (from version 15); without the app, this page shows it. The code comes after the `#`, so it never reaches the server |
 | `img/email-hero.jpg` | Picture in older sign-in emails, which load it from here. New ones have no picture |
 | `.well-known/` | Lets iPhone and Android open those links straight in the app. Holds the Apple team ID and all of Google Play's app signing fingerprints |
 | `js/config.js` | **App Store and Google Play links. Set `live` to true for each store at launch.** |

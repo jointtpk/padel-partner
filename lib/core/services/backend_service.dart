@@ -21,8 +21,8 @@ class BackendException implements Exception {
 /// Calls the server in `functions/`. Everything a modified app must not be
 /// able to skip happens there: sign-in, purchase checks and free limits.
 class BackendService {
-  BackendService._();
-  static final BackendService instance = BackendService._();
+  /// Tests replace this one with a fake.
+  static BackendService instance = BackendService();
 
   /// Must match the region in functions/src/index.js.
   static const region = 'us-central1';
