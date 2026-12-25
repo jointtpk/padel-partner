@@ -99,6 +99,20 @@ describe('messages', () => {
     assert.equal(sent[0].notification.title, 'Name host');
     assert.equal([...sent[0].notification.body].length, 150);
   });
+  test('reach the organiser and the players of a tournament, but not people who only follow it', async () => {
+    await db.doc('tournaments/cup').set({
+      name: 'Winter Cup', organiserUid: 'host', memberUids: ['host', 'ali', 'sara', 'omar'],
+      teams: [{ id: 't1', players: [{ uid: 'ali', name: 'Ali' }, { uid: null, name: 'Guest' }] },
+        { id: 't2', players: [{ uid: 'sara', name: 'Sara' }, { uid: 'host', name: 'Host' }] }],
+    });
+    await alerts.tournamentMessage(ctx, 'cup', 'm1', { fromUid: 'ali', text: 'Which court?' });
+    assert.deepEqual(to(), ['phone-host', 'phone-sara']);
+    assert.deepEqual(sent[0].notification, { title: 'Winter Cup', body: 'Name ali: Which court?' });
+    assert.deepEqual(sent[0].data,
+      { kind: 'tournamentMessage', tournamentId: 'cup', fromUid: 'ali', title: 'Winter Cup' });
+    await alerts.tournamentMessage(ctx, 'gone', 'm2', { fromUid: 'ali', text: 'hi' });
+    assert.equal(sent.length, 2);
+  });
   test("from a blocked player don't reach the phone that blocked them", async () => {
     await registerDevice(ctx, 'ali', { token: 'phone-ali', platform: 'ios', blocked: ['host'] });
     await alerts.directMessage(ctx, 'ali__host', 'm1', { fromUid: 'host', text: 'hi' });

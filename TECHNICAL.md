@@ -158,6 +158,8 @@ tournaments/{id}                            Details, teams, standings, champion 
    ├─ matches/{matchId}                    Teams, court, time, result, and `points`: who won
    │                                       each point, e.g. 'aabab'. The organiser's app
    │                                       writes points itself, so scoring is instant
+   ├─ messages/{auto-id}                   {fromUid, text, t}. For the organiser and the
+   │                                       tournament's playerUids
    └─ private/organiser                    Invite code, readable by the organiser
 
 entitlements/{uid}                          Pro and trial dates (server only)

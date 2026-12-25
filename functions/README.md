@@ -18,7 +18,7 @@ Cloud Functions that do what the app can't be trusted to do itself: check sign-i
 | `createCoupon`, `listCoupons`, `stopCoupon` | The owner's Coupons screen. Refused for everyone else |
 | `countGames` | Every hour, adds finished games to `stats/{uid}`. A game counts once, for the host and each approved player, if at least two people were in it. Cancelled games don't count, nor do games from app versions that don't send a start time |
 | `registerDevice`, `forgetDevice` | Which phone gets a player's push notifications, and who is blocked on it. See `src/push.js` |
-| `onGameMessage`, `onDirectMessage` | Push a chat message to the other players |
+| `onGameMessage`, `onTournamentMessage`, `onDirectMessage` | Push a chat message to the other players |
 | `onJoinRequest`, `onGame`, `onFriend` | Add an alert when someone asks to join, joins, is accepted or declined, when a game changes or is cancelled, and for friend requests. See `src/alerts.js`; tournaments add theirs in `src/tournaments.js` |
 | `onAlert` | Pushes each new alert to the player's phones |
 | `remindPlayers` | Every 10 minutes, reminds everyone in a game that starts within the hour, once |

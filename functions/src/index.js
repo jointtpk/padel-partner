@@ -215,6 +215,9 @@ export const onAlert = onDocumentCreated('users/{uid}/alerts/{id}', (event) =>
 export const onGameMessage = onDocumentCreated('games/{gameId}/messages/{id}', (event) =>
   alerts.gameMessage(context(), event.params.gameId, event.params.id, event.data.data()));
 
+export const onTournamentMessage = onDocumentCreated('tournaments/{tournamentId}/messages/{id}', (event) =>
+  alerts.tournamentMessage(context(), event.params.tournamentId, event.params.id, event.data.data()));
+
 export const onDirectMessage = onDocumentCreated('dms/{conversationId}/messages/{id}', (event) =>
   alerts.directMessage(context(), event.params.conversationId, event.params.id, event.data.data()));
 

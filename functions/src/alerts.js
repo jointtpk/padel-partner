@@ -104,6 +104,23 @@ export async function gameMessage(ctx, gameId, messageId, m) {
   });
 }
 
+export async function tournamentMessage(ctx, tournamentId, messageId, m) {
+  const t = (await ctx.db.doc(`tournaments/${tournamentId}`).get()).data();
+  if (!t) return;
+  const uids = [t.organiserUid, ...t.teams.flatMap((team) => team.players.map((p) => p.uid))]
+    .filter((uid) => uid && uid !== m.fromUid);
+  if (!uids.length) return;
+  await push(ctx, uids, {
+    title: short(t.name, 80),
+    body: `${await nameOf(ctx.db, m.fromUid)}: ${short(m.text)}`,
+    fromUid: m.fromUid,
+    tag: messageId,
+    thread: tournamentId,
+    channel: 'messages',
+    data: { kind: 'tournamentMessage', tournamentId, fromUid: m.fromUid },
+  });
+}
+
 export async function directMessage(ctx, conversationId, messageId, m) {
   const uids = conversationId.split('__').filter((uid) => uid !== m.fromUid);
   await push(ctx, uids, {
