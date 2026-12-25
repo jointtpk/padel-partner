@@ -7,13 +7,17 @@
     "node": "22"
   },
   "scripts": {
-    "test": "node --test test/stores.test.js test/invite.test.js test/scoring.test.js test/draw.test.js",
+    "test": "node --test test/stores.test.js test/invite.test.js test/scoring.test.js test/draw.test.js test/email.test.js",
     "test:emulator": "node test/local-secrets.js && ../test/firestore_rules/node_modules/.bin/firebase emulators:exec --config ../firebase.server.json --only auth,firestore,functions --project demo-padel-partner \"node --test --test-concurrency=1 test/server.test.js test/tournaments.test.js test/alerts.test.js test/e2e.test.js\""
   },
   "dependencies": {
     "@apple/app-store-server-library": "^4.0.0",
     "firebase-admin": "^14.7.0",
     "firebase-functions": "^7.4.1",
-    "google-auth-library": "^11.4.1"
+    "google-auth-library": "^11.4.1",
+    "nodemailer": "^11.2.0"
+  },
+  "devDependencies": {
+    "smtp-server": "^3.23.2"
   }
 }

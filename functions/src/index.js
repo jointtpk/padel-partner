@@ -35,7 +35,7 @@ const inEmulator = process.env.FUNCTIONS_EMULATOR === 'true';
 setGlobalOptions({ region: 'us-central1', maxInstances: 10 });
 
 const CODE_SECRET = defineSecret('CODE_SECRET');
-const EMAILJS_PRIVATE_KEY = defineSecret('EMAILJS_PRIVATE_KEY');
+const CODES_MAIL_PASSWORD = defineSecret('CODES_MAIL_PASSWORD');
 // Set either one to "off" to turn the reviewer login off.
 const REVIEWER_EMAIL = defineSecret('REVIEWER_EMAIL');
 const REVIEWER_CODE = defineSecret('REVIEWER_CODE');
@@ -57,7 +57,7 @@ const signInContext = () => ({
   reviewer: { email: REVIEWER_EMAIL.value(), code: REVIEWER_CODE.value() },
   sendEmail: async (to, code) => {
     if (inEmulator) console.log(`Emulator only: code for ${to} is ${code}`);
-    else await sendCodeEmail(EMAILJS_PRIVATE_KEY.value(), to, code);
+    else await sendCodeEmail(CODES_MAIL_PASSWORD.value(), to, code);
   },
 });
 
@@ -75,7 +75,7 @@ const signedIn = (handler) => onCall(async (request) => {
 });
 
 export const requestSignInCode = onCall(
-  { secrets: [CODE_SECRET, EMAILJS_PRIVATE_KEY, REVIEWER_EMAIL, REVIEWER_CODE] },
+  { secrets: [CODE_SECRET, CODES_MAIL_PASSWORD, REVIEWER_EMAIL, REVIEWER_CODE] },
   async (request) => {
     await requestCode(signInContext(), { email: request.data?.email, ip: ipOf(request) });
     return {};

@@ -6,7 +6,7 @@ Based on the app's code on 23 December 2026. Check again if the security fixes c
 
 | Data | Where it goes | Why |
 |---|---|---|
-| Email address | EmailJS, to send the sign-in code | Sign-in |
+| Email address | Hostinger and Titan (our mailbox), to send the sign-in code | Sign-in |
 | Name, username, age, gender, city, level, bio, play preferences | Firebase, visible to other players | Profile |
 | Match chat and direct messages, notes on join requests | Firebase | Chat |
 | Games hosted and joined, including the court address or map pin | Firebase, visible to other players | Finding games |
@@ -61,7 +61,7 @@ Checked on 24 December 2026 against the notifications branch.
 | Crash logs, diagnostics (Google Maps) | Yes | No | Yes | Analytics |
 | Device or other IDs (Google Maps, Firebase) | Yes | No | Yes | App functionality, analytics |
 
-"Shared" is No because Firebase and EmailJS work as service providers, and players choose to publish their own profile and games.
+"Shared" is No because Firebase, Hostinger and Titan work as service providers, and players choose to publish their own profile and games.
 
 ## App Store: App Privacy
 
