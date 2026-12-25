@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../core/widgets/avatar_widget.dart';
 import '../../core/widgets/ball_widget.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
@@ -421,16 +422,7 @@ class _FriendChatRow extends StatelessWidget {
         child: Row(
           children: [
             // Avatar
-            Container(
-              width: 52, height: 52,
-              decoration: BoxDecoration(
-                color: avatarColor,
-                shape: BoxShape.circle,
-              ),
-              child: Center(
-                child: Text(initials, style: AppFonts.display(18, color: AppColors.ink, letterSpacing: -0.3)),
-              ),
-            ),
+            AvatarWidget.of(uid: uid, initials: initials, color: avatarColor, size: 52),
             const SizedBox(width: 14),
             Expanded(
               child: Column(

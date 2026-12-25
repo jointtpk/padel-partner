@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../app/controllers/app_controller.dart';
@@ -5,6 +7,7 @@ import '../../core/mock_data.dart';
 import '../../core/models/player.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/backend_service.dart';
+import '../../core/services/photo_service.dart';
 import '../../core/services/user_storage.dart';
 import '../../core/messages.dart';
 
@@ -25,7 +28,7 @@ class SignUpController extends GetxController {
   final usernameController = TextEditingController();
   final bioController      = TextEditingController();
   final bioText            = ''.obs;
-  final photoPath          = Rx<String?>(null);
+  final photo              = Rx<Uint8List?>(null);
 
   // ── Step 4 tags ───────────────────────────────────────────────────────────
   final tags = <String, String>{}.obs;
@@ -111,6 +114,13 @@ class SignUpController extends GetxController {
       showNote(
         message: "Couldn't save your profile. Check your connection and try again.",
       );
+      return;
+    }
+    if (photo.value case final jpeg?
+        when !await PhotoService.instance.saveMine(jpeg)) {
+      showNote(
+        message: "Your photo wasn't saved. Add it again from your profile.",
+      );
     }
   }
 
@@ -183,7 +193,6 @@ class SignUpController extends GetxController {
       handle: '@${usernameController.text.trim()}',
       email: emailController.text.trim(),
       bio: bio.isEmpty ? null : bio,
-      photoPath: photoPath.value,
       age: DateTime.now().year - dob.value!.year,
       tags: Map<String, String>.from(tags),
       initials: AppController.initialsOf(name),

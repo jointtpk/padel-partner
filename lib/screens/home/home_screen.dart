@@ -17,6 +17,7 @@ import '../../core/widgets/count_badge.dart';
 import '../../core/widgets/share_game_sheet.dart';
 import '../../core/widgets/floating_nav.dart';
 import '../../core/widgets/verified_tick.dart';
+import '../../core/widgets/add_photo_card.dart';
 import '../../core/widgets/game_card.dart';
 import '../../core/widgets/pp_logo.dart';
 
@@ -44,6 +45,7 @@ class HomeScreen extends StatelessWidget {
               ),
               slivers: [
                 SliverToBoxAdapter(child: _HeroHeader(store: store)),
+                const SliverToBoxAdapter(child: AddPhotoCard()),
                 SliverToBoxAdapter(child: _UpcomingSection(store: store)),
                 SliverToBoxAdapter(child: _TrialBannerSection(store: store)),
                 SliverToBoxAdapter(child: _QuickActions()),

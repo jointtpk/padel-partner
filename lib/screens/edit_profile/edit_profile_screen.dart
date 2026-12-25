@@ -1,13 +1,14 @@
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../app/controllers/app_controller.dart';
 import '../../core/widgets/circle_icon_button.dart';
+import '../../core/photo_picker.dart';
 import '../../core/proper_case.dart';
+import '../../core/services/photo_service.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/avatar_widget.dart';
 import '../../core/navigation.dart';
@@ -29,7 +30,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final TextEditingController _bioCtrl;
   late final TextEditingController _cityCtrl;
 
-  String? _photoPath;
+  /// The new photo once [_photoChanged], or null to remove the old one.
+  Uint8List? _photo;
+  bool _photoChanged = false;
 
   @override
   void initState() {
@@ -40,7 +43,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _emailCtrl  = TextEditingController(text: u.email ?? '');
     _bioCtrl    = TextEditingController(text: u.bio ?? '');
     _cityCtrl   = TextEditingController(text: toProperCase(u.city));
-    _photoPath  = u.photoPath;
   }
 
   @override
@@ -54,17 +56,31 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Future<void> _pickPhoto() async {
-    final picker = ImagePicker();
-    final xfile = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
-    if (xfile != null) setState(() => _photoPath = xfile.path);
+    final photo = await pickProfilePhoto();
+    if (photo != null && mounted) _setPhoto(photo);
   }
 
-  void _save() {
+  void _setPhoto(Uint8List? photo) => setState(() {
+        _photo = photo;
+        _photoChanged = true;
+      });
+
+  Future<void> _save() async {
     if (_nameCtrl.text.trim().isEmpty) {
       showMessage('Name required', 'Please enter your name',
           backgroundColor: AppColors.hot, colorText: Colors.white,
           margin: const EdgeInsets.all(16), borderRadius: 12);
       return;
+    }
+    if (_photoChanged) {
+      if (!await whileBusy(() => PhotoService.instance.saveMine(_photo))) {
+        showMessage("Couldn't save your photo", 'Check your connection and try again',
+            backgroundColor: AppColors.hot, colorText: Colors.white,
+            margin: const EdgeInsets.all(16), borderRadius: 12);
+        return;
+      }
+      if (!mounted) return;
+      _photoChanged = false;
     }
     final h = _handleCtrl.text.trim();
     _store.updateCurrentUser(
@@ -72,7 +88,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       handle: h.isEmpty ? null : '@$h',
       bio: _bioCtrl.text.trim().isEmpty ? null : _bioCtrl.text.trim(),
       city: _cityCtrl.text.trim().isEmpty ? null : _cityCtrl.text.trim(),
-      photoPath: _photoPath,
     );
     goBack();
     showMessage('Profile updated', 'Your changes were saved',
@@ -126,24 +141,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       child: GestureDetector(
                         onTap: () => onlyOnce(_pickPhoto, _pickPhoto),
                         child: Stack(
+                          clipBehavior: Clip.none,
                           children: [
-                            Container(
-                              width: 96, height: 96,
-                              decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.06),
-                                borderRadius: BorderRadius.circular(28),
-                                border: Border.all(color: Colors.white.withOpacity(0.20)),
-                              ),
-                              child: _photoPath != null && _photoPath!.isNotEmpty
-                                  ? ClipRRect(
-                                      borderRadius: BorderRadius.circular(28),
-                                      child: _PhotoPreview(
-                                        path: _photoPath!,
-                                        fallback: _avatarFallback(),
-                                      ),
-                                    )
-                                  : _avatarFallback(),
-                            ),
+                            _photoCircle(),
                             Positioned(
                               right: -2, bottom: -2,
                               child: Container(
@@ -161,9 +161,23 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ),
                     const SizedBox(height: 8),
                     Center(
-                      child: Text('Tap photo to change',
+                      child: Text('Tap to change. Other players see your photo.',
+                          textAlign: TextAlign.center,
                           style: AppFonts.mono(10, color: Colors.white.withOpacity(0.45), letterSpacing: 0.2)),
                     ),
+                    Obx(() {
+                      final none = PhotoService.instance.iHaveNone.value;
+                      if (_photoChanged ? _photo == null : none) {
+                        return const SizedBox.shrink();
+                      }
+                      return Center(
+                        child: TextButton(
+                          onPressed: () => _setPhoto(null),
+                          child: Text('Remove photo',
+                              style: AppFonts.body(13, color: AppColors.hotSoft, weight: FontWeight.w700)),
+                        ),
+                      );
+                    }),
                     const SizedBox(height: 28),
 
                     _Label('FULL NAME'),
@@ -252,38 +266,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
   }
 
-  Widget _avatarFallback() {
-    return Center(
-      child: AvatarWidget(player: _store.currentUser.value, size: 80, ring: false),
-    );
-  }
-}
-
-/// Renders a profile-photo preview from either a local file path or a
-/// remote URL. `image_picker` always returns a local path, so the old
-/// `Image.network(path)` was crashing for every newly-selected photo.
-class _PhotoPreview extends StatelessWidget {
-  const _PhotoPreview({required this.path, required this.fallback});
-  final String path;
-  final Widget fallback;
-
-  @override
-  Widget build(BuildContext context) {
-    final isRemote = path.startsWith('http://') || path.startsWith('https://');
-    final image = isRemote
-        ? Image.network(
-            path,
-            fit: BoxFit.cover,
-            width: 96, height: 96,
-            errorBuilder: (_, __, ___) => fallback,
-          )
-        : Image.file(
-            File(path),
-            fit: BoxFit.cover,
-            width: 96, height: 96,
-            errorBuilder: (_, __, ___) => fallback,
-          );
-    return image;
+  Widget _photoCircle() {
+    final me = _store.currentUser.value;
+    if (!_photoChanged) return AvatarWidget(player: me, size: 96);
+    final photo = _photo;
+    return photo == null
+        ? AvatarWidget.of(uid: null, initials: me.initials, color: me.avatarColor, size: 96)
+        : ClipOval(child: Image.memory(photo, width: 96, height: 96, fit: BoxFit.cover));
   }
 }
 
