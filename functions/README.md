@@ -10,6 +10,7 @@ Cloud Functions that do what the app can't be trusted to do itself: check sign-i
 | `verifySignInCode` | Checks it (5 tries, 10 minutes, one use) and signs in |
 | `createGame`, `requestToJoin`, `startChat` | Apply the free limits: host 2, join 4, start 5 chats per calendar month, Pakistan time |
 | `inviteToGame`, `endInvite` | A host invites a friend to a place in their game, or the invite is declined or taken back |
+| `searchPlayers`, `onProfile` | Finds players by name or username, 200 searches an hour each, and keeps the list it searches up to date. The first search ever adds everyone who signed up before. See `src/players.js` |
 | `searchPlaces`, `placeLocation` | Google Maps search when hosting. Limits per hour: 200 searches and 60 picks a player, 3,000 and 1,000 in total |
 | `tournament` | Everything about tournaments except adding points: creating (needs Pro only once `config/app` says so), entering, invites, the draw and schedule, results. `data.action` says which; see `src/tournaments.js` |
 | `verifyPurchase` | Checks a purchase with the store and links it to one account |

@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import '../../core/widgets/circle_icon_button.dart';
 import '../../core/theme/tokens.dart';
-import '../../core/models/game.dart';
 import '../../core/models/player.dart';
+import '../../core/services/backend_service.dart';
+import '../../core/services/player_search_service.dart';
+import '../../core/services/safety_service.dart';
 import '../../core/widgets/avatar_widget.dart';
 import '../../core/widgets/chip_widget.dart';
 import '../../core/widgets/friend_button.dart';
@@ -56,7 +60,7 @@ class _FriendsScreenState extends State<FriendsScreen>
               children: [
                 _FriendsTab(store: store),
                 _RequestsTab(store: store),
-                _SuggestedTab(store: store),
+                _FindTab(store: store),
               ],
             ),
           ),
@@ -123,7 +127,7 @@ class _Header extends StatelessWidget {
                   ));
                 }),
               ),
-              const Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text('Suggested'))),
+              const Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text('Find'))),
             ],
           ),
         ],
@@ -147,7 +151,7 @@ class _FriendsTab extends StatelessWidget {
         return _EmptyState(
           icon: '👥',
           title: 'No friends yet',
-          sub: 'Join a game and connect with players you meet on the court.',
+          sub: 'Search for players under Find, or add the ones you meet in a game.',
         );
       }
 
@@ -378,42 +382,170 @@ class _OutgoingRequestCard extends StatelessWidget {
   }
 }
 
-// ─── Suggested tab ────────────────────────────────────────────────────────────
+// ─── Find tab ─────────────────────────────────────────────────────────────────
 
-class _SuggestedTab extends StatelessWidget {
-  const _SuggestedTab({required this.store});
+/// Searches for players, and suggests some while nothing is typed.
+class _FindTab extends StatefulWidget {
+  const _FindTab({required this.store});
   final AppController store;
 
   @override
-  Widget build(BuildContext context) {
-    return Obx(() {
-      final suggested = store.suggestedFriends;
-
-      if (suggested.isEmpty) {
-        return _EmptyState(
-          icon: '🎾',
-          title: 'Nobody new yet',
-          sub: 'Players from your games and other games on the app show up here.',
-        );
-      }
-
-      return ListView.separated(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
-        itemCount: suggested.length,
-        itemBuilder: (_, i) => _SuggestedCard(suggestion: suggested[i]),
-      );
-    });
-  }
+  State<_FindTab> createState() => _FindTabState();
 }
 
-class _SuggestedCard extends StatelessWidget {
-  const _SuggestedCard({required this.suggestion});
-  final ({Player player, Game game, bool together}) suggestion;
+class _FindTabState extends State<_FindTab> with AutomaticKeepAliveClientMixin {
+  final _input = TextEditingController();
+  Timer? _debounce;
+  int _request = 0; // answers to older searches are ignored
+  List<Player>? _results; // null until there is an answer
+  String? _error;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _input.dispose();
+    super.dispose();
+  }
+
+  String get _query => _input.text.trim();
+
+  void _onTyped(String _) {
+    _debounce?.cancel();
+    final request = ++_request;
+    setState(() {
+      _results = null;
+      _error = null;
+    });
+    if (_query.length < 2) return;
+    _debounce = Timer(const Duration(milliseconds: 400), () => _search(request));
+  }
+
+  Future<void> _search(int request) async {
+    List<Player>? results;
+    String? error;
+    try {
+      results = await PlayerSearchService.instance.search(_query);
+    } on BackendException catch (e) {
+      error = e.message;
+    }
+    if (!mounted || request != _request) return;
+    setState(() {
+      _results = results;
+      _error = error;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final (:player, :game, :together) = suggestion;
+    super.build(context);
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+          child: TextField(
+            controller: _input,
+            onChanged: _onTyped,
+            autocorrect: false,
+            textInputAction: TextInputAction.search,
+            inputFormatters: [LengthLimitingTextInputFormatter(100)],
+            style: AppFonts.body(14, color: AppColors.ink),
+            cursorColor: AppColors.blue800,
+            decoration: InputDecoration(
+              hintText: 'Name or username',
+              hintStyle: AppFonts.body(14, color: AppColors.ink.withOpacity(0.5)),
+              prefixIcon: const Icon(Icons.search_rounded, size: 20, color: AppColors.ink),
+              suffixIcon: _input.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear',
+                      icon: const Icon(Icons.close_rounded, size: 18, color: AppColors.ink),
+                      onPressed: () {
+                        _input.clear();
+                        _onTyped('');
+                      },
+                    ),
+              filled: true,
+              fillColor: Colors.white,
+              contentPadding: const EdgeInsets.symmetric(vertical: 13),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: AppColors.line),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: AppColors.blue800),
+              ),
+            ),
+          ),
+        ),
+        Expanded(child: _query.length < 2 ? _suggestions() : _found()),
+      ],
+    );
+  }
+
+  Widget _found() {
+    final error = _error;
+    if (error != null) {
+      return _EmptyState(icon: '📡', title: "Couldn't search", sub: error);
+    }
+    final results = _results;
+    if (results == null) return const Center(child: CircularProgressIndicator());
+    return Obx(() {
+      final shown = results
+          .where((p) => !SafetyService.instance.isBlocked(p.id))
+          .toList();
+      if (shown.isEmpty) {
+        return const _EmptyState(
+          icon: '🔍',
+          title: 'No players found',
+          sub: 'Check the spelling, or try their username.',
+        );
+      }
+      return _list([for (final p in shown) _PlayerCard(player: p)]);
+    });
+  }
+
+  Widget _suggestions() => Obx(() {
+        final suggested = widget.store.suggestedFriends;
+        if (suggested.isEmpty) {
+          return const _EmptyState(
+            icon: '🎾',
+            title: 'Find players',
+            sub: 'Search above. Players from your games and other games on the app also show up here.',
+          );
+        }
+        return _list([
+          const _SectionLabel('Suggested'),
+          for (final (:player, :game, :together) in suggested)
+            _PlayerCard(
+              player: player,
+              note: together ? 'Your game at ${game.club}' : 'Plays at ${game.club}',
+            ),
+        ]);
+      });
+
+  Widget _list(List<Widget> children) => ListView.separated(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        separatorBuilder: (_, __) => const SizedBox(height: 12),
+        itemCount: children.length,
+        itemBuilder: (_, i) => children[i],
+      );
+}
+
+class _PlayerCard extends StatelessWidget {
+  const _PlayerCard({required this.player, this.note});
+  final Player player;
+
+  /// Where the player is known from. Without one, shows their username.
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) {
+    final note = this.note;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -444,19 +576,22 @@ class _SuggestedCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Icon(Icons.sports_tennis_rounded, size: 11, color: AppColors.blue700),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        together ? 'Your game at ${game.club}' : 'Plays at ${game.club}',
-                        overflow: TextOverflow.ellipsis,
-                        style: AppFonts.body(11, color: AppColors.blue700),
+                if (note == null)
+                  Text(player.handle,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppFonts.body(11, color: AppColors.ink.withOpacity(0.6)))
+                else
+                  Row(
+                    children: [
+                      const Icon(Icons.sports_tennis_rounded, size: 11, color: AppColors.blue700),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(note,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppFonts.body(11, color: AppColors.blue700)),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
               ],
             ),
           ),

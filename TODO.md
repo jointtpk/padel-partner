@@ -44,7 +44,6 @@ Items are loosely ordered by impact. Anything blocking real users sits at the to
 - [ ] **Match results entry** — currently `match_finished_screen` shows a placeholder.
 - [ ] **Stats deep-dive** — head-to-head records, win-rate trend, opponent-strength-adjusted level.
 - [ ] **Public player profile sharing** — deep-link a profile to share outside the app.
-- [ ] **Search players by handle** — directory + add-friend by username.
 - [ ] **Block / report user** — abuse handling, required for app stores.
 - [ ] **Multi-language** — Urdu support.
 

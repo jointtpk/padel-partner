@@ -8,6 +8,8 @@ import 'package:padel_partner/core/models/friend.dart';
 import 'package:padel_partner/core/models/game.dart';
 import 'package:padel_partner/core/models/player.dart';
 import 'package:padel_partner/core/services/game_sync_service.dart';
+import 'package:padel_partner/core/services/backend_service.dart';
+import 'package:padel_partner/core/services/player_search_service.dart';
 import 'package:padel_partner/core/services/safety_service.dart';
 import 'package:padel_partner/core/widgets/friend_button.dart';
 import 'package:padel_partner/screens/chat/chat_screen.dart';
@@ -28,6 +30,16 @@ Game _game(String id, {String host = 'host', List<String> joined = const []}) =>
       hostSnapshot: _player(host),
       playerSnapshots: {for (final uid in joined) uid: _player(uid)},
     );
+
+class _FakeSearch extends PlayerSearchService {
+  final asked = <String>[];
+  @override
+  Future<List<Player>> search(String query) async {
+    asked.add(query);
+    if (query == 'down') throw const BackendException('No connection.');
+    return [for (final uid in ['ali', 'sara']) if (uid.startsWith(query)) _player(uid)];
+  }
+}
 
 void main() {
   late AppController store;
@@ -161,7 +173,7 @@ void main() {
           [('ali', true), ('omar', false)]);
 
       await show(tester, const FriendsScreen());
-      await tester.tap(find.text('Suggested'));
+      await tester.tap(find.text('Find'));
       await tester.pumpAndSettle();
       expect(find.text('Your game at Club mine'), findsOneWidget);
       await tester.tap(find.text('Add').first);
@@ -171,6 +183,42 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
     });
+  });
+
+  testWidgets('search finds players to add, and says when it finds none or fails', (tester) async {
+    final search = _FakeSearch();
+    PlayerSearchService.instance = search;
+    addTearDown(() => PlayerSearchService.instance = PlayerSearchService());
+    await show(tester, const FriendsScreen());
+    await tester.tap(find.text('Find'));
+    await tester.pumpAndSettle();
+
+    Future<void> type(String text) async {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+    }
+
+    await type('a');
+    expect(search.asked, isEmpty);
+    await tester.enterText(find.byType(TextField), 'al');
+    await tester.pump(const Duration(milliseconds: 100));
+    await type('ali ');
+    expect(search.asked, ['ali']); // once typing stops
+    await tester.tap(find.text('Add'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(store.getFriendStatus('ali'), 'pending_out');
+    expect(find.text('Sent'), findsOneWidget); // stays in the results
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+
+    await type('nobody');
+    expect(find.text('No players found'), findsOneWidget);
+    await type('down');
+    expect(find.text('No connection.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Clear'));
+    await tester.pumpAndSettle();
+    expect(find.text('Find players'), findsOneWidget);
   });
 
   testWidgets('a chat closes for writing when the friendship ends', (tester) async {

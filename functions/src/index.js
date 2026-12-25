@@ -19,6 +19,7 @@ import { fetchSubscription } from './google.js';
 import { serveInvite } from './invite.js';
 import * as places from './places.js';
 import { APP_ID, applyPurchase } from './purchases.js';
+import * as players from './players.js';
 import * as push from './push.js';
 import { fail } from './shared.js';
 import { tournament as runTournament } from './tournaments.js';
@@ -114,6 +115,13 @@ export const startChat = signedIn(async (uid, data) => {
 
 /** data: { action, ... }, see tournaments.js */
 export const tournament = signedIn((uid, data) => runTournament(context(), uid, data));
+
+/** data: { query } */
+export const searchPlayers = signedIn((uid, data) => players.searchPlayers(context(), uid, data));
+
+/** Keeps what players can be found by up to date with their profiles. */
+export const onProfile = onDocumentWritten('users/{uid}', (event) =>
+  players.indexPlayer(context(), event.params.uid));
 
 /** data: { input, session, lat?, lng? } */
 export const searchPlaces = signedIn((uid, data) => places.searchPlaces(context(), uid, data));

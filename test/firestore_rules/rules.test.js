@@ -471,6 +471,12 @@ describe('alerts', () => {
     await assertFails(setDoc(doc(host, `users/${HOST}/alerts/b`), alert()));
     await assertFails(setDoc(doc(joiner, `users/${HOST}/alerts/b`), alert()));
   });
+  test('nobody can read the list that player search uses', async () => {
+    await seed('directory/x', { words: ['x'], prefixes: ['x'] });
+    await assertFails(getDocs(collection(host, 'directory')));
+    await assertFails(getDoc(doc(host, 'directory/x')));
+    await assertFails(setDoc(doc(host, `directory/${HOST}`), { words: [], prefixes: [] }));
+  });
   test('nobody can read or add phones', async () => {
     await seed('devices/d', { uid: HOST, token: 'secret' });
     await assertFails(getDoc(doc(host, 'devices/d')));

@@ -40,6 +40,7 @@ export async function deleteAccount({ db, auth }, uid) {
   // player (see alert in alerts.js), so the clean-up after it misses none.
   await db.doc(`users/${uid}`).delete();
   await db.recursiveDelete(db.doc(`users/${uid}`));
+  await db.doc(`directory/${uid}`).delete();
   await removeAll(db.collectionGroup('alerts').where('fromUid', '==', uid));
   await db.doc(`entitlements/${uid}`).delete();
   await db.doc(`stats/${uid}`).delete();
