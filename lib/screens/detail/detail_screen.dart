@@ -639,7 +639,11 @@ class _HostSection extends StatelessWidget {
             ),
             child: Row(
               children: [
-                AvatarWidget(player: host, size: 52, ring: true),
+                AvatarWidget(
+                  player: amLocalHost ? host : host.copyWith(id: game.hostUid ?? ''),
+                  size: 52,
+                  ring: true,
+                ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(

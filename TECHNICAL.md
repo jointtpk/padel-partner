@@ -51,7 +51,7 @@ lib/
 │   │   └── tokens.dart              AppColors, AppFonts, kBorderRadiusPill
 │   │
 │   └── widgets/
-│       ├── avatar_widget.dart       Player avatar (initials + photo overlay)
+│       ├── avatar_widget.dart       Player avatar (photo, or initials if none)
 │       ├── ball_widget.dart         Tennis-ball decoration
 │       ├── chip_widget.dart         Variant pills + LevelBadge
 │       ├── court_diagram.dart       2v2 court with slot avatars (1–4 slots)
@@ -163,6 +163,8 @@ tournaments/{id}                            Details, teams, standings, champion 
    │                                       tournament's playerUids
    └─ private/organiser                    Invite code, readable by the organiser
 
+photos/{uid}                                {jpeg, updatedAt}. One small profile photo, readable by
+                                            every signed-in player. See PhotoService
 entitlements/{uid}                          Pro and trial dates (server only)
 config/app                                  tournamentsNeedPro, set by the owner in the Firebase console
 tournamentCodes, accounts, signInCodes, trials, purchases,
@@ -176,6 +178,7 @@ Several documents embed a `Player` snapshot (e.g. `hostSnapshot` on a game, `pla
 - Players can't read each other's `users/{uid}` profile.
 - Embedding the snapshot at write time lets every reader render the right name/avatar/level without a round-trip.
 - The price is staleness: if you change your name, old games / requests still show your old name. Acceptable for MVP.
+- Photos are not in the snapshots. `AvatarWidget` looks them up by UID, so a new or removed photo shows everywhere. A snapshot's own `id` is always `'me'`; give it the player's UID before showing it, or it gets the photo of whoever is looking.
 
 ### Player resolution flow
 
@@ -358,7 +361,7 @@ AppController.signOut()
   → Get.offAllNamed(Routes.signUp)
 ```
 
-The email-keyed registry in `UserStorage` is **not** cleared — it keeps what only this device has, such as the profile photo. The rest of the profile comes back from the server.
+The email-keyed registry in `UserStorage` is **not** cleared — it keeps profiles made before the server existed. Everyone else's comes back from the server.
 
 ---
 

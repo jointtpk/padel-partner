@@ -83,6 +83,19 @@ Everything here only adds to the server, so app versions without notifications k
 test/firestore_rules/node_modules/.bin/firebase deploy --config firebase.server.json --only functions:registerDevice,functions:requestToJoin,functions:onAlert,functions:onGameMessage,functions:onTournamentMessage,functions:onDirectMessage,functions:onJoinRequest,functions:onGame,functions:onMatch
 ```
 
+## Turning on profile photos
+
+Photos are small JPEGs in Firestore (`photos/{uid}`), so there is no storage bucket to set up. App versions without them keep working. With the old rules, the new app shows initials and can't save a photo.
+
+1. **Rules and `deleteAccount`**, before the app version goes out.
+   ```bash
+   test/firestore_rules/node_modules/.bin/firebase deploy --config firebase.server.json --only firestore:rules,functions:deleteAccount
+   ```
+2. **Website.** Publish the privacy policy and deletion page.
+3. **Store answers.** Add photos in App Store Connect and Play Console, see `store/listing/privacy-and-rating.md`.
+
+To take down a reported photo: in the Firebase console, open Firestore, `photos`, the document named after the report's `reportedUid`. Delete its `jpeg` field and add the boolean `removed` = `true`. The player can't add another until that document is deleted. Phones that already have the photo open can show it for about 10 more minutes.
+
 ## Going live
 
 The order matters: the current app stops working once the new rules are published, and the new app needs the server.

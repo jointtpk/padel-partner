@@ -210,6 +210,29 @@ service cloud.firestore {
       }
     }
 
+    // Profile photos, which every signed-in player may see: one small JPEG
+    // each. Taking one down for good is `removed: true`, set in the console.
+    match /photos/{uid} {
+      allow get: if signedIn();
+      allow create, update: if isMe(uid) && notTakenDown() && validPhoto()
+        // Not after the account is deleted.
+        && exists(/databases/$(database)/documents/users/$(uid));
+      allow delete: if isMe(uid) && notTakenDown();
+
+      function notTakenDown() {
+        return resource == null || resource.data.get('removed', false) == false;
+      }
+
+      function validPhoto() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['jpeg', 'updatedAt'])
+          // What is in it can't be checked here, so the app shows initials for
+          // anything that isn't a picture.
+          && d.jpeg is bytes && d.jpeg.size() > 0 && d.jpeg.size() <= 100000
+          && d.updatedAt == request.time;
+      }
+    }
+
     // Switches the owner sets in the Firebase console.
     match /config/app {
       allow get: if signedIn();

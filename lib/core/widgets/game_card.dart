@@ -12,7 +12,8 @@ import 'level_badge.dart';
 /// every game, so looking it up directly would show the viewer as the host.
 Player? lineUpPlayer(Game game, String id) =>
     id == game.hostId && game.hostSnapshot != null
-        ? game.hostSnapshot
+        // Its own id is 'me' in every game, which here would be this player.
+        ? game.hostSnapshot!.copyWith(id: game.hostUid ?? '')
         : playerById(id) ?? game.playerSnapshots[id]?.copyWith(id: id);
 
 class GameCard extends StatelessWidget {

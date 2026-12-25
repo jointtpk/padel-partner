@@ -7,7 +7,7 @@ import {
   assertFails, assertSucceeds, initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
-  addDoc, arrayUnion, collection, collectionGroup, deleteDoc, deleteField, doc, getDoc,
+  addDoc, arrayUnion, Bytes, collection, collectionGroup, deleteDoc, deleteField, doc, getDoc,
   getDocs, increment, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 
@@ -366,6 +366,47 @@ test("the owner's switches: players can read them, never change them", async () 
   await assertFails(setDoc(doc(host, 'config/app'), { tournamentsNeedPro: false }));
   await assertFails(getDoc(doc(host, 'config/other')));
   for (const db of [anon, guest]) await assertFails(getDoc(doc(db, 'config/app')));
+});
+
+describe('profile photos', () => {
+  const jpeg = (size = 20000) => Bytes.fromUint8Array(new Uint8Array(size));
+  const photo = (over = {}) => ({ jpeg: jpeg(), updatedAt: now(), ...over });
+  const mine = `photos/${HOST}`;
+  beforeEach(() => seed(`users/${HOST}`, profile()));
+
+  test('players add, change and remove their own, and others see it', async () => {
+    await assertSucceeds(setDoc(doc(host, mine), photo()));
+    await assertSucceeds(getDoc(doc(other, mine)));
+    await assertSucceeds(setDoc(doc(host, mine), photo({ jpeg: jpeg(100000) })));
+    await assertSucceeds(deleteDoc(doc(host, mine)));
+    await assertSucceeds(getDoc(doc(other, mine))); // that there is none
+  });
+  test("nobody touches someone else's, and strangers see none", async () => {
+    await seed(mine, photo());
+    await assertFails(setDoc(doc(other, mine), photo()));
+    await assertFails(deleteDoc(doc(other, mine)));
+    for (const db of [anon, guest]) {
+      await assertFails(getDoc(doc(db, mine)));
+      await assertFails(setDoc(doc(db, mine), photo()));
+    }
+    await assertFails(getDocs(collection(other, 'photos')));
+  });
+  test('only small ones are accepted, with nothing else', async () => {
+    for (const bad of [{ jpeg: jpeg(100001) }, { jpeg: jpeg(0) }, { jpeg: '/9j/' },
+      { extra: 1 }, { removed: false }, { updatedAt: new Date(0) }]) {
+      await assertFails(setDoc(doc(host, mine), photo(bad)));
+    }
+  });
+  test('one that was taken down stays down', async () => {
+    await seed(mine, { removed: true });
+    await assertFails(setDoc(doc(host, mine), photo()));
+    await assertFails(updateDoc(doc(host, mine), photo({ removed: deleteField() })));
+    await assertFails(deleteDoc(doc(host, mine)));
+  });
+  test('none can be added once the account is deleted', async () => {
+    await env.withSecurityRulesDisabled((c) => deleteDoc(doc(c.firestore(), `users/${HOST}`)));
+    await assertFails(setDoc(doc(host, mine), photo()));
+  });
 });
 
 describe('tournaments', () => {

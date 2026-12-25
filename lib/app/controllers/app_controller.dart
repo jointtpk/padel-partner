@@ -12,6 +12,7 @@ import '../../core/models/tournament.dart';
 import '../../core/mock_data.dart';
 import '../../core/open_alert.dart';
 import '../../core/services/alert_service.dart';
+import '../../core/services/photo_service.dart';
 import '../../core/services/plan_service.dart';
 import '../../core/services/push_service.dart';
 import '../../core/services/auth_service.dart';
@@ -87,7 +88,6 @@ class AppController extends GetxController {
     String? handle,
     String? email,
     String? bio,
-    String? photoPath,
     String? city,
     int? age,
     String? gender,
@@ -100,7 +100,6 @@ class AppController extends GetxController {
       handle: handle ?? cur.handle,
       email: email ?? cur.email,
       bio: bio ?? cur.bio,
-      photoPath: photoPath ?? cur.photoPath,
       city: city ?? cur.city,
       age: age ?? cur.age,
       gender: gender ?? cur.gender,
@@ -181,6 +180,7 @@ class AppController extends GetxController {
     friendChats.clear();
     hostedGames.clear();
     courtPositions.clear();
+    PhotoService.instance.clear();
     AlertService.instance.stop();
     await PushService.instance.stop();
     // Last, so nothing above is still listening without a sign-in.
@@ -673,6 +673,7 @@ class AppController extends GetxController {
   /// caught up yet. Returns once all fetches have settled so the
   /// `RefreshIndicator` can dismiss its spinner.
   Future<void> refreshAll() async {
+    PhotoService.instance.refresh();
     await Future.wait<void>([
       GameSyncService.instance.fetchAllGames().then((games) {
         if (games.isNotEmpty) {

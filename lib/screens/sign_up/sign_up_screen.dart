@@ -1,14 +1,12 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:pinput/pinput.dart';
 
 import '../../app/routes.dart';
 import '../../core/legal_links.dart';
+import '../../core/photo_picker.dart';
 import '../../core/proper_case.dart';
 import '../../core/theme/tokens.dart';
 import 'sign_up_controller.dart';
@@ -495,9 +493,8 @@ class _StepProfile extends StatelessWidget {
   final SignUpController ctrl;
 
   Future<void> _pickPhoto() async {
-    final picker = ImagePicker();
-    final xfile = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
-    if (xfile != null) ctrl.photoPath.value = xfile.path;
+    final photo = await pickProfilePhoto();
+    if (photo != null) ctrl.photo.value = photo;
   }
 
   @override
@@ -525,7 +522,7 @@ class _StepProfile extends StatelessWidget {
         Row(
           children: [
             Obx(() {
-              final path = ctrl.photoPath.value;
+              final photo = ctrl.photo.value;
               return GestureDetector(
                 onTap: () => onlyOnce(_pickPhoto, _pickPhoto),
                 child: Container(
@@ -533,20 +530,17 @@ class _StepProfile extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: Colors.white.withOpacity(0.06),
                     borderRadius: BorderRadius.circular(24),
-                    border: path == null
+                    border: photo == null
                         ? Border.all(color: Colors.white.withOpacity(0.25), style: BorderStyle.solid)
                         : null,
-                    image: path != null
+                    image: photo != null
                         ? DecorationImage(
-                            // image_picker returns a local file path, so
-                            // FileImage is the right provider — NetworkImage
-                            // would fail with "scheme not supported".
-                            image: FileImage(File(path)),
+                            image: MemoryImage(photo),
                             fit: BoxFit.cover,
                           )
                         : null,
                   ),
-                  child: path == null
+                  child: photo == null
                       ? const Center(child: Text('📷', style: TextStyle(fontSize: 30)))
                       : null,
                 ),
@@ -561,7 +555,7 @@ class _StepProfile extends StatelessWidget {
                       style: AppFonts.mono(10, color: Colors.white.withOpacity(0.60), letterSpacing: 0.15)),
                   const SizedBox(height: 6),
                   Text(
-                    'Square crop, PNG/JPG.\nSkip if you want.',
+                    'Other players will see it.\nSkip if you want.',
                     style: AppFonts.body(12, color: Colors.white.withOpacity(0.50)),
                   ),
                 ],

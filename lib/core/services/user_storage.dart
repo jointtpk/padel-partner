@@ -6,8 +6,7 @@ import '../models/player.dart';
 /// plus an email-keyed registry of all profiles known on this device.
 ///
 /// The profile itself is also saved with the account on the server. The
-/// registry keeps what only this device has, such as the profile photo, and
-/// profiles made before the server existed.
+/// registry keeps profiles made before the server existed.
 class UserStorage {
   UserStorage._();
 
@@ -73,8 +72,7 @@ class UserStorage {
     final local = await findByEmail(email);
     if (fromServer == null) return local?.copyWith(email: email, isPro: false);
     try {
-      return Player.fromMap(fromServer)
-          .copyWith(email: email, photoPath: local?.photoPath);
+      return Player.fromMap(fromServer).copyWith(email: email);
     } catch (_) {
       return local?.copyWith(email: email, isPro: false);
     }

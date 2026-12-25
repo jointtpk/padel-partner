@@ -1,68 +1,82 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import '../models/player.dart';
+import '../services/photo_service.dart';
+import '../services/safety_service.dart';
 import '../theme/tokens.dart';
 
+/// A player's profile photo, or their initials if they have none.
 class AvatarWidget extends StatelessWidget {
-  const AvatarWidget({
+  AvatarWidget({
     super.key,
-    required this.player,
+    required Player player,
+    this.size = 36,
+    this.ring = false,
+  })  : uid = player.id,
+        initials = player.initials,
+        color = player.avatarColor;
+
+  /// For someone whose whole profile isn't known.
+  const AvatarWidget.of({
+    super.key,
+    required this.uid,
+    required this.initials,
+    required this.color,
     this.size = 36,
     this.ring = false,
   });
 
-  final Player player;
+  /// `'me'` for the signed-in player.
+  final String? uid;
+  final String initials;
+  final Color color;
   final double size;
   final bool ring;
 
   @override
   Widget build(BuildContext context) {
-    final photo = player.photoPath;
-    final hasPhoto = photo != null && photo.isNotEmpty;
-    final initials = Center(
-      child: Text(
-        player.initials,
-        style: AppFonts.display(
-          size * 0.38,
-          color: AppColors.ink,
-          letterSpacing: size * -0.007,
-        ),
-      ),
-    );
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: player.avatarColor,
+        color: color,
         border: ring ? Border.all(color: AppColors.ball, width: 2) : null,
         boxShadow: const [
           BoxShadow(color: Color(0x14000000), blurRadius: 2, offset: Offset(0, 1)),
         ],
       ),
       child: ClipOval(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            initials,
-            if (hasPhoto)
-              Image(
-                image: _imageProviderFor(photo),
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-              ),
-          ],
-        ),
+        child: Obx(() {
+          final blocked = SafetyService.instance.isBlocked(uid);
+          final photos = PhotoService.instance;
+          final id = uid == 'me' ? photos.myUid : uid;
+          final jpeg = blocked || id == null || id.isEmpty ? null : photos.photoOf(id);
+          return jpeg == null
+              ? _initials()
+              : Image.memory(
+                  jpeg,
+                  fit: BoxFit.cover,
+                  // Whatever its real size, it takes little memory.
+                  cacheWidth: 320,
+                  gaplessPlayback: true,
+                  errorBuilder: (_, __, ___) => _initials(),
+                );
+        }),
       ),
     );
   }
 
-  ImageProvider _imageProviderFor(String path) {
-    if (path.startsWith('http://') || path.startsWith('https://')) {
-      return NetworkImage(path);
-    }
-    return FileImage(File(path));
-  }
+  Widget _initials() => Center(
+        child: Text(
+          initials,
+          style: AppFonts.display(
+            size * 0.38,
+            color: AppColors.ink,
+            letterSpacing: size * -0.007,
+          ),
+        ),
+      );
 }
 
 class EmptySlotWidget extends StatelessWidget {
