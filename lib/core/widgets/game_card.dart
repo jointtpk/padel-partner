@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/tokens.dart';
 import '../models/game.dart';
+import '../models/game_time.dart';
 import '../models/player.dart';
 import '../mock_data.dart';
 import 'avatar_widget.dart';
@@ -157,7 +158,7 @@ class _CardBody extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             LevelBadge(levelKey: game.levelKey),
-            _InfoPill(label: game.when, sub: game.time, dark: dark),
+            _InfoPill(label: GameTime.dayLabel(game), sub: game.time, dark: dark),
             _InfoPill(label: game.duration.replaceAll(' min', ''), sub: 'min', dark: dark),
           ],
         ),

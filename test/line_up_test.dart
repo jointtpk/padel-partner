@@ -214,6 +214,8 @@ void main() {
       final after = store.hostedGames.single;
       expect(after.playerIds, ['me', 'ali']);
       expect([after.spots, after.total], [2, 4]);
+      // It didn't move, so nobody should be told that it did.
+      expect([after.when, after.startsAt], [game.when, game.startsAt]);
       expect(names(tester), ['Sana Host', 'Ali Joiner']);
     });
 

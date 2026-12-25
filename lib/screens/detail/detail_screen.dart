@@ -141,7 +141,7 @@ class _HeroSliver extends StatelessWidget {
                     spacing: 10,
                     runSpacing: 8,
                     children: [
-                      _HeroStat(label: game.when, sub: game.time),
+                      _HeroStat(label: GameTime.dayLabel(game), sub: game.time),
                       _HeroStat(label: game.duration.replaceAll(' min', ''), sub: 'min'),
                       if (_hasWeather(game)) _HeroStat(label: game.weather, sub: ''),
                     ],
@@ -441,7 +441,7 @@ class _InfoGrid extends StatelessWidget {
           IntrinsicHeight(child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(child: _InfoTile(icon: Icons.calendar_today_rounded, label: 'Date', value: '${game.when}, ${game.time}')),
+              Expanded(child: _InfoTile(icon: Icons.calendar_today_rounded, label: 'Date', value: '${GameTime.dayLabel(game)}, ${game.time}')),
               const SizedBox(width: 10),
               Expanded(child: _InfoTile(icon: Icons.timer_outlined, label: 'Duration', value: game.duration)),
             ],
@@ -1091,7 +1091,13 @@ class _EditGameSheetState extends State<_EditGameSheet> {
   late String _area;
   late TextEditingController _courtNameCtrl;
   late String _courtType;
+  /// The game's day when the sheet opened, and the one picked in it.
+  late final String _day = GameTime.dayLabel(widget.game);
   late String _when;
+  late final List<String> _days = [
+    if (!_whens.any((w) => w.toLowerCase() == _day.toLowerCase())) _day,
+    ..._whens,
+  ];
   late TimeOfDay _time;
   late int _duration;
   late int _spots;
@@ -1124,10 +1130,7 @@ class _EditGameSheetState extends State<_EditGameSheet> {
       (t) => parts.length > 1 && parts[1].toLowerCase() == t.toLowerCase(),
       orElse: () => g.weather.toLowerCase() == 'indoor' ? 'Indoor' : 'Outdoor',
     );
-    _when = _whens.firstWhere(
-      (w) => w.toLowerCase() == g.when.toLowerCase(),
-      orElse: () => 'Today',
-    );
+    _when = _days.firstWhere((w) => w.toLowerCase() == _day.toLowerCase());
     _time = _parseTime(g.time);
     _duration = int.tryParse(
             RegExp(r'\d+').firstMatch(g.duration)?.group(0) ?? '') ??
@@ -1204,12 +1207,12 @@ class _EditGameSheetState extends State<_EditGameSheet> {
       return;
     }
     final g = widget.game;
-    final sameDay = _when.toLowerCase() == g.when.toLowerCase();
+    final sameDay = _when.toLowerCase() == _day.toLowerCase();
     final sameTime = _formatTime(_time) == g.time;
     final startsAt = g.startsAt != null && sameDay
         ? (sameTime ? g.startsAt! : GameTime.sameDayAt(g.startsAt!, _time.hour, _time.minute))
         : GameTime.startOf(
-            _when, _time.hour, _time.minute, DateTime.now())!;
+            _when, _time.hour, _time.minute, DateTime.now()) ?? 0;
     if (!(sameDay && sameTime) &&
         startsAt <= DateTime.now().millisecondsSinceEpoch) {
       showMessage('Hold up 👋', 'That time has already passed.',
@@ -1232,7 +1235,9 @@ class _EditGameSheetState extends State<_EditGameSheet> {
       area: _area,
       court: '$courtName · $_courtType',
       weather: _courtType == 'Indoor' ? 'Indoor' : '—',
-      when: _when,
+      // The server tells everyone in the game when this text changes, so it
+      // only does if the game really moves.
+      when: startsAt == g.startsAt ? g.when : _when,
       time: _formatTime(_time),
       duration: '$_duration min',
       spots: total - joined,
@@ -1361,8 +1366,8 @@ class _EditGameSheetState extends State<_EditGameSheet> {
                     _label('Day'),
                     const SizedBox(height: 8),
                     _Pills<String>(
-                      values: _whens,
-                      labels: _whens,
+                      values: _days,
+                      labels: _days,
                       selected: _when,
                       onTap: (v) => setState(() => _when = v),
                     ),
