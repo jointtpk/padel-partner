@@ -3,6 +3,6 @@
 window.PADEL_PARTNER = {
   stores: {
     apple: { name: 'the App Store', live: false, url: 'https://apps.apple.com/app/id6850622308' },
-    google: { name: 'Google Play', live: false, url: 'https://play.google.com/store/apps/details?id=pk.jointt.padelpartner' },
+    google: { name: 'Google Play', live: true, url: 'https://play.google.com/store/apps/details?id=pk.jointt.padelpartner' },
   },
 };
