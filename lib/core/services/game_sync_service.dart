@@ -29,7 +29,7 @@ import 'identity_service.dart';
 ///     - userId: <requester's IdentityService uid>
 ///     - playerSnapshot: <Player.toMap() captured at request time>
 ///     - note: optional message
-///     - status: 'pending' | 'approved' | 'declined'
+///     - status: 'invited' | 'pending' | 'approved' | 'declined'
 ///     - createdAt: server timestamp
 class GameSyncService {
   GameSyncService._();
@@ -258,6 +258,30 @@ class GameSyncService {
     return result['status'] == 'approved';
   }
 
+  /// Invites a friend to a game the signed-in player hosts, on place [slot] of
+  /// the court. Throws [BackendException] if refused.
+  Future<void> inviteToGame(String gameId, String friendUid, int slot) =>
+      BackendService.instance.call('inviteToGame',
+          {'gameId': gameId, 'friendUid': friendUid, 'slot': slot});
+
+  /// Says no to an invite, or, with [friendUid], takes back one I sent.
+  /// Throws [BackendException] if refused.
+  Future<void> endInvite(String gameId, {String? friendUid}) =>
+      BackendService.instance.call('endInvite',
+          {'gameId': gameId, if (friendUid != null) 'friendUid': friendUid});
+
+  /// The friends I invited to [gameId], my own game, who haven't answered yet.
+  Stream<Set<String>> streamInvited(String gameId) => !_enabled
+      ? const Stream.empty()
+      : _firestore!
+          .collection('games')
+          .doc(gameId)
+          .collection('requests')
+          .where('status', isEqualTo: 'invited')
+          .snapshots()
+          .map((snap) => {for (final d in snap.docs) d.id})
+          .handleError((e) => debugPrint('GameSyncService.streamInvited error: $e'));
+
   /// Stream of pending requests for [gameId]. The host subscribes to this
   /// for each game they've hosted; emissions get merged into AppController's
   /// local requests map. Yields an empty stream if Firestore is unavailable.
@@ -284,7 +308,7 @@ class GameSyncService {
 
   /// Stream the status of *my* request for [gameId] (i.e. the doc keyed by
   /// this device's IdentityService uid). Emits the latest status string
-  /// ('pending' | 'approved' | 'declined') or null if the doc doesn't exist.
+  /// ('invited' | 'pending' | 'approved' | 'declined') or null if the doc doesn't exist.
   /// The joiner's app subscribes for each pending booking so it can react
   /// when the host approves/declines from another device.
   Stream<String?> streamMyRequestStatus(String gameId) async* {

@@ -125,6 +125,17 @@ describe('join requests', () => {
     assert.deepEqual(await kinds('host'), ['playerJoined']);
     assert.deepEqual(await listOf('ali'), []);
   });
+  test('invites tell the player, and then the host what they answered', async () => {
+    await change(undefined, 'invited');
+    const [a] = await listOf('ali');
+    assert.deepEqual([a.kind, a.title, a.body, a.fromUid, a.gameId],
+      ['gameInvite', 'Name host invited you to play', 'Padel Up, Thu, 24 Dec, 7:00 PM', 'host', 'g']);
+    await change('invited', 'approved', 'e2');
+    await change('invited', 'declined', 'e3');
+    await change('invited', undefined, 'e4');
+    assert.deepEqual(await kinds('host'), ['inviteDeclined', 'playerJoined']);
+    assert.equal((await listOf('ali')).length, 1);
+  });
   test('add one alert when the same event arrives twice, and none when nothing changed', async () => {
     await change(undefined, 'pending');
     await change(undefined, 'pending');

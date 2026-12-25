@@ -236,6 +236,14 @@ describe('attacks are rejected', () => {
     await assertFails(updateDoc(ref, { status: 'approved' }));
     await assertFails(deleteDoc(ref));
   });
+  test('the host sees who is invited, but cannot answer for them', async () => {
+    await env.withSecurityRulesDisabled((c) => setDoc(
+      doc(c.firestore(), `games/g_1/requests/${OTHER}`), { userId: OTHER, status: 'invited', slot: 2 }));
+    const ref = doc(host, `games/g_1/requests/${OTHER}`);
+    await assertSucceeds(getDoc(ref));
+    await assertFails(updateDoc(ref, { status: 'approved' }));
+    await assertFails(updateDoc(ref, { status: 'pending' }));
+  });
   test('reading or deciding requests for a game I do not host', async () => {
     await assertFails(getDocs(collection(joiner, 'games/g_1/requests')));
     await assertFails(getDoc(doc(joiner, `games/g_1/requests/${OTHER}`)));

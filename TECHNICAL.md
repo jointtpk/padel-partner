@@ -235,6 +235,8 @@ return kRemotePlayers[uid]                  (populated by listeners)
 
 If the host turned it on, `requestToJoin` on the server adds the player to `playerIds`, `playerSnapshots` and `spots` itself and answers `{status: 'approved'}`. The host's phone picks them up in `syncHostedLineUps`. Because players can join without that phone, `updateGame` never sends who is in, and `approveRequest` adds one player instead of replacing the list.
 
+The host can also invite a friend from an open place on the court. `inviteToGame` saves a request with status `invited` and the place (`slot`); the friend accepts with the same `requestToJoin`, which then lets them in at once and saves everyone's place, and `endInvite` declines it or takes it back.
+
 ### Host approves
 
 ```

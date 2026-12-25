@@ -52,6 +52,7 @@ void main() {
       FriendEntry(userId: 'p1', status: 'pending_in'),
       FriendEntry(userId: 'p2', status: 'pending_out'),
     ]);
+    store.invitedFriends['mine'] = {'p0'};
     store.requests['mine'] = const [
       JoinRequest(userId: 'p0', when: '25 minutes ago', note: 'I can bring extra rackets and balls.'),
     ];
@@ -107,6 +108,7 @@ void main() {
   fits(Routes.detail, name: 'game', arguments: () => _game('g2'));
   fits(Routes.detail, name: 'own game', arguments: () => _game('mine', mine: true));
   fits(Routes.detail, name: 'editing a game', arguments: () => _game('mine', mine: true), tap: 'Edit');
+  fits(Routes.detail, name: 'inviting to a place', arguments: () => _game('mine', mine: true), tap: '+');
   fits(Routes.host);
   fits(Routes.requests);
   fits(Routes.join, arguments: () => _game('g1'));
