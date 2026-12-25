@@ -218,7 +218,8 @@ const changeOf = (event) => [event.data.before.data(), event.data.after.data()];
 const idOf = (event) => event.id.replaceAll('/', '_');
 
 export const onAlert = onDocumentCreated('users/{uid}/alerts/{id}', (event) =>
-  alerts.pushAlert(context(), event.params.uid, event.params.id, event.data.data()));
+  // Without data it was taking away an alert that wasn't there.
+  event.data?.data() && alerts.pushAlert(context(), event.params.uid, event.params.id, event.data.data()));
 
 export const onGameMessage = onDocumentCreated('games/{gameId}/messages/{id}', (event) =>
   alerts.gameMessage(context(), event.params.gameId, event.params.id, event.data.data()));
