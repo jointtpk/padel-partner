@@ -41,11 +41,12 @@ test('sends the code from our own mailbox to one address', async () => {
   assert.match(mail.raw, /Content-Type: text\/html/);
 });
 
-test('puts the code in every place the email shows it', () => {
+test('says the code and how long it works, with no links or pictures', () => {
   const { html, text } = codeEmail('player@example.com', '012345');
-  assert.ok(text.includes('code is 012345'));
-  assert.ok(html.includes('>012345<') && html.includes('code.html#012345'));
-  assert.ok(!html.includes('{{'));
+  for (const body of [html, text]) {
+    assert.match(body, /Type 012345 in the app within 10 minutes/);
+    assert.doesNotMatch(body, /http|<a|<img/);
+  }
 });
 
 test('an address with a comma stays one address', async () => {
