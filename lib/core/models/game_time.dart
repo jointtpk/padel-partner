@@ -50,8 +50,49 @@ class GameTime {
   /// True if the game's start time has already passed.
   static bool hasStarted(Game game) {
     final now = DateTime.now();
-    final start = game.startsAt ?? _fromText(game, now);
+    final start = startOfGame(game, now);
     return start != null && start <= now.millisecondsSinceEpoch;
+  }
+
+  /// When [game] starts, in milliseconds. Null if that can't be worked out.
+  static int? startOfGame(Game game, DateTime now) =>
+      game.startsAt ?? _fromText(game, now);
+
+  /// True once the game has been played. Counts its length as the server does.
+  static bool isOver(Game game, DateTime now) {
+    final start = startOfGame(game, now);
+    if (start == null) return false;
+    final digits = RegExp(r'^\s*(\d+)').firstMatch(game.duration)?.group(1);
+    final minutes = (int.tryParse(digits ?? '') ?? 90).clamp(30, 240);
+    return start + minutes * 60000 <= now.millisecondsSinceEpoch;
+  }
+
+  /// The day [game] is on, as seen from [now]. The text the host picked goes
+  /// out of date: a game made for 'Tomorrow' is 'Today' a day later.
+  static String dayLabel(Game game, DateTime now) {
+    if (game.startsAt == null) return game.when;
+    DateTime day(DateTime t) {
+      final p = t.toUtc().add(_pakistan);
+      return DateTime.utc(p.year, p.month, p.day);
+    }
+
+    final on = day(DateTime.fromMillisecondsSinceEpoch(game.startsAt!));
+    final ahead = on.difference(day(now)).inDays;
+    if (ahead == -1) return 'Yesterday'; // still being played after midnight
+    if (ahead == 0) return 'Today';
+    if (ahead == 1) return 'Tomorrow';
+    if (ahead < 0 || ahead > 7) return game.when;
+    final name = _weekdays[on.weekday - 1];
+    return name[0].toUpperCase() + name.substring(1);
+  }
+
+  /// Orders games by start, earliest first. Unknown starts go last.
+  static int compareStarts(Game a, Game b, DateTime now) {
+    final x = startOfGame(a, now), y = startOfGame(b, now);
+    if (x == y) return a.id.compareTo(b.id);
+    if (x == null) return 1;
+    if (y == null) return -1;
+    return x.compareTo(y);
   }
 
   /// For games made by older app versions, which only have the text.

@@ -32,4 +32,32 @@ void main() {
     expect(old.toMap().containsKey('startsAt'), isFalse);
     expect(Game.fromMap({'id': 'g_1', 'startsAt': 5}).toMap()['startsAt'], 5);
   });
+
+  Game game(String id, String when, {int? startsAt, String duration = '90 min'}) =>
+      Game.fromMap({'id': id, 'when': when, 'time': '8:00 PM', 'startsAt': startsAt, 'duration': duration});
+
+  test('games are ordered by start, with unknown ones last', () {
+    final games = [
+      game('unknown', 'Someday'),
+      game('saturday', 'Saturday', startsAt: GameTime.startOf('Saturday', 20, 0, now)),
+      game('old app', 'Tomorrow'),
+      game('today', 'Tomorrow', startsAt: GameTime.startOf('Today', 23, 0, now)),
+    ]..sort((a, b) => GameTime.compareStarts(a, b, now));
+    expect(games.map((g) => g.id), ['today', 'old app', 'saturday', 'unknown']);
+  });
+
+  test('a game is over once its length has passed', () {
+    final start = now.millisecondsSinceEpoch;
+    final g = game('g', 'Today', startsAt: start, duration: '60 min');
+    expect(GameTime.isOver(g, now.add(const Duration(minutes: 59))), isFalse);
+    expect(GameTime.isOver(g, now.add(const Duration(minutes: 60))), isTrue);
+    expect(GameTime.isOver(game('g', 'Someday'), now), isFalse);
+  });
+
+  test('the day shown follows the calendar', () {
+    final g = game('g', 'Tomorrow', startsAt: GameTime.startOf('Saturday', 0, 30, now));
+    String on(int daysLater) => GameTime.dayLabel(g, now.add(Duration(days: daysLater)));
+    expect([on(0), on(2), on(3), on(4)], ['Saturday', 'Tomorrow', 'Today', 'Yesterday']);
+    expect(GameTime.dayLabel(game('g', 'Tomorrow'), now), 'Tomorrow');
+  });
 }
