@@ -71,18 +71,20 @@ class _ProfileScreenState extends State<ProfileScreen>
                 children: [
                   _TabBar(tab: _tab),
                   Expanded(
-                    child: TabBarView(
-                      controller: _tab,
-                      children: [
-                        _StatsTab(player: player),
-                        _HistoryTab(player: player, store: store),
-                        _PartnersTab(player: player, store: store),
-                      ],
+                    // Padding so the floating nav doesn't cover the last
+                    // row in the tab content.
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 96),
+                      child: TabBarView(
+                        controller: _tab,
+                        children: [
+                          _StatsTab(player: player),
+                          _HistoryTab(player: player, store: store),
+                          _PartnersTab(player: player, store: store),
+                        ],
+                      ),
                     ),
                   ),
-                  // Padding so the floating nav doesn't cover the last
-                  // row in the tab content.
-                  const SizedBox(height: 96),
                 ],
               ),
             );
@@ -189,7 +191,15 @@ class _ProfileHeaderSliver extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(player.name, style: AppFonts.display(26, color: Colors.white, letterSpacing: -0.5)),
+                Flexible(
+                  child: Text(
+                    player.name,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppFonts.display(26, color: Colors.white, letterSpacing: -0.5),
+                  ),
+                ),
                 if (player.isPro) ...[
                   const SizedBox(width: 8),
                   const VerifiedTick(size: 20),
@@ -197,17 +207,10 @@ class _ProfileHeaderSliver extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 4),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(player.handle, style: AppFonts.body(13, color: Colors.white.withOpacity(0.55))),
-                Container(
-                  width: 3, height: 3,
-                  margin: const EdgeInsets.symmetric(horizontal: 8),
-                  decoration: const BoxDecoration(color: Colors.white38, shape: BoxShape.circle),
-                ),
-                Text(player.city, style: AppFonts.body(13, color: Colors.white.withOpacity(0.55))),
-              ],
+            Text(
+              '${player.handle}  ·  ${player.city}',
+              textAlign: TextAlign.center,
+              style: AppFonts.body(13, color: Colors.white.withOpacity(0.55)),
             ),
 
             const SizedBox(height: 10),
@@ -405,7 +408,7 @@ class _SettingsMenu extends StatelessWidget {
                   showBlockedUsers((uid) => playerById(uid)?.name ?? 'Player');
                 },
               ),
-              Row(
+              Wrap(
                 children: [
                   TextButton(
                       onPressed: LegalLinks.openPrivacy, child: const Text('Privacy policy')),
@@ -587,10 +590,10 @@ class _FriendPill extends StatelessWidget {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
-          color: AppColors.success.withOpacity(0.15),
+          color: AppColors.success,
           borderRadius: BorderRadius.circular(kBorderRadiusPill),
         ),
-        child: Text('Friends', style: AppFonts.body(12, color: AppColors.success, weight: FontWeight.w600)),
+        child: Text('Friends', style: AppFonts.body(12, color: Colors.white, weight: FontWeight.w600)),
       );
     }
     if (status == 'pending_out') {
@@ -882,8 +885,8 @@ class _EmptyTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 44),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 44, vertical: 12),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

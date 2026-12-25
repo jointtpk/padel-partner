@@ -347,14 +347,16 @@ class _CardContent extends StatelessWidget {
                       Text(gamesPlayed(player!.games),
                           style: AppFonts.body(11, color: AppColors.ink.withOpacity(0.6))),
                     const SizedBox(height: 2),
-                    Row(
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        if (player != null) ...[
-                          LevelBadge(levelKey: player!.tier),
-                          const SizedBox(width: 6),
-                        ],
+                        if (player != null) LevelBadge(levelKey: player!.tier),
                         Text(
                           player?.handle ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: AppFonts.body(11, color: AppColors.ink.withOpacity(0.45)),
                         ),
                       ],
