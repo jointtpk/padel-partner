@@ -55,6 +55,7 @@ lib/
 │       ├── ball_widget.dart         Tennis-ball decoration
 │       ├── chip_widget.dart         Variant pills + LevelBadge
 │       ├── court_diagram.dart       2v2 court with slot avatars (1–4 slots)
+│       ├── emoji_panel.dart         Emoji picker, in place of the keyboard in chats
 │       ├── floating_nav.dart        Bottom nav (Home/Browse/Host/Chat/Me)
 │       ├── game_card.dart           Open-court list card
 │       ├── pp_button.dart           Primary button

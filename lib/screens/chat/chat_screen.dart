@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -7,6 +8,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
 import '../../core/models/tournament.dart';
 import '../../core/services/plan_service.dart';
+import '../../core/widgets/emoji_panel.dart';
 import '../../core/widgets/plan_limit_sheet.dart';
 import '../../core/widgets/safety_menu.dart';
 import '../../app/controllers/app_controller.dart';
@@ -19,6 +21,9 @@ import '../../core/navigation.dart';
 //   'userId'  → String (when type == 'friend')
 //   'tournamentId' → String (when type == 'tournament')
 //   'title'   → String (display name)
+
+/// firestore.rules rejects a longer message.
+const _maxLength = 4000;
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key});
@@ -39,6 +44,9 @@ class _ChatScreenState extends State<ChatScreen> {
   final _scrollCtrl = ScrollController();
   final _inputFocus = FocusNode();
 
+  /// Whether the emojis are open, which take the place of the keyboard.
+  bool _emojisOpen = false;
+
   @override
   void initState() {
     super.initState();
@@ -48,6 +56,9 @@ class _ChatScreenState extends State<ChatScreen> {
     _id    = (_args['gameId'] ?? _args['userId'] ?? _args['tournamentId'] ?? '') as String;
     _title = _args['title'] as String? ?? '';
     _store.openChat = _id;
+    _inputFocus.addListener(() {
+      if (_inputFocus.hasFocus) _closeEmojis();
+    });
     // Subscribe to Firestore for this thread so messages from other
     // devices arrive live. Idempotent — safe to call repeatedly.
     _store.ensureChatSubscribed(
@@ -73,6 +84,20 @@ class _ChatScreenState extends State<ChatScreen> {
     super.dispose();
   }
 
+  void _closeEmojis() {
+    if (_emojisOpen) setState(() => _emojisOpen = false);
+  }
+
+  void _toggleEmojis() {
+    if (_emojisOpen) {
+      _inputFocus.requestFocus(); // which closes them
+      return;
+    }
+    _inputFocus.unfocus();
+    setState(() => _emojisOpen = true);
+    _scrollToEnd();
+  }
+
   void _send() {
     final text = _inputCtrl.text.trim();
     if (text.isEmpty) return;
@@ -92,7 +117,11 @@ class _ChatScreenState extends State<ChatScreen> {
         _store.sendGameMessage(_id, text);
     }
     _inputCtrl.clear();
-    // Scroll to bottom after frame
+    _scrollToEnd();
+  }
+
+  void _scrollToEnd() {
+    // After the frame, because the list is about to change.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollCtrl.hasClients) {
         _scrollCtrl.animateTo(
@@ -107,18 +136,44 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.of(context).padding.bottom;
-    final input = _InputBar(ctrl: _inputCtrl, focus: _inputFocus, onSend: _send, bottom: bottom);
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: Column(
-        children: [
-          _ChatHeader(title: _title, type: _type, id: _id, store: _store),
-          Expanded(child: _MessageList(store: _store, type: _type, id: _id, scrollCtrl: _scrollCtrl)),
-          if (_type == 'game') input else
-            Obx(() => _store.friendsLoaded.value && !_store.isFriend(_id)
-                ? _NotFriends(name: _title, bottom: bottom)
-                : input),
-        ],
+    final input = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _InputBar(
+          ctrl: _inputCtrl,
+          focus: _inputFocus,
+          onSend: _send,
+          emojisOpen: _emojisOpen,
+          onToggleEmojis: _toggleEmojis,
+          bottom: _emojisOpen ? 0 : bottom,
+        ),
+        if (_emojisOpen)
+          EmojiPanel(
+            ctrl: _inputCtrl,
+            maxLength: _maxLength,
+            keyboardHeight: MediaQuery.of(context).viewInsets.bottom,
+          ),
+      ],
+    );
+    return PopScope(
+      // Android's back button closes the emojis first. An iPhone has only the
+      // swipe, which should always leave the chat.
+      canPop: !_emojisOpen || defaultTargetPlatform == TargetPlatform.iOS,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _closeEmojis();
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.paper,
+        body: Column(
+          children: [
+            _ChatHeader(title: _title, type: _type, id: _id, store: _store),
+            Expanded(child: _MessageList(store: _store, type: _type, id: _id, scrollCtrl: _scrollCtrl)),
+            if (_type != 'friend') input else
+              Obx(() => _store.friendsLoaded.value && !_store.isFriend(_id)
+                  ? _NotFriends(name: _title, bottom: bottom)
+                  : input),
+          ],
+        ),
       ),
     );
   }
@@ -260,6 +315,14 @@ _Sender? _senderOf(String uid, Tournament? tournament) {
   return p == null ? null : (name: p.name, initials: p.initials, color: p.avatarColor);
 }
 
+final _emoji = RegExp(r'\p{Emoji_Presentation}|\uFE0F|[\u{1F1E6}-\u{1F1FF}]|\u20e3', unicode: true);
+
+/// One to three emojis and nothing else, which are shown large.
+bool _isFewEmojis(String text) {
+  final all = text.characters.where((c) => c.trim().isNotEmpty);
+  return all.isNotEmpty && all.length <= 3 && all.every(_emoji.hasMatch);
+}
+
 class _MessageBubble extends StatelessWidget {
   const _MessageBubble({
     required this.from,
@@ -346,7 +409,7 @@ class _MessageBubble extends StatelessWidget {
                   ),
                   child: Text(
                     text,
-                    style: AppFonts.body(14, color: isMe ? Colors.white : AppColors.ink, height: 1.35),
+                    style: AppFonts.body(_isFewEmojis(text) ? 30 : 14, color: isMe ? Colors.white : AppColors.ink, height: 1.35),
                   ),
                 )),
                 Padding(
@@ -373,7 +436,8 @@ class _EmptyChat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
+      // Scrolls when the keyboard leaves too little room.
+      child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 44),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -429,10 +493,19 @@ class _NotFriends extends StatelessWidget {
 // ─── Input bar ────────────────────────────────────────────────────────────────
 
 class _InputBar extends StatefulWidget {
-  const _InputBar({required this.ctrl, required this.focus, required this.onSend, required this.bottom});
+  const _InputBar({
+    required this.ctrl,
+    required this.focus,
+    required this.onSend,
+    required this.emojisOpen,
+    required this.onToggleEmojis,
+    required this.bottom,
+  });
   final TextEditingController ctrl;
   final FocusNode focus;
   final VoidCallback onSend;
+  final bool emojisOpen;
+  final VoidCallback onToggleEmojis;
   final double bottom;
 
   @override
@@ -469,23 +542,40 @@ class _InputBarState extends State<_InputBar> {
                 color: AppColors.mist,
                 borderRadius: BorderRadius.circular(22),
               ),
-              child: TextField(
-                controller: widget.ctrl,
-                focusNode: widget.focus,
-                maxLines: null,
-                // firestore.rules rejects anything longer.
-                inputFormatters: [LengthLimitingTextInputFormatter(4000)],
-                textCapitalization: TextCapitalization.sentences,
-                style: AppFonts.body(14, color: AppColors.ink),
-                cursorColor: AppColors.blue800,
-                decoration: InputDecoration(
-                  hintText: 'Message…',
-                  hintStyle: AppFonts.body(14, color: AppColors.ink.withOpacity(0.35)),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-                  border: InputBorder.none,
-                  isDense: true,
-                ),
-                onSubmitted: (_) => widget.onSend(),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  IconButton(
+                    onPressed: widget.onToggleEmojis,
+                    tooltip: widget.emojisOpen ? 'Keyboard' : 'Emojis',
+                    constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+                    padding: EdgeInsets.zero,
+                    icon: Icon(
+                      widget.emojisOpen ? Icons.keyboard_outlined : Icons.emoji_emotions_outlined,
+                      color: AppColors.ink.withOpacity(0.60),
+                      size: 24,
+                    ),
+                  ),
+                  Expanded(
+                    child: TextField(
+                      controller: widget.ctrl,
+                      focusNode: widget.focus,
+                      maxLines: null,
+                      inputFormatters: [LengthLimitingTextInputFormatter(_maxLength)],
+                      textCapitalization: TextCapitalization.sentences,
+                      style: AppFonts.body(14, color: AppColors.ink),
+                      cursorColor: AppColors.blue800,
+                      decoration: InputDecoration(
+                        hintText: 'Message…',
+                        hintStyle: AppFonts.body(14, color: AppColors.ink.withOpacity(0.35)),
+                        contentPadding: const EdgeInsets.fromLTRB(0, 11, 16, 13),
+                        border: InputBorder.none,
+                        isDense: true,
+                      ),
+                      onSubmitted: (_) => widget.onSend(),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
