@@ -101,7 +101,7 @@ To take down a reported photo: in the Firebase console, open Firestore, `photos`
 The order matters: the current app stops working once the new rules are published, and the new app needs the server.
 
 1. **Billing.** Turn on the pay-as-you-go (Blaze) plan for `padelpartner-74b7d` and set a budget alert.
-2. **Mailbox.** Sign-in codes come from `codes@jointt.pk`, a Titan mailbox at Hostinger, over `smtp.titan.email`. The domain needs Titan's SPF and DKIM records and a DMARC record. The free plan allows 50 emails an hour and 300 a day; past that, people see "Couldn't send the code" until it frees up. The email itself is `src/verification-code.html`; it uses `website/img/email-hero.jpg` and `website/code.html`, so publish the website first when those change.
+2. **Mailbox.** Sign-in codes come from `codes@jointt.pk`, a Titan mailbox at Hostinger, over `smtp.titan.email`. The domain needs Titan's SPF and DKIM records and a DMARC record. The free plan allows 50 emails an hour and 300 a day; past that, people see "Couldn't send the code" until it frees up. The email itself is in `src/email.js`. It is one plain sentence on purpose, because Gmail put longer versions in spam.
 3. **Secrets.** Each command asks for the value. Never put them in this repository, which is public.
    - `CODE_SECRET`: a long random text
    - `CODES_MAIL_PASSWORD`: the password of the `codes@jointt.pk` mailbox. After changing it, set it here and redeploy `requestSignInCode`

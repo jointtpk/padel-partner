@@ -9,8 +9,8 @@ A plain HTML, CSS and JavaScript site. There is nothing to install or build: ope
 | `delete-account.html` | Account deletion page (Google Play asks for this link) |
 | `support.html` | Help and contact |
 | `g.html` | Shared game links (`/g/<id>`): shows the game and opens it in the app. Details come from the server's `gameInvite`. Also opens tournament links (`/t/<id>`) |
-| `code.html` | Where the email's "Copy code" button leads. The code comes after the `#`, so it never reaches the server |
-| `img/email-hero.jpg` | Picture in the verification email (`functions/src/verification-code.html`). Emails already sent load it from here |
+| `code.html` | Where the "Copy code" button in older sign-in emails leads. New ones have no button. The code comes after the `#`, so it never reaches the server |
+| `img/email-hero.jpg` | Picture in older sign-in emails, which load it from here. New ones have no picture |
 | `.well-known/` | Lets iPhone and Android open those links straight in the app. Holds the Apple team ID and all of Google Play's app signing fingerprints |
 | `js/config.js` | **App Store and Google Play links. Set `live` to true for each store at launch.** |
 | `js/scene.js` | The 3D court, rackets and ball. `p` (0 to 1) is the scroll position |
