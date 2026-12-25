@@ -10,7 +10,7 @@ Find a padel game near you, or host one and let other players request to join. P
 - **Request to join** — send a request; the host approves or declines
 - **Manage requests** — host sees pending requests with each player's profile, level, and stats
 - **Court line-up** — host assigns approved players to specific 2v2 court positions
-- **Game chat** — team thread per game, synced live across devices
+- **Group chats** — one for each game and each tournament, synced live across devices
 - **Friends** — send and accept friend requests, manage your list, DM friends
 - **Profile** — stats, level progression, history, partners
 - **Tournaments** — create one (free until Pro is on sale) with open or invite-only registration; the app makes the draw and schedule, and everyone follows the scores live

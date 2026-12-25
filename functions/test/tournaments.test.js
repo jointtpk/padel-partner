@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, test } from 'node:test';
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { getFirestore } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { deleteAccount } from '../src/account.js';
 import { tournament } from '../src/tournaments.js';
 
@@ -271,6 +271,34 @@ test('deleting an account clears it from lists of removed players', async () => 
   }
   await deleteAccount(ctx, 'p1');
   assert.deepEqual((await read('tournaments/cup/private/organiser')).removedUids, ['p2']);
+});
+
+test('the chat is for the organiser and whoever is in a team', async () => {
+  const chat = async () => (await read()).playerUids;
+  await create();
+  assert.deepEqual(await chat(), []);
+  for (const p of ['p1', 'p2', 'p3']) await player(p);
+  await friends('p1', 'p2');
+  await act('p1', 'enter', { partnerUid: 'p2' });
+  await act('p3', 'enter', { partnerName: 'Z' });
+  await addTeams(1);
+  assert.deepEqual(await chat(), ['p1', 'p2', 'p3']);
+  await act('boss', 'removeTeam', { teamId: (await read()).teams[1].id });
+  assert.deepEqual(await chat(), ['p1', 'p2']);
+  await assert.rejects(act('p3', 'openChat'), status('permission-denied'));
+
+  // A tournament from before there were chats.
+  await db.doc('tournaments/cup').update({ playerUids: FieldValue.delete() });
+  await act('p1', 'openChat');
+  assert.deepEqual(await chat(), ['p1', 'p2']);
+
+  await db.doc('tournaments/cup/messages/m1').set({ fromUid: 'p1', text: 'hi' });
+  await db.doc('tournaments/cup/messages/m2').set({ fromUid: 'p2', text: 'hi' });
+  await deleteAccount(ctx, 'p1');
+  assert.deepEqual(await chat(), ['p2']);
+  assert.deepEqual((await db.collection('tournaments/cup/messages').get()).docs.map((d) => d.id), ['m2']);
+  await deleteAccount(ctx, 'boss');
+  assert.equal((await db.collection('tournaments/cup/messages').get()).size, 0);
 });
 
 test('unknown actions are refused', async () => {

@@ -1212,7 +1212,7 @@ class _EditGameSheetState extends State<_EditGameSheet> {
     final startsAt = g.startsAt != null && sameDay
         ? (sameTime ? g.startsAt! : GameTime.sameDayAt(g.startsAt!, _time.hour, _time.minute))
         : GameTime.startOf(
-            _when, _time.hour, _time.minute, DateTime.now())!;
+            _when, _time.hour, _time.minute, DateTime.now()) ?? 0;
     if (!(sameDay && sameTime) &&
         startsAt <= DateTime.now().millisecondsSinceEpoch) {
       showMessage('Hold up 👋', 'That time has already passed.',

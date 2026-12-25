@@ -227,6 +227,15 @@ service cloud.firestore {
           && validScoring(resource.data, request.resource.data);
       }
 
+      match /messages/{messageId} {
+        function isPlaying() {
+          return signedIn() && (tournament().organiserUid == request.auth.uid
+            || request.auth.uid in tournament().get('playerUids', []));
+        }
+        allow read: if isPlaying();
+        allow create: if isPlaying() && validMessage();
+      }
+
       // The invite code.
       match /private/organiser {
         allow get: if isMe(tournament().organiserUid);
