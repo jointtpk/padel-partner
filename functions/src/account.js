@@ -28,7 +28,6 @@ export async function deleteAccount({ db, auth }, uid) {
   })));
 
   await forgetPlayer({ db }, uid);
-  await removeAll(db.collectionGroup('requests').where('userId', '==', uid));
   await removeAll(db.collectionGroup('messages').where('fromUid', '==', uid));
   await removeAll(db.collectionGroup('friends').where('otherUid', '==', uid));
   await removeAll(db.collection('devices').where('uid', '==', uid));
@@ -42,6 +41,9 @@ export async function deleteAccount({ db, auth }, uid) {
   await db.recursiveDelete(db.doc(`users/${uid}`));
   await db.doc(`directory/${uid}`).delete();
   await removeAll(db.collectionGroup('alerts').where('fromUid', '==', uid));
+  // After the profile, because removing a waiting request reads as a cancelled
+  // game, which this player would be told about.
+  await removeAll(db.collectionGroup('requests').where('userId', '==', uid));
   await db.doc(`entitlements/${uid}`).delete();
   await db.doc(`stats/${uid}`).delete();
 
