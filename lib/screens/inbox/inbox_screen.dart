@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import '../../core/widgets/ball_widget.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
+import '../../core/models/booking.dart';
 import '../../core/models/tournament.dart';
 import '../../core/open_alert.dart';
 import '../../core/services/tournament_service.dart';
@@ -107,6 +108,33 @@ class _Header extends StatelessWidget {
   }
 }
 
+// ─── Lists ────────────────────────────────────────────────────────────────────
+
+/// When the last message in [chat] was sent, to put the newest chat first.
+int _newest(List<ChatMessage>? chat) {
+  final last = chat?.lastOrNull;
+  if (last == null) return -1;
+  // One still being sent has no time yet, and is newer than any other.
+  return last.sentAt == 0 ? 9007199254740991 : last.sentAt;
+}
+
+class _ChatList extends StatelessWidget {
+  const _ChatList({required this.count, required this.row});
+  final int count;
+  final Widget Function(int i) row;
+
+  @override
+  Widget build(BuildContext context) => ListView.separated(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
+        separatorBuilder: (_, __) =>
+            const Divider(height: 1, color: AppColors.line, indent: 72),
+        itemCount: count,
+        // Rows are built after the tab's own Obx has finished, so each needs
+        // one to update, for example when its chat has been read.
+        itemBuilder: (_, i) => Obx(() => row(i)),
+      );
+}
+
 // ─── Game chats tab ───────────────────────────────────────────────────────────
 
 class _GameChatsTab extends StatelessWidget {
@@ -122,9 +150,18 @@ class _GameChatsTab extends StatelessWidget {
           .map((b) => b.gameId)
           .toList();
 
-      // Also include any game with existing chat messages
-      final chatGameIds = store.gameChats.keys.toList();
-      final allIds = {...myGameIds, ...chatGameIds}.toList();
+      // Also include any game with existing chat messages. A cancelled game
+      // has neither details nor messages, so there is nothing to show.
+      final allIds = {...myGameIds, ...store.gameChats.keys}
+          .where((id) =>
+              store.gameById(id) != null ||
+              (store.gameChats[id]?.isNotEmpty ?? false))
+          .toList()
+        ..sort((a, b) {
+          final order =
+              _newest(store.gameChats[b]).compareTo(_newest(store.gameChats[a]));
+          return order != 0 ? order : b.compareTo(a);
+        });
 
       if (allIds.isEmpty) {
         return _EmptyTab(
@@ -134,24 +171,21 @@ class _GameChatsTab extends StatelessWidget {
         );
       }
 
-      return ListView.separated(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
-        separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.line, indent: 72),
-        itemCount: allIds.length,
-        itemBuilder: (_, i) {
+      return _ChatList(
+        count: allIds.length,
+        row: (i) {
           final gameId = allIds[i];
-          final game = kGames.firstWhereOrNull((g) => g.id == gameId) ??
-              store.hostedGames.firstWhereOrNull((g) => g.id == gameId);
+          final game = store.gameById(gameId);
           final messages = store.gameChats[gameId] ?? [];
           final last = messages.isNotEmpty ? messages.last : null;
 
           return _GroupChatRow(
             title: game?.club ?? 'Game chat',
-            subtitle: game != null ? '${game.area} · ${GameTime.dayLabel(game)}' : gameId,
+            subtitle: game == null ? null : '${game.area} · ${GameTime.dayLabel(game)}',
             lastMessage: last?.text,
             lastTime: last?.t,
             unread: store.unreadInGame(gameId),
-            role: store.bookings.any((b) => b.gameId == gameId && b.status == 'hosting') ? 'HOST' : null,
+            role: store.hostedGames.any((g) => g.id == gameId) ? 'HOST' : null,
             onTap: () => openGameChat(gameId, game?.club ?? 'Game chat'),
           );
         },
@@ -169,7 +203,7 @@ class _TournamentChatsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Obx(() {
         int newest(Tournament t) =>
-            store.tournamentChats[t.id]?.lastOrNull?.sentAt ?? 0;
+            _newest(store.tournamentChats[t.id]);
         // The latest message first, then the tournaments without any.
         final all = store.tournaments.toList()
           ..sort((a, b) => newest(a) == newest(b)
@@ -182,11 +216,9 @@ class _TournamentChatsTab extends StatelessWidget {
             sub: 'Enter or organise a tournament to chat with everyone in it.',
           );
         }
-        return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
-          separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.line, indent: 72),
-          itemCount: all.length,
-          itemBuilder: (_, i) {
+        return _ChatList(
+          count: all.length,
+          row: (i) {
             final t = all[i];
             final last = store.tournamentChats[t.id]?.lastOrNull;
             return _GroupChatRow(
@@ -215,7 +247,7 @@ class _GroupChatRow extends StatelessWidget {
   });
 
   final String title;
-  final String subtitle;
+  final String? subtitle;
   final String? lastMessage;
   final String? lastTime;
 
@@ -266,13 +298,15 @@ class _GroupChatRow extends StatelessWidget {
                         Text(lastTime!, style: AppFonts.mono(10, color: AppColors.ink.withOpacity(0.35))),
                     ],
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppFonts.mono(10, color: AppColors.ink.withOpacity(0.40), letterSpacing: 0.2),
-                  ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppFonts.mono(10, color: AppColors.ink.withOpacity(0.40), letterSpacing: 0.2),
+                    ),
+                  ],
                   if (lastMessage != null) ...[
                     const SizedBox(height: 3),
                     Text(
@@ -316,15 +350,9 @@ class _FriendChatsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      // Newest first. A message still being sent has no time yet.
-      int at(String uid) {
-        final last = store.friendChats[uid]?.lastOrNull;
-        if (last == null) return -1;
-        return last.sentAt == 0 ? DateTime.now().microsecondsSinceEpoch : last.sentAt;
-      }
-
       final chatFriendIds = store.friendChats.keys.toList()
-        ..sort((a, b) => at(b).compareTo(at(a)));
+        ..sort((a, b) => _newest(store.friendChats[b])
+            .compareTo(_newest(store.friendChats[a])));
 
       if (chatFriendIds.isEmpty) {
         return _EmptyTab(
@@ -334,11 +362,9 @@ class _FriendChatsTab extends StatelessWidget {
         );
       }
 
-      return ListView.separated(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
-        separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.line, indent: 72),
-        itemCount: chatFriendIds.length,
-        itemBuilder: (_, i) {
+      return _ChatList(
+        count: chatFriendIds.length,
+        row: (i) {
           final uid = chatFriendIds[i];
           final player = playerById(uid);
           final messages = store.friendChats[uid] ?? [];

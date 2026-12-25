@@ -58,10 +58,12 @@ class AppController extends GetxController {
   final courtPositions = <String, Map<String, int>>{}.obs;
 
   /// The newest version of [game], which may have changed since it was opened.
-  Game latestGame(Game game) =>
-      hostedGames.firstWhereOrNull((g) => g.id == game.id) ??
-      remoteGames.firstWhereOrNull((g) => g.id == game.id) ??
-      game;
+  Game latestGame(Game game) => gameById(game.id) ?? game;
+
+  /// A game I host or anyone published, or null if it's gone or hasn't loaded.
+  Game? gameById(String id) =>
+      hostedGames.firstWhereOrNull((g) => g.id == id) ??
+      remoteGames.firstWhereOrNull((g) => g.id == id);
 
   /// The player id on each place of [game]'s court, or null where it is open.
   List<String?> courtLineUp(Game game) => lineUpOf(
@@ -1058,10 +1060,7 @@ class AppController extends GetxController {
           msgs.where((m) => !SafetyService.instance.isBlocked(m.from)).toList();
       gameChats[gameId] = now;
       gameChats.refresh();
-      final club = [...hostedGames, ...remoteGames]
-              .firstWhereOrNull((g) => g.id == gameId)
-              ?.club ??
-          'Game chat';
+      final club = gameById(gameId)?.club ?? 'Game chat';
       showNewMessage(gameId, club, before, now,
           onTap: () => openGameChat(gameId, club),
           senderName: (uid) => playerById(uid)?.name);
