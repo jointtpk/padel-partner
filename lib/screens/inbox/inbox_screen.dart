@@ -3,6 +3,9 @@ import 'package:get/get.dart';
 import '../../core/widgets/ball_widget.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
+import '../../core/models/tournament.dart';
+import '../../core/open_alert.dart';
+import '../../core/services/tournament_service.dart';
 import '../../core/widgets/count_badge.dart';
 import '../../core/widgets/floating_nav.dart';
 import '../../app/controllers/app_controller.dart';
@@ -23,7 +26,7 @@ class _InboxScreenState extends State<InboxScreen> with SingleTickerProviderStat
   @override
   void initState() {
     super.initState();
-    _tab = TabController(length: 2, vsync: this);
+    _tab = TabController(length: 3, vsync: this);
     _tab.addListener(() => setState(() {}));
   }
 
@@ -48,6 +51,7 @@ class _InboxScreenState extends State<InboxScreen> with SingleTickerProviderStat
                   controller: _tab,
                   children: [
                     _GameChatsTab(store: store),
+                    _TournamentChatsTab(store: store),
                     _FriendChatsTab(store: store),
                   ],
                 ),
@@ -83,6 +87,7 @@ class _Header extends StatelessWidget {
           const SizedBox(height: 14),
           TabBar(
             controller: tab,
+            labelPadding: const EdgeInsets.symmetric(horizontal: 4),
             indicatorColor: AppColors.ball,
             indicatorWeight: 2.5,
             indicatorSize: TabBarIndicatorSize.label,
@@ -90,9 +95,9 @@ class _Header extends StatelessWidget {
             unselectedLabelColor: Colors.white.withOpacity(0.75),
             labelStyle: AppFonts.body(14, weight: FontWeight.w600),
             unselectedLabelStyle: AppFonts.body(14),
-            tabs: const [
-              Tab(text: 'Games'),
-              Tab(text: 'Friends'),
+            tabs: [
+              for (final name in const ['Games', 'Tournaments', 'Friends'])
+                Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text(name))),
             ],
           ),
         ],
@@ -139,14 +144,14 @@ class _GameChatsTab extends StatelessWidget {
           final messages = store.gameChats[gameId] ?? [];
           final last = messages.isNotEmpty ? messages.last : null;
 
-          return _GameChatRow(
-            gameId: gameId,
-            clubName: game?.club ?? 'Game chat',
+          return _GroupChatRow(
+            title: game?.club ?? 'Game chat',
             subtitle: game != null ? '${game.area} · ${game.when}' : gameId,
             lastMessage: last?.text,
             lastTime: last?.t,
             unread: store.unreadInGame(gameId),
-            isHosting: store.bookings.any((b) => b.gameId == gameId && b.status == 'hosting'),
+            role: store.bookings.any((b) => b.gameId == gameId && b.status == 'hosting') ? 'HOST' : null,
+            onTap: () => openGameChat(gameId, game?.club ?? 'Game chat'),
           );
         },
       );
@@ -154,32 +159,74 @@ class _GameChatsTab extends StatelessWidget {
   }
 }
 
-class _GameChatRow extends StatelessWidget {
-  const _GameChatRow({
-    required this.gameId,
-    required this.clubName,
+// ─── Tournament chats tab ─────────────────────────────────────────────────────
+
+class _TournamentChatsTab extends StatelessWidget {
+  const _TournamentChatsTab({required this.store});
+  final AppController store;
+
+  @override
+  Widget build(BuildContext context) => Obx(() {
+        int newest(Tournament t) =>
+            store.tournamentChats[t.id]?.lastOrNull?.sentAt ?? 0;
+        // The latest message first, then the tournaments without any.
+        final all = store.tournaments.toList()
+          ..sort((a, b) => newest(a) == newest(b)
+              ? b.details.startsOn.compareTo(a.details.startsOn)
+              : newest(b).compareTo(newest(a)));
+        if (all.isEmpty) {
+          return const _EmptyTab(
+            icon: '🏆',
+            title: 'No tournament chats yet',
+            sub: 'Enter or organise a tournament to chat with everyone in it.',
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
+          separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.line, indent: 72),
+          itemCount: all.length,
+          itemBuilder: (_, i) {
+            final t = all[i];
+            final last = store.tournamentChats[t.id]?.lastOrNull;
+            return _GroupChatRow(
+              title: t.details.name,
+              subtitle: '${t.details.club} · ${t.details.dates}',
+              lastMessage: last == null ? null : last.from == 'me' ? 'You: ${last.text}' : last.text,
+              lastTime: last?.t,
+              unread: store.unreadInTournament(t.id),
+              role: t.organiserUid == TournamentService.instance.myUid ? 'HOST' : null,
+              onTap: () => openTournamentChat(t.id, t.details.name),
+            );
+          },
+        );
+      });
+}
+
+class _GroupChatRow extends StatelessWidget {
+  const _GroupChatRow({
+    required this.title,
     required this.subtitle,
     required this.lastMessage,
     required this.lastTime,
-    required this.isHosting,
+    required this.role,
     required this.unread,
+    required this.onTap,
   });
 
-  final String gameId;
-  final String clubName;
+  final String title;
   final String subtitle;
   final String? lastMessage;
   final String? lastTime;
-  final bool isHosting;
+
+  /// Mine, if it is worth a label.
+  final String? role;
   final int unread;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () => Get.toNamed(
-        Routes.chat,
-        arguments: {'gameId': gameId, 'title': clubName, 'type': 'game'},
-      ),
+      onTap: onTap,
       child: Container(
         color: Colors.transparent,
         padding: const EdgeInsets.symmetric(vertical: 14),
@@ -207,7 +254,7 @@ class _GameChatRow extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          clubName,
+                          title,
                           style: AppFonts.body(14, color: AppColors.ink, weight: FontWeight.w700),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -221,6 +268,8 @@ class _GameChatRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: AppFonts.mono(10, color: AppColors.ink.withOpacity(0.40), letterSpacing: 0.2),
                   ),
                   if (lastMessage != null) ...[
@@ -239,7 +288,7 @@ class _GameChatRow extends StatelessWidget {
               const SizedBox(width: 8),
               CountBadge(unread),
             ],
-            if (isHosting) ...[
+            if (role != null) ...[
               const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
@@ -247,7 +296,7 @@ class _GameChatRow extends StatelessWidget {
                   color: AppColors.ball.withOpacity(0.20),
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: Text('HOST', style: AppFonts.mono(8, color: AppColors.ink, letterSpacing: 0.5)),
+                child: Text(role!, style: AppFonts.mono(8, color: AppColors.ink, letterSpacing: 0.5)),
               ),
             ],
           ],

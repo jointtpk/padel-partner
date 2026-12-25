@@ -12,6 +12,8 @@ import { fail, isId, planOf, publicSnapshot, rateLimit, text } from './shared.js
 //                                  writes each point straight to `points`, so
 //                                  scoring keeps working on a weak connection;
 //                                  firestore.rules allow that and nothing more
+// tournaments/{id}/messages/{id}   the chat of the organiser and `playerUids`. Their
+//                                  apps write it; see firestore.rules
 // tournaments/{id}/private/organiser   { code, removedUids }
 // tournamentCodes/{code}           { tournamentId }, server only
 // config/app                       { tournamentsNeedPro }, set by hand in the Firebase
@@ -132,6 +134,8 @@ function entrant(uid, profile, plan) {
 const guest = (name) => ({ uid: null, name: required(name, 60, "player's name") });
 const uidsOf = (team) => team.players.map((p) => p.uid).filter(Boolean);
 const playersOf = (t) => t.teams.flatMap(uidsOf);
+/** Rules can't look inside `teams`, so who may chat is kept beside it. */
+const withTeams = (teams) => ({ teams, playerUids: playersOf({ teams }) });
 const namesOf = (team) => team.players.map((p) => p.name).join(' and ');
 const about = (id, t, uid, kind, title, body) =>
   ({ kind, title, body: body ?? t.name, tournamentId: id, fromUid: uid });
@@ -192,7 +196,7 @@ async function save(ctx, uid, { id, details }) {
       organiserUid: uid,
       organiser: entrant(uid, profile.data(), plan),
       memberUids: [uid], // whose "My tournaments" shows it, and who may enter if invite-only
-      teams: [],
+      ...withTeams([]),
       standings: [],
       champion: null,
       createdAt: now,
@@ -253,7 +257,7 @@ async function enter(ctx, uid, { id, partnerUid = null, partnerName = null }) {
     if (!partnerUid) players.push(guest(partnerName));
     const entry = { id: teamId(), players };
     tx.update(doc, {
-      teams: [...t.teams, entry],
+      ...withTeams([...t.teams, entry]),
       memberUids: [...new Set([...t.memberUids, ...people])],
     });
     return [t, entry];
@@ -273,7 +277,7 @@ async function addTeam({ db }, uid, { id, names }) {
     const t = organisedBy(await tx.get(doc), uid);
     beforeDraw(t);
     roomFor(t);
-    tx.update(doc, { teams: [...t.teams, { id: teamId(), players }] });
+    tx.update(doc, withTeams([...t.teams, { id: teamId(), players }]));
   });
 }
 
@@ -289,7 +293,7 @@ async function removeTeam(ctx, uid, { id, teamId: gone }) {
     const own = uidsOf(team).includes(uid);
     if (!own && t.organiserUid !== uid) fail('permission-denied', 'Only the organiser can do that.');
     beforeDraw(t);
-    const change = { teams: t.teams.filter((x) => x.id !== gone) };
+    const change = withTeams(t.teams.filter((x) => x.id !== gone));
     if (!own) {
       const out = uidsOf(team).filter((x) => x !== t.organiserUid);
       change.memberUids = t.memberUids.filter((x) => !out.includes(x));
@@ -354,6 +358,18 @@ async function useCode({ db, now }, uid, { code }) {
     if (!t.memberUids.includes(uid)) tx.update(doc, { memberUids: withFollowers(t, [uid]) });
   });
   return { id: link.tournamentId };
+}
+
+/** Lets the players of a tournament from before there were chats into its chat. */
+async function openChat({ db }, uid, { id }) {
+  const { doc } = refs(db, id);
+  await db.runTransaction(async (tx) => {
+    const t = existing(await tx.get(doc));
+    if (t.organiserUid !== uid && !playersOf(t).includes(uid)) {
+      fail('permission-denied', 'The chat is for the organiser and the players.');
+    }
+    if (!t.playerUids) tx.update(doc, withTeams(t.teams));
+  });
 }
 
 /** Closes registration, makes a random draw and schedules every match. */
@@ -516,6 +532,7 @@ const reopenMatch = (ctx, uid, data) => changeMatch(ctx, uid, data, (t, m) => {
 
 const ACTIONS = {
   save, cancel, enter, addTeam, removeTeam, invite, useCode, makeDraw, undoDraw, finishMatch, reopenMatch,
+  openChat,
 };
 
 /** One function for all of them, so that it is usually already running when needed. */
@@ -541,10 +558,10 @@ export async function forgetPlayer({ db }, uid) {
     tx.update(doc, {
       memberUids: t.memberUids.filter((x) => x !== uid),
       // The team stays, so that the draw and results still make sense.
-      teams: t.teams.map((team) => ({
+      ...withTeams(t.teams.map((team) => ({
         ...team,
         players: team.players.map((p) => (p.uid === uid ? { uid: null, name: 'Former player' } : p)),
-      })),
+      }))),
     });
   })));
   // Separate, because a team the organiser removed no longer follows the tournament.
