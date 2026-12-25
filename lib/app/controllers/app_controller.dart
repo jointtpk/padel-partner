@@ -8,6 +8,7 @@ import '../../core/models/friend.dart';
 import '../../core/models/game.dart';
 import '../../core/models/line_up.dart';
 import '../../core/models/player.dart';
+import '../../core/models/tournament.dart';
 import '../../core/mock_data.dart';
 import '../../core/open_alert.dart';
 import '../../core/services/alert_service.dart';
@@ -20,6 +21,7 @@ import '../../core/services/game_sync_service.dart';
 import '../../core/services/identity_service.dart';
 import '../../core/services/safety_service.dart';
 import '../../core/services/state_storage.dart';
+import '../../core/services/tournament_service.dart';
 import '../../core/services/user_storage.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/alert_banner.dart';
@@ -37,6 +39,10 @@ class AppController extends GetxController {
   final gameChats    = <String, List<ChatMessage>>{}.obs;
   final friendChats  = <String, List<ChatMessage>>{}.obs;
   final hostedGames  = <Game>[].obs;
+
+  /// The ones whose chat I'm in, because I organise or play them.
+  final tournaments     = <Tournament>[].obs;
+  final tournamentChats = <String, List<ChatMessage>>{}.obs;
   /// The signed-in account's plan, worked out by [PlanService].
   final subscription = PlanService.instance.plan;
 
@@ -162,6 +168,7 @@ class AppController extends GetxController {
       await s.cancel();
     }
     _dmChatSubs.clear();
+    _stopTournamentChats();
     _openChats.clear();
     bookings.clear();
     friends.clear();
@@ -475,6 +482,12 @@ class AppController extends GetxController {
     for (final id in gameChats.keys.toList()) {
       gameChats[id] = gameChats[id]!.where((m) => m.from != uid).toList();
     }
+    syncTournaments(
+        tournaments.where((t) => t.organiserUid != uid).toList());
+    for (final id in tournamentChats.keys.toList()) {
+      tournamentChats[id] =
+          tournamentChats[id]!.where((m) => m.from != uid).toList();
+    }
     for (final id in requests.keys.toList()) {
       requests[id] = requests[id]!.where((r) => r.userId != uid).toList();
     }
@@ -487,6 +500,7 @@ class AppController extends GetxController {
       s.cancel();
     }
     _gameChatSubs.clear();
+    _stopTournamentChats();
     bootstrapPerAccountStreams();
     await refreshAll();
   }
@@ -697,6 +711,7 @@ class AppController extends GetxController {
     PushService.instance.start(uid);
     _ensureGamesSub();
     _ensureFriendsSub();
+    _ensureTournamentsSub();
     _gamesPlayedSub ??= GameSyncService.instance.watchGamesPlayed(uid).listen(
         _setGamesPlayed,
         onError: (e) => debugPrint('AppController games played error: $e'));
@@ -909,15 +924,23 @@ class AppController extends GetxController {
           .where((m) => m.from != 'me' && m.sentAt > readUpTo)
           .length;
 
+  int unreadInTournament(String id) =>
+      _unread(tournamentChats[id], _readGameChats[id] ?? 0);
+
   /// Everything unread in the inbox.
-  int get unreadMessages => friendChats.keys
-      .fold(unreadGameMessages, (sum, uid) => sum + unreadFromFriend(uid));
+  int get unreadMessages => [
+        unreadGameMessages,
+        ...friendChats.keys.map(unreadFromFriend),
+        ...tournamentChats.keys.map(unreadInTournament),
+      ].fold(0, (sum, n) => sum + n);
 
   /// Records that everything now in [gameId]'s chat has been seen.
   void markGameChatRead(String gameId) =>
       _markRead(gameId, gameChats[gameId]);
 
   void markFriendChatRead(String uid) => _markRead('dm:$uid', friendChats[uid]);
+
+  void markTournamentChatRead(String id) => _markRead(id, tournamentChats[id]);
 
   void _markRead(String key, List<ChatMessage>? chat) {
     final readUpTo = _readGameChats[key] ?? 0;
@@ -1002,7 +1025,8 @@ class AppController extends GetxController {
               ?.club ??
           'Game chat';
       showNewMessage(gameId, club, before, now,
-          onTap: () => openGameChat(gameId, club), nameSender: true);
+          onTap: () => openGameChat(gameId, club),
+          senderName: (uid) => playerById(uid)?.name);
     }, onError: (e) => debugPrint('AppController game chat sub error: $e'));
   }
 
@@ -1026,13 +1050,108 @@ class AppController extends GetxController {
     }, onError: (e) => debugPrint('AppController dm chat sub error: $e'));
   }
 
+  // Tournaments
+
+  StreamSubscription<List<Tournament>>? _tournamentsSub;
+  final _tournamentChatSubs = <String, StreamSubscription>{};
+  final _askedForChat = <String>{};
+
+  void _ensureTournamentsSub() {
+    _tournamentsSub ??= TournamentService.instance.watchMine().listen(
+        syncTournaments,
+        onError: (e) => debugPrint('AppController tournaments error: $e'));
+  }
+
+  void _stopTournamentChats() {
+    _tournamentsSub?.cancel();
+    _tournamentsSub = null;
+    syncTournaments(const []);
+    _askedForChat.clear();
+  }
+
+  /// Follows the chats of [mine] that I'm in, and leaves all others.
+  @visibleForTesting
+  void syncTournaments(List<Tournament> mine) {
+    final uid = TournamentService.instance.myUid;
+    final now = DateTime.now();
+    tournaments.assignAll(mine.where((t) => t.hasChatFor(uid)));
+    final ids = {for (final t in tournaments) t.id};
+    for (final id in _tournamentChatSubs.keys.toList()) {
+      if (!ids.contains(id)) _tournamentChatSubs.remove(id)!.cancel();
+    }
+    tournamentChats.removeWhere((id, _) => !ids.contains(id));
+    for (final t in tournaments) {
+      // Older chats still load when they are opened.
+      if (now.difference(DateTime.parse(t.details.endsOn)).inDays <= 30) {
+        _ensureTournamentChatSub(t.id);
+      }
+    }
+  }
+
+  void _ensureTournamentChatSub(String id) {
+    if (_tournamentChatSubs.containsKey(id)) return;
+    final uid = TournamentService.instance.myUid;
+    if (uid == null) return;
+    Tournament? find() => tournaments.firstWhereOrNull((t) => t.id == id);
+    final t = find();
+    if (t != null && t.organiserUid != uid && t.playerUids == null) {
+      // From before there were chats. Once the server has let the players in,
+      // the tournament changes and this runs again.
+      if (_askedForChat.add(id)) {
+        TournamentService.instance.run('openChat', id).ignore();
+      }
+      return;
+    }
+    var loaded = false;
+    _tournamentChatSubs[id] =
+        TournamentService.instance.watchMessages(id).listen((all) {
+      final before = loaded ? tournamentChats[id] : null;
+      loaded = true;
+      final now =
+          all.where((m) => !SafetyService.instance.isBlocked(m.from)).toList();
+      tournamentChats[id] = now;
+      final name = find()?.details.name ?? 'Tournament chat';
+      showNewMessage(id, name, before, now,
+          onTap: () => openTournamentChat(id, name),
+          senderName: (uid) => find()?.player(uid)?.name);
+    }, onError: (e) {
+      debugPrint('AppController tournament chat error: $e');
+      _tournamentChatSubs.remove(id);
+    });
+  }
+
+  Future<void> sendTournamentMessage(String id, String text) async {
+    _ensureTournamentChatSub(id);
+    try {
+      await TournamentService.instance
+          .sendMessage(id, ChatMessage(from: 'me', text: text, t: _nowTime()));
+    } catch (e) {
+      debugPrint('sendTournamentMessage error: $e');
+      showMessage('Not sent', "Couldn't send your message. Please try again.");
+    }
+  }
+
+  // Any kind of chat. [type] is 'game', 'friend' or 'tournament'.
+
+  RxMap<String, List<ChatMessage>> chatsOf(String type) => switch (type) {
+        'friend' => friendChats,
+        'tournament' => tournamentChats,
+        _ => gameChats,
+      };
+
+  void markChatRead(String type, String id) => switch (type) {
+        'friend' => markFriendChatRead(id),
+        'tournament' => markTournamentChatRead(id),
+        _ => markGameChatRead(id),
+      };
+
   /// Shows a banner if [now] has a message from someone else that wasn't there
   /// [before], unless that chat is on screen. Nothing is new when the chat has
   /// only just loaded, which is when [before] is null.
   @visibleForTesting
   void showNewMessage(String chatId, String title, List<ChatMessage>? before,
       List<ChatMessage> now,
-      {required VoidCallback onTap, bool nameSender = false}) {
+      {required VoidCallback onTap, String? Function(String uid)? senderName}) {
     if (before == null || openChat == chatId) return;
     final seen = before.fold(0, (at, m) => m.sentAt > at ? m.sentAt : at);
     final m =
@@ -1041,7 +1160,7 @@ class AppController extends GetxController {
         !isRecent(DateTime.fromMicrosecondsSinceEpoch(m.sentAt))) {
       return;
     }
-    final sender = nameSender ? playerById(m.from)?.name : null;
+    final sender = senderName?.call(m.from);
     showAlertBanner(
         title, sender == null ? m.text : '$sender: ${m.text}', onTap);
   }
@@ -1049,9 +1168,11 @@ class AppController extends GetxController {
   /// Public helper for screens to bootstrap chat sync — `ChatScreen`
   /// calls this on open so it always pulls from Firestore even if the
   /// local copy is empty (e.g. fresh install).
-  void ensureChatSubscribed({String? gameId, String? friendUid}) {
+  void ensureChatSubscribed(
+      {String? gameId, String? friendUid, String? tournamentId}) {
     if (gameId != null) _ensureGameChatSub(gameId);
     if (friendUid != null) _ensureDmChatSub(friendUid);
+    if (tournamentId != null) _ensureTournamentChatSub(tournamentId);
   }
 
   // ─── Host games ───────────────────────────────────────────────────────────

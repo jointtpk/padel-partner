@@ -32,6 +32,9 @@ void openGameChat(String gameId, String title) => _openChat(
 void openFriendChat(String uid, String title) =>
     _openChat(uid, {'userId': uid, 'title': title, 'type': 'friend'});
 
+void openTournamentChat(String id, String title) => _openChat(
+    id, {'tournamentId': id, 'title': title, 'type': 'tournament'});
+
 void _openChat(String id, Map<String, dynamic> arguments) {
   if (AppController.to.openChat == id) return;
   Get.toNamed(Routes.chat, arguments: arguments, preventDuplicates: false);
@@ -49,6 +52,8 @@ void _open({
     openGameChat(gameId, title);
   } else if (kind == 'directMessage' && fromUid != null) {
     openFriendChat(fromUid, title);
+  } else if (kind == 'tournamentMessage' && tournamentId != null) {
+    openTournamentChat(tournamentId, title);
   } else if (kind == 'joinRequest') {
     Get.toNamed(Routes.requests);
   } else if (kind == 'friendRequest') {

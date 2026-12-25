@@ -5,6 +5,7 @@ import '../../core/widgets/ball_widget.dart';
 import '../../core/widgets/circle_icon_button.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/mock_data.dart';
+import '../../core/models/tournament.dart';
 import '../../core/services/plan_service.dart';
 import '../../core/widgets/plan_limit_sheet.dart';
 import '../../core/widgets/safety_menu.dart';
@@ -13,9 +14,10 @@ import '../../core/navigation.dart';
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 // Arguments: Map with keys:
-//   'type'    → 'game' | 'friend'
+//   'type'    → 'game' | 'friend' | 'tournament'
 //   'gameId'  → String (when type == 'game')
 //   'userId'  → String (when type == 'friend')
+//   'tournamentId' → String (when type == 'tournament')
 //   'title'   → String (display name)
 
 class ChatScreen extends StatefulWidget {
@@ -43,26 +45,23 @@ class _ChatScreenState extends State<ChatScreen> {
     _store = AppController.to;
     _args  = Get.arguments as Map<String, dynamic>;
     _type  = _args['type'] as String? ?? 'game';
-    _id    = (_args['gameId'] ?? _args['userId'] ?? '') as String;
+    _id    = (_args['gameId'] ?? _args['userId'] ?? _args['tournamentId'] ?? '') as String;
     _title = _args['title'] as String? ?? '';
     _store.openChat = _id;
     // Subscribe to Firestore for this thread so messages from other
     // devices arrive live. Idempotent — safe to call repeatedly.
-    if (_type == 'game') {
-      _store.ensureChatSubscribed(gameId: _id);
-      _markRead = ever(_store.gameChats, (_) => _markSeen());
-    } else {
-      _store.ensureChatSubscribed(friendUid: _id);
-      _markRead = ever(_store.friendChats, (_) => _markSeen());
-    }
+    _store.ensureChatSubscribed(
+      gameId: _type == 'game' ? _id : null,
+      friendUid: _type == 'friend' ? _id : null,
+      tournamentId: _type == 'tournament' ? _id : null,
+    );
+    _markRead = ever(_store.chatsOf(_type), (_) => _markSeen());
     // Messages already here are read now, and new ones as they arrive.
     // After the frame, because the home badge can't rebuild during a build.
     WidgetsBinding.instance.addPostFrameCallback((_) => _markSeen());
   }
 
-  void _markSeen() => _type == 'game'
-      ? _store.markGameChatRead(_id)
-      : _store.markFriendChatRead(_id);
+  void _markSeen() => _store.markChatRead(_type, _id);
 
   @override
   void dispose() {
@@ -74,24 +73,23 @@ class _ChatScreenState extends State<ChatScreen> {
     super.dispose();
   }
 
-  List<dynamic> get _messages => _type == 'game'
-      ? (_store.gameChats[_id] ?? [])
-      : (_store.friendChats[_id] ?? []);
-
   void _send() {
     final text = _inputCtrl.text.trim();
     if (text.isEmpty) return;
-    if (_type != 'game' &&
+    if (_type == 'friend' &&
         _store.isNewFriendChat(_id) &&
         !PlanService.instance.allows(LimitedAction.chat, _id)) {
       showPlanLimitSheet(LimitedAction.chat);
       return;
     }
     HapticFeedback.selectionClick();
-    if (_type == 'game') {
-      _store.sendGameMessage(_id, text);
-    } else {
-      _store.sendFriendMessage(_id, text);
+    switch (_type) {
+      case 'friend':
+        _store.sendFriendMessage(_id, text);
+      case 'tournament':
+        _store.sendTournamentMessage(_id, text);
+      default:
+        _store.sendGameMessage(_id, text);
     }
     _inputCtrl.clear();
     // Scroll to bottom after frame
@@ -163,11 +161,13 @@ class _ChatHeader extends StatelessWidget {
               children: [
                 Text(title, style: AppFonts.body(15, color: Colors.white, weight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
                 Obx(() {
-                  final count = type == 'game'
-                      ? (store.gameChats[id] ?? []).length
-                      : (store.friendChats[id] ?? []).length;
+                  final count = store.chatsOf(type)[id]?.length ?? 0;
                   return Text(
-                    type == 'game' ? '$count messages' : 'Direct message',
+                    switch (type) {
+                      'friend' => 'Direct message',
+                      'tournament' => 'Organiser and players',
+                      _ => '$count messages',
+                    },
                     style: AppFonts.body(11, color: Colors.white.withOpacity(0.50)),
                   );
                 }),
@@ -216,9 +216,10 @@ class _MessageList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      final messages = type == 'game'
-          ? (store.gameChats[id] ?? [])
-          : (store.friendChats[id] ?? []);
+      final messages = store.chatsOf(type)[id] ?? [];
+      final tournament = type == 'tournament'
+          ? store.tournaments.firstWhereOrNull((t) => t.id == id)
+          : null;
 
       if (messages.isEmpty) {
         return _EmptyChat(type: type);
@@ -236,6 +237,7 @@ class _MessageList extends StatelessWidget {
 
           return _MessageBubble(
             from: msg.from,
+            sender: isMe ? null : _senderOf(msg.from, tournament),
             text: msg.text,
             time: msg.t,
             isMe: isMe,
@@ -247,9 +249,21 @@ class _MessageList extends StatelessWidget {
   }
 }
 
+typedef _Sender = ({String name, String initials, Color? color});
+
+_Sender? _senderOf(String uid, Tournament? tournament) {
+  if (tournament?.player(uid) case final p?) {
+    final color = p.avatarColor;
+    return (name: p.name, initials: p.initials, color: color == null ? null : Color(color));
+  }
+  final p = playerById(uid);
+  return p == null ? null : (name: p.name, initials: p.initials, color: p.avatarColor);
+}
+
 class _MessageBubble extends StatelessWidget {
   const _MessageBubble({
     required this.from,
+    required this.sender,
     required this.text,
     required this.time,
     required this.isMe,
@@ -257,6 +271,9 @@ class _MessageBubble extends StatelessWidget {
   });
 
   final String from;
+
+  /// Null for me, and for someone who isn't known here any more.
+  final _Sender? sender;
   final String text;
   final String time;
   final bool isMe;
@@ -264,7 +281,7 @@ class _MessageBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final player = isMe ? null : playerById(from);
+    final player = sender;
 
     return Padding(
       padding: EdgeInsets.only(
@@ -283,7 +300,7 @@ class _MessageBubble extends StatelessWidget {
                   ? Container(
                       width: 28, height: 28,
                       decoration: BoxDecoration(
-                        color: player?.avatarColor ?? AppColors.mist,
+                        color: player?.color ?? AppColors.mist,
                         shape: BoxShape.circle,
                       ),
                       child: Center(
@@ -361,17 +378,24 @@ class _EmptyChat extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(type == 'game' ? '🎾' : '👋', style: const TextStyle(fontSize: 36)),
+            Text(switch (type) { 'friend' => '👋', 'tournament' => '🏆', _ => '🎾' }, style: const TextStyle(fontSize: 36)),
             const SizedBox(height: 14),
             Text(
-              type == 'game' ? 'Team chat is open' : 'Say hello!',
+              switch (type) {
+                'friend' => 'Say hello!',
+                'tournament' => 'Tournament chat is open',
+                _ => 'Team chat is open',
+              },
               style: AppFonts.display(18, color: AppColors.ink, letterSpacing: -0.3),
             ),
             const SizedBox(height: 6),
             Text(
-              type == 'game'
-                  ? 'Coordinate with your team before the game. Press and hold a message to report it.'
-                  : 'Start the conversation.',
+              switch (type) {
+                'friend' => 'Start the conversation.',
+                'tournament' =>
+                  'Talk to the organiser and the other players. Press and hold a message to report it.',
+                _ => 'Coordinate with your team before the game. Press and hold a message to report it.',
+              },
               style: AppFonts.body(13, color: AppColors.ink.withOpacity(0.50), height: 1.5),
               textAlign: TextAlign.center,
             ),

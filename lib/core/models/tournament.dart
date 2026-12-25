@@ -138,12 +138,20 @@ class TournamentDetails {
 }
 
 class TournamentPlayer {
-  const TournamentPlayer({required this.name, this.uid, this.isPro = false});
+  const TournamentPlayer({
+    required this.name,
+    this.uid,
+    this.isPro = false,
+    this.initials = '',
+    this.avatarColor,
+  });
 
   factory TournamentPlayer.fromMap(Map<String, dynamic> m) => TournamentPlayer(
         name: m['name'] as String? ?? 'Player',
         uid: m['uid'] as String?,
         isPro: m['isPro'] == true,
+        initials: m['initials'] as String? ?? '',
+        avatarColor: (m['avatarColor'] as num?)?.toInt(),
       );
 
   final String name;
@@ -151,6 +159,8 @@ class TournamentPlayer {
   /// Null for a player who was entered by name.
   final String? uid;
   final bool isPro;
+  final String initials;
+  final int? avatarColor;
 }
 
 class TournamentTeam {
@@ -198,6 +208,7 @@ class Tournament {
     required this.standings,
     required this.registrationEndsAt,
     this.champion,
+    this.playerUids,
   });
 
   factory Tournament.fromMap(String id, Map<String, dynamic> m) => Tournament(
@@ -214,6 +225,7 @@ class Tournament {
         ],
         registrationEndsAt: _time(m['registrationEndsAt'])!,
         champion: m['champion'] as String?,
+        playerUids: (m['playerUids'] as List?)?.cast<String>(),
       );
 
   final String id;
@@ -229,6 +241,10 @@ class Tournament {
   final DateTime registrationEndsAt;
   final String? champion;
 
+  /// Whom the server lets into the chat besides the organiser. Null if the
+  /// tournament is from before there were chats and nobody has opened it yet.
+  final List<String>? playerUids;
+
   bool get isDrawn => status == 'live' || status == 'finished';
   bool get isFull => teams.length >= details.maxTeams;
   bool isOpenAt(DateTime now) =>
@@ -238,6 +254,14 @@ class Tournament {
       teams.where((t) => t.id == id).firstOrNull;
   TournamentTeam? teamOf(String? uid) =>
       teams.where((t) => t.has(uid)).firstOrNull;
+
+  /// The chat is for the organiser and everyone in a team.
+  bool hasChatFor(String? uid) =>
+      uid != null && (uid == organiserUid || teamOf(uid) != null);
+
+  TournamentPlayer? player(String uid) => uid == organiserUid
+      ? organiser
+      : teamOf(uid)?.players.firstWhere((p) => p.uid == uid);
 
   String statusLabel(DateTime now) => switch (status) {
         'live' => 'On now',

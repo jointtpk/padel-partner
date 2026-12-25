@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:padel_partner/core/models/booking.dart';
 import 'package:padel_partner/core/models/tournament.dart';
 import 'package:padel_partner/core/services/tournament_service.dart';
 
@@ -117,6 +118,24 @@ class FakeTournaments extends TournamentService {
       _live(() => id == 'signup' ? const [] : _matches);
   @override
   Future<String> inviteCode(String id) async => 'ABCD2345';
+
+  final chat = <ChatMessage>[];
+  bool chatFails = false;
+  void addMessage(ChatMessage m) {
+    chat.add(m);
+    _changed.add(null);
+  }
+
+  @override
+  Stream<List<ChatMessage>> watchMessages(String id) =>
+      _live(() => id == 'cup' ? [...chat] : const []);
+  @override
+  Future<void> sendMessage(String id, ChatMessage message) async {
+    if (chatFails) throw StateError('refused');
+    addMessage(ChatMessage(
+        from: message.from, text: message.text, t: message.t,
+        sentAt: DateTime.now().microsecondsSinceEpoch));
+  }
 
   @override
   Future<Map<String, dynamic>> run(String action, String id,

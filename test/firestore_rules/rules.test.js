@@ -396,6 +396,27 @@ describe('tournaments', () => {
     await assertFails(getDoc(doc(joiner, 'tournaments/open/private/organiser')));
     await assertFails(getDoc(doc(host, 'tournamentCodes/ABCD2345')));
   });
+  test('the chat is for the organiser and the players', async () => {
+    const T = 'tournaments/chat';
+    await seed(T, tournament({ memberUids: [HOST, JOINER, OTHER], playerUids: [JOINER] }));
+    await seed(`${T}/messages/m1`, message(HOST));
+    for (const [db, uid] of [[host, HOST], [joiner, JOINER]]) {
+      await assertSucceeds(getDocs(query(collection(db, `${T}/messages`), orderBy('createdAt'))));
+      await assertSucceeds(addDoc(collection(db, `${T}/messages`), message(uid)));
+    }
+    await assertFails(addDoc(collection(joiner, `${T}/messages`), message(HOST)));
+    await assertFails(addDoc(collection(joiner, `${T}/messages`), message(JOINER, { text: 'x'.repeat(4001) })));
+    await assertFails(updateDoc(doc(host, `${T}/messages/m1`), { text: 'changed' }));
+    await assertFails(updateDoc(doc(other, T), { playerUids: [OTHER] }));
+    // Invited or following, but not in a team.
+    for (const db of [other, anon, guest]) {
+      await assertFails(getDocs(collection(db, `${T}/messages`)));
+      await assertFails(addDoc(collection(db, `${T}/messages`), message(OTHER)));
+    }
+    // One from before there were chats.
+    await assertFails(getDocs(collection(joiner, 'tournaments/open/messages')));
+    await assertSucceeds(getDocs(collection(host, 'tournaments/open/messages')));
+  });
   test('nobody writes a tournament directly', async () => {
     await assertFails(setDoc(doc(pro, 'tournaments/mine'), tournament({ organiserUid: PRO })));
     await assertFails(updateDoc(doc(host, 'tournaments/open'), { champion: 't1' }));
