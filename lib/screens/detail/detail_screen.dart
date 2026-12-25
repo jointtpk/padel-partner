@@ -802,7 +802,7 @@ class _StickyCtaBar extends StatelessWidget {
           Expanded(
             flex: canEdit ? 2 : 3,
             child: _CtaBtn(
-              label: 'Manage requests',
+              label: MediaQuery.sizeOf(Get.context!).width < 360 ? 'Requests' : 'Manage requests',
               color: AppColors.ink,
               textColor: Colors.white,
               onTap: () => Get.toNamed(Routes.requests, arguments: game),
