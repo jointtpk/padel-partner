@@ -213,6 +213,7 @@ class _GameChatRow extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      const SizedBox(width: 8),
                       if (lastTime != null)
                         Text(lastTime!, style: AppFonts.mono(10, color: AppColors.ink.withOpacity(0.35))),
                     ],
@@ -361,6 +362,7 @@ class _FriendChatRow extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      const SizedBox(width: 8),
                       if (lastTime != null)
                         Text(lastTime!, style: AppFonts.mono(10, color: AppColors.ink.withOpacity(0.35))),
                     ],

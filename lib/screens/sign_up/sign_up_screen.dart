@@ -717,7 +717,9 @@ class _StepTags extends StatelessWidget {
                       ),
                     )),
                     const SizedBox(width: 8),
-                    Text(tq.q, style: AppFonts.display(17, color: Colors.white, letterSpacing: -0.17)),
+                    Expanded(
+                      child: Text(tq.q, style: AppFonts.display(17, color: Colors.white, letterSpacing: -0.17)),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 10),

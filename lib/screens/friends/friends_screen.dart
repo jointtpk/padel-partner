@@ -182,11 +182,13 @@ class _FriendRow extends StatelessWidget {
               children: [
                 Text(player.name, style: AppFonts.body(14, color: AppColors.ink, weight: FontWeight.w700)),
                 const SizedBox(height: 2),
-                Row(
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     LevelBadge(levelKey: player.tier),
-                    const SizedBox(width: 6),
-                    Text(player.handle, style: AppFonts.body(11, color: AppColors.ink.withOpacity(0.45))),
+                    Text(player.handle, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppFonts.body(11, color: AppColors.ink.withOpacity(0.45))),
                   ],
                 ),
               ],
@@ -291,10 +293,12 @@ class _IncomingRequestCard extends StatelessWidget {
               children: [
                 Text(player.name, style: AppFonts.body(14, color: AppColors.ink, weight: FontWeight.w700)),
                 const SizedBox(height: 3),
-                Row(
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     LevelBadge(levelKey: player.tier),
-                    const SizedBox(width: 6),
                     Text(gamesPlayed(player.games), style: AppFonts.mono(10, color: AppColors.ink.withOpacity(0.45))),
                   ],
                 ),

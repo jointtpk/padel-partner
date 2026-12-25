@@ -136,14 +136,18 @@ class _HeroSliver extends StatelessWidget {
             // Stats row
             Row(
               children: [
-                _HeroStat(label: game.when, sub: game.time),
+                Expanded(
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      _HeroStat(label: game.when, sub: game.time),
+                      _HeroStat(label: game.duration.replaceAll(' min', ''), sub: 'min'),
+                      if (_hasWeather(game)) _HeroStat(label: game.weather, sub: ''),
+                    ],
+                  ),
+                ),
                 const SizedBox(width: 10),
-                _HeroStat(label: game.duration.replaceAll(' min', ''), sub: 'min'),
-                if (_hasWeather(game)) ...[
-                  const SizedBox(width: 10),
-                  Flexible(child: _HeroStat(label: game.weather, sub: '')),
-                ],
-                const Spacer(),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [

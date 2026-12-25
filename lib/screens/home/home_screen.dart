@@ -341,7 +341,7 @@ class _UpcomingSection extends StatelessWidget {
             else
               SizedBox(
                 // Grows with the phone's own text-size setting
-                height: MediaQuery.textScalerOf(context).scale(234),
+                height: MediaQuery.textScalerOf(context).clamp(minScaleFactor: 1).scale(234),
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -431,11 +431,17 @@ class _UpcomingCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Text(
-                      '${g.when} · ${g.time}',
-                      style: AppFonts.mono(10,
-                        color: isDark ? Colors.white.withOpacity(0.70) : AppColors.ink.withOpacity(0.70),
-                        letterSpacing: 0.08,
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${g.when} · ${g.time}',
+                          style: AppFonts.mono(10,
+                            color: isDark ? Colors.white.withOpacity(0.70) : AppColors.ink.withOpacity(0.70),
+                            letterSpacing: 0.08,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -594,7 +600,7 @@ class _QuickActions extends StatelessWidget {
             child: GestureDetector(
               onTap: () => Get.toNamed(Routes.browse),
               child: Container(
-                height: MediaQuery.textScalerOf(context).scale(122),
+                height: MediaQuery.textScalerOf(context).clamp(minScaleFactor: 1).scale(122),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: AppColors.ink,
@@ -621,7 +627,7 @@ class _QuickActions extends StatelessWidget {
             child: GestureDetector(
               onTap: () => Get.toNamed(Routes.host),
               child: Container(
-                height: MediaQuery.textScalerOf(context).scale(122),
+                height: MediaQuery.textScalerOf(context).clamp(minScaleFactor: 1).scale(122),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: AppColors.ball,
@@ -632,7 +638,7 @@ class _QuickActions extends StatelessWidget {
                     Positioned(
                       right: -20, bottom: -20,
                       child: Container(
-                        width: 80, height: 80,
+                        width: 60, height: 60,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           border: Border.all(color: AppColors.ink, width: 4),

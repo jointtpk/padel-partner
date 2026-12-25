@@ -151,12 +151,13 @@ class _CardBody extends StatelessWidget {
         const SizedBox(height: 12),
 
         // Info row
-        Row(
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             LevelBadge(levelKey: game.levelKey),
-            const SizedBox(width: 8),
             _InfoPill(label: game.when, sub: game.time, dark: dark),
-            const SizedBox(width: 8),
             _InfoPill(label: game.duration.replaceAll(' min', ''), sub: 'min', dark: dark),
           ],
         ),
@@ -191,20 +192,26 @@ class _CardBody extends StatelessWidget {
               '${game.total - game.spots}/${game.total}',
               style: AppFonts.mono(11, color: _fgSub),
             ),
-            const Spacer(),
-            // Price
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  'Rs ${game.price.toLocaleString()}',
-                  style: AppFonts.display(16, color: _fg),
+            const SizedBox(width: 8),
+            // Price, smaller when there is little room
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      'Rs ${game.price.toLocaleString()}',
+                      style: AppFonts.display(16, color: _fg),
+                    ),
+                    Text(
+                      'per head',
+                      style: AppFonts.mono(9, color: _fgSub, letterSpacing: 0.08),
+                    ),
+                  ],
                 ),
-                Text(
-                  'per head',
-                  style: AppFonts.mono(9, color: _fgSub, letterSpacing: 0.08),
-                ),
-              ],
+              ),
             ),
             const SizedBox(width: 10),
             // Spots

@@ -312,17 +312,30 @@ class _TeamCardState extends State<_TeamCard> {
                 child: Text(widget.label, style: AppFonts.mono(10, color: AppColors.ball, letterSpacing: 0.4)),
               ),
               const SizedBox(width: 16),
-              ...widget.players.map((p) => Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Row(
+              Expanded(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    AvatarWidget(player: p, size: 36),
-                    const SizedBox(width: 6),
-                    Text(p.name.split(' ').first, style: AppFonts.body(13, color: Colors.white, weight: FontWeight.w600)),
+                    for (final p in widget.players)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AvatarWidget(player: p, size: 36),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              p.name.split(' ').first,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppFonts.body(13, color: Colors.white, weight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ),
                   ],
                 ),
-              )),
-              const Spacer(),
+              ),
               Icon(Icons.arrow_forward_ios_rounded, color: Colors.white.withOpacity(0.30), size: 14),
             ],
           ),
@@ -392,7 +405,9 @@ class _PlayerRater extends StatelessWidget {
           children: [
             AvatarWidget(player: player, size: 36),
             const SizedBox(width: 10),
-            Text(player.name, style: AppFonts.body(14, color: Colors.white, weight: FontWeight.w700)),
+            Flexible(
+              child: Text(player.name, style: AppFonts.body(14, color: Colors.white, weight: FontWeight.w700)),
+            ),
             const SizedBox(width: 8),
             LevelBadge(levelKey: player.tier),
           ],

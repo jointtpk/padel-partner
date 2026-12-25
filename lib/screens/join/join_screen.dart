@@ -354,7 +354,11 @@ class _TicketStat extends StatelessWidget {
         children: [
           Text(label, style: AppFonts.mono(8, color: Colors.white.withOpacity(0.40), letterSpacing: 0.8)),
           const SizedBox(height: 2),
-          Text(value, style: AppFonts.display(14, color: Colors.white, letterSpacing: -0.2)),
+          // Smaller, not broken over two lines, when there is little room.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(value, style: AppFonts.display(14, color: Colors.white, letterSpacing: -0.2)),
+          ),
         ],
       ),
     );
@@ -385,11 +389,14 @@ class _TicketDetail extends StatelessWidget {
       children: [
         Text(label, style: AppFonts.mono(8, color: AppColors.ink.withOpacity(0.40), letterSpacing: 0.8)),
         const SizedBox(height: 2),
-        Text(
-          value,
-          style: AppFonts.display(14,
-            color: accent ? AppColors.blue900 : AppColors.ink,
-            letterSpacing: -0.2,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            value,
+            style: AppFonts.display(14,
+              color: accent ? AppColors.blue900 : AppColors.ink,
+              letterSpacing: -0.2,
+            ),
           ),
         ),
       ],
