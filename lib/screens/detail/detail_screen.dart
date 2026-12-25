@@ -581,55 +581,68 @@ class _PlayerRow extends StatelessWidget {
         children: [
           AvatarWidget(player: player, size: 44),
           const SizedBox(width: 12),
+          // The menu and the friend button each share a line with something
+          // short, so the name and username have room on small phones.
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Flexible(
-                      child: Text(player.name,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppFonts.body(14, color: AppColors.ink, weight: FontWeight.w600)),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(player.name,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppFonts.body(14, color: AppColors.ink, weight: FontWeight.w600)),
+                          ),
+                          if (player.isPro) ...[
+                            const SizedBox(width: 5),
+                            const VerifiedTick(size: 13),
+                          ],
+                          if (isHost) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.blue50,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text('HOST', style: AppFonts.mono(8, color: AppColors.blue800, letterSpacing: 0.5)),
+                            ),
+                          ],
+                          if (isMe) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.ball.withOpacity(0.20),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text('YOU', style: AppFonts.mono(8, color: AppColors.ink, letterSpacing: 0.5)),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
-                    if (player.isPro) ...[
-                      const SizedBox(width: 5),
-                      const VerifiedTick(size: 13),
-                    ],
-                    const SizedBox(width: 6),
-                    if (isHost)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: AppColors.blue50,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text('HOST', style: AppFonts.mono(8, color: AppColors.blue800, letterSpacing: 0.5)),
-                      ),
-                    if (isMe)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: AppColors.ball.withOpacity(0.20),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text('YOU', style: AppFonts.mono(8, color: AppColors.ink, letterSpacing: 0.5)),
-                      ),
+                    if (!isMe && uid != null) SafetyMenuButton(uid: uid!, name: player.name),
                   ],
                 ),
-                const SizedBox(height: 2),
+                Text(player.handle,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppFonts.body(11, color: AppColors.ink.withOpacity(0.45))),
+                const SizedBox(height: 6),
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     LevelBadge(levelKey: player.tier),
-                    const SizedBox(width: 6),
-                    Text(player.handle, style: AppFonts.body(11, color: AppColors.ink.withOpacity(0.45))),
+                    if (!isMe && uid != null) FriendButton(uid: uid!, name: player.name),
                   ],
                 ),
               ],
             ),
           ),
-          if (!isMe && uid != null) FriendButton(uid: uid!, name: player.name),
-          if (!isMe && uid != null) SafetyMenuButton(uid: uid!, name: player.name),
         ],
       ),
     );
@@ -704,36 +717,55 @@ class _HostSection extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          Flexible(
-                            child: Text(host.name,
-                                style: AppFonts.display(16, color: AppColors.ink, letterSpacing: -0.2),
-                                overflow: TextOverflow.ellipsis),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(host.name,
+                                          style: AppFonts.display(16, color: AppColors.ink, letterSpacing: -0.2),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis),
+                                    ),
+                                    if (host.isPro) ...[
+                                      const SizedBox(width: 6),
+                                      const VerifiedTick(size: 14),
+                                    ],
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text(host.handle,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppFonts.body(12, color: AppColors.ink.withOpacity(0.50))),
+                              ],
+                            ),
                           ),
-                          if (host.isPro) ...[
-                            const SizedBox(width: 6),
-                            const VerifiedTick(size: 14),
+                          // The snapshot's own id is 'me' for every host.
+                          if (!amLocalHost && game.hostUid != null) ...[
+                            const SizedBox(width: 10),
+                            FriendButton(uid: game.hostUid!, name: host.name),
                           ],
                         ],
                       ),
-                      const SizedBox(height: 2),
-                      Text(host.handle, style: AppFonts.body(12, color: AppColors.ink.withOpacity(0.50))),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
                       Row(
                         children: [
                           LevelBadge(levelKey: host.tier),
                           const SizedBox(width: 8),
-                          Text(
-                            gamesPlayed(host.games),
-                            style: AppFonts.mono(10, color: AppColors.ink.withOpacity(0.45)),
+                          Flexible(
+                            child: Text(
+                              gamesPlayed(host.games),
+                              overflow: TextOverflow.ellipsis,
+                              style: AppFonts.mono(10, color: AppColors.ink.withOpacity(0.45)),
+                            ),
                           ),
                         ],
                       ),
                     ],
                   ),
                 ),
-                // The snapshot's own id is 'me' for every host.
-                if (!amLocalHost && game.hostUid != null)
-                  FriendButton(uid: game.hostUid!, name: host.name),
               ],
             ),
           ),

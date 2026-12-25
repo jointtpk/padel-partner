@@ -155,6 +155,29 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('the friend button never covers a player, also on a small phone',
+        (tester) async {
+      final long = _host.copyWith(
+          name: 'Muhammad Taqi Ribnerez', handle: '@muhammadtaqiribnerez', isPro: true, games: 128);
+      final game = _game().copyWith(hostSnapshot: long);
+      store.friends.add(const FriendEntry(userId: 'host-uid', status: 'friends'));
+      store.remoteGames.add(game);
+      await open(tester, game);
+      tester.view.physicalSize = const Size(320 * 3, 1600 * 3);
+      await tester.pumpAndSettle(); // also fails if anything sticks out
+
+      final buttons = find.widgetWithText(FriendButton, 'Friends');
+      expect(buttons, findsNWidgets(2)); // the players list and the host card
+      for (final button in buttons.evaluate()) {
+        final area = tester.getRect(find.byWidget(button.widget));
+        for (final text in [long.name, long.handle, 'HOST', '128 games played']) {
+          for (final e in find.text(text).evaluate()) {
+            expect(tester.getRect(find.byWidget(e.widget)).overlaps(area), isFalse, reason: text);
+          }
+        }
+      }
+    });
+
     testWidgets("the host's own place has no friend icon, and moving still works",
         (tester) async {
       final game = _game(joined: ['ali'], published: false);
