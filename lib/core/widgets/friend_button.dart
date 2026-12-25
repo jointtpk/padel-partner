@@ -36,6 +36,7 @@ class FriendButton extends StatelessWidget {
               'Add $name as a friend', AppColors.ink, Colors.white),
         };
         return Semantics(
+          container: true, // not read out as part of the row it is in
           button: true,
           label: label,
           excludeSemantics: true,
