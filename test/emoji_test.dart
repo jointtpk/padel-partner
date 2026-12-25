@@ -8,16 +8,18 @@ import 'package:padel_partner/core/models/booking.dart';
 import 'package:padel_partner/core/models/friend.dart';
 import 'package:padel_partner/core/services/tournament_service.dart';
 import 'package:padel_partner/screens/chat/chat_screen.dart';
+import 'package:padel_partner/screens/inbox/inbox_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'tournament_fake.dart';
 
 void main() {
   late AppController store;
+  late FakeTournaments fake;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    TournamentService.instance = FakeTournaments();
+    TournamentService.instance = fake = FakeTournaments();
     store = Get.put(AppController(), permanent: true);
   });
   tearDown(Get.reset);
@@ -154,6 +156,34 @@ void main() {
     await open(tester, {'type': 'tournament', 'tournamentId': 'cup', 'title': 'Winter Cup'});
     expect(box, findsOneWidget);
     expect(find.byTooltip('Emojis'), findsOneWidget);
+  });
+
+  testWidgets('from an unread tournament chat to an emoji answer, and back', (tester) async {
+    store.friendsLoaded.value = true;
+    fake.addMessage(ChatMessage(
+        from: 'u_Ali Khan', text: 'Which court?', t: '7:00 PM',
+        sentAt: DateTime.now().microsecondsSinceEpoch));
+    store.syncTournaments(await fake.watchMine().first);
+    await tester.pumpWidget(GetMaterialApp(home: const InboxScreen(), getPages: [
+      GetPage(name: Routes.chat, page: () => const ChatScreen()),
+    ]));
+    await settle(tester);
+    expect(store.unreadMessages, 1);
+    await tester.tap(find.text('Tournaments'));
+    await settle(tester);
+    await tester.tap(find.text('Winter Cup'));
+    await settle(tester);
+    expect(store.unreadMessages, 0);
+    await openEmojis(tester);
+    await pick(tester, '😀');
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await settle(tester);
+    expect(fake.chat.last.text, '😀');
+    await tester.tap(find.bySemanticsLabel('Back'));
+    await settle(tester);
+    expect(find.byType(ChatScreen), findsNothing);
+    expect(find.textContaining('😀'), findsOneWidget, reason: 'the last message in the inbox');
+    expect(store.unreadMessages, 0);
   });
 
   testWidgets('the emojis go away when the friendship ends', (tester) async {
