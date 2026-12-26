@@ -485,6 +485,14 @@ describe('tournaments', () => {
     await assertFails(updateDoc(m, { court: 0 }));
     await assertFails(updateDoc(doc(joiner, M), { points: 'aba' }));
   });
+  test('the first point counts, and can be undone', async () => {
+    await seed(M, match({ points: '' }));
+    const m = doc(host, M);
+    await assertFails(updateDoc(m, { points: 'ab' }));
+    await assertSucceeds(updateDoc(m, { points: 'b' }));
+    await assertFails(updateDoc(m, { points: 'a' }));
+    await assertSucceeds(updateDoc(m, { points: '' }));
+  });
   test('no scoring before the teams are known, after the result, or outside play', async () => {
     const add = () => updateDoc(doc(host, M), { points: 'aba' });
     await seed(M, match({ a: null }));
