@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../core/widgets/avatar_widget.dart';
 import '../../core/scene/pictures.dart';
-import '../../core/scene/props.dart';
+import '../../core/widgets/ball_indicator.dart';
 import '../../core/widgets/ball_widget.dart';
 import '../../core/widgets/game_court.dart';
 import '../../core/widgets/raised.dart';
@@ -95,7 +95,7 @@ class _Header extends StatelessWidget {
           TabBar(
             controller: tab,
             labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-            indicator: const _BallIndicator(),
+            indicator: const BallIndicator(),
             indicatorSize: TabBarIndicatorSize.label,
             dividerColor: Colors.transparent,
             labelColor: AppColors.ball,
@@ -110,28 +110,6 @@ class _Header extends StatelessWidget {
         ],
       ),
     );
-  }
-}
-
-/// A ball on a short line, under the open tab.
-class _BallIndicator extends Decoration {
-  const _BallIndicator();
-
-  @override
-  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _BallIndicatorPainter();
-}
-
-class _BallIndicatorPainter extends BoxPainter {
-  @override
-  void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
-    final tab = offset & configuration.size!;
-    final at = Offset(tab.center.dx, tab.bottom - 5);
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(
-            Rect.fromCenter(center: at, width: tab.width, height: 3), const Radius.circular(2)),
-        Paint()..color = AppColors.ball);
-    // Rolls as it moves to another tab.
-    paintBall(canvas, at, 6.5, turnY: at.dx / 6.5);
   }
 }
 

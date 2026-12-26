@@ -9,6 +9,8 @@ import '../../core/models/tournament.dart';
 import '../../core/services/tournament_service.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/circle_icon_button.dart';
+import '../../core/widgets/court_diagram.dart';
+import '../../core/widgets/raised.dart';
 import 'tournament_play.dart';
 import 'tournament_widgets.dart';
 import '../../core/navigation.dart';
@@ -112,14 +114,22 @@ class _ScoreScreenState extends State<ScoreScreen> {
     ]);
     final score = PadelScore.of(_points, t.details.scoring);
     final keepsScore = t.organiserUid == _service.myUid;
-    final canScore = keepsScore && t.status == 'live' && match.isReady && match.result == null;
+    final canScore = t.canScore(match, _service.myUid);
+    final winner = match.result?.winner ?? score.winner;
     final note = resultNote(match.result);
     final light = Colors.white.withOpacity(0.85);
 
     return Scaffold(
       backgroundColor: AppColors.blue900,
-      body: SafeArea(
-        child: Column(children: [
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment(0, -.35),
+            radius: .9,
+            colors: [Color(0xFF35509F), AppColors.blue900],
+          ),
+        ),
+        child: SafeArea(child: Column(children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
             child: Row(children: [
@@ -150,6 +160,16 @@ class _ScoreScreenState extends State<ScoreScreen> {
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minHeight: box.maxHeight),
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    // As large as the score leaves room for.
+                    if (box.maxHeight - MediaQuery.textScalerOf(context).scale(215) case final room
+                        when match.isReady && room > 140)
+                      ExcludeSemantics(
+                        child: CourtDiagram(
+                          slotAssignments: onCourt(t, match),
+                          litSide: winner == null ? null : (winner == 'a' ? 0 : 1),
+                          height: room.clamp(140, 360),
+                        ),
+                      ),
                     Semantics(
                       liveRegion: true,
                       child: ScoreLines(schedule: schedule, match: match, large: true),
@@ -174,7 +194,7 @@ class _ScoreScreenState extends State<ScoreScreen> {
             ),
           ),
           if (canScore) _pad(schedule, match, score),
-        ]),
+        ])),
       ),
     );
   }
@@ -186,7 +206,7 @@ class _ScoreScreenState extends State<ScoreScreen> {
       child: Column(children: [
         if (!match.live)
           wide(ActionButton('Start match',
-              color: AppColors.blue700, icon: Icons.play_arrow_rounded,
+              color: AppColors.ball, icon: Icons.play_arrow_rounded,
               onPressed: () async => _write(_points)))
         else if (score.winner != null)
           wide(ActionButton(
@@ -198,26 +218,35 @@ class _ScoreScreenState extends State<ScoreScreen> {
               if (side == 'b') const SizedBox(width: 12),
               Expanded(child: _PointButton(
                 team: schedule.side(match, side),
+                color: sideColor(side),
                 onTap: () => _write(_points + side),
               )),
             ],
           ]),
-        const SizedBox(height: 6),
-        TextButton.icon(
-          onPressed: _points.isEmpty
-              ? null
-              : () => _write(_points.substring(0, _points.length - 1)),
-          icon: const Icon(Icons.undo_rounded),
-          label: const Text('Undo last point'),
-          style: TextButton.styleFrom(
-            foregroundColor: Colors.white,
-            disabledForegroundColor: Colors.white38,
-            minimumSize: const Size(48, 48),
-          ),
-        ),
+        const SizedBox(height: 4),
+        Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
+          if (_points.isNotEmpty)
+            _small(Icons.undo_rounded, 'Undo last point',
+                () => _write(_points.substring(0, _points.length - 1))),
+          if (score.winner == null)
+            _small(Icons.edit_note_rounded, 'Enter final score',
+                () => _finalScore(schedule, match)),
+        ]),
       ]),
     );
   }
+
+  Widget _small(IconData icon, String label, VoidCallback onPressed) => TextButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icon),
+        label: Text(label),
+        style: TextButton.styleFrom(
+          foregroundColor: Colors.white,
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          textStyle: AppFonts.body(13, weight: FontWeight.w600),
+        ),
+      );
 
   void _menu(Schedule schedule, TournamentMatch match, bool canScore) {
     Widget row(IconData icon, String label, VoidCallback onTap) => ListTile(
@@ -236,7 +265,6 @@ class _ScoreScreenState extends State<ScoreScreen> {
           row(Icons.edit_outlined, 'Correct this result', () => tryAction(() =>
               _service.run('reopenMatch', widget.id, {'matchId': widget.matchId}))),
         if (canScore) ...[
-          row(Icons.scoreboard_outlined, 'Enter the final score', () => _finalScore(schedule, match)),
           row(Icons.directions_walk_rounded, "A team didn't turn up",
               () => _pickWinner(schedule, match, 'walkover')),
           row(Icons.healing_rounded, 'A team retired',
@@ -321,32 +349,42 @@ class _ScoreScreenState extends State<ScoreScreen> {
 }
 
 class _PointButton extends StatelessWidget {
-  const _PointButton({required this.team, required this.onTap});
+  const _PointButton({required this.team, required this.color, required this.onTap});
   final String team;
+  final Color color;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
+  Widget build(BuildContext context) => Raised(
         color: AppColors.ball,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 130),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text('Point to', style: AppFonts.body(13)),
-                const SizedBox(height: 4),
-                Text(team,
-                    textAlign: TextAlign.center,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppFonts.display(17)),
-              ]),
+        radius: 22,
+        depth: 9,
+        onTap: onTap,
+        padding: const EdgeInsets.all(12),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 92),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            // The same mark as beside the team's score.
+            Container(
+              width: 44, height: 8,
+              margin: const EdgeInsets.only(bottom: 8),
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: AppColors.ink, width: 1),
+              ),
             ),
-          ),
+            Text('Point to', style: AppFonts.body(13)),
+            const SizedBox(height: 2),
+            SizedBox(
+              width: double.infinity,
+              child: Text(team,
+                  textAlign: TextAlign.center,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppFonts.display(17)),
+            ),
+          ]),
         ),
       );
 }

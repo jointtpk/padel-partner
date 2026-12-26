@@ -3,6 +3,8 @@ import 'package:get/get.dart';
 
 import '../../app/routes.dart';
 import '../../core/models/tournament.dart';
+import '../../core/scene/pictures.dart';
+import '../../core/scene/tilt.dart';
 import '../../core/services/plan_service.dart';
 import '../../core/services/tournament_service.dart';
 import '../../core/theme/tokens.dart';
@@ -39,6 +41,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
           const TournamentHeader(
             title: 'Tournaments',
             subtitle: 'Enter with a partner, or follow the scores live.',
+            picture: TurningTrophy(size: Size(128, 132), shine: true),
           ),
           Expanded(
             child: StreamBuilder<List<Tournament>>(
@@ -91,8 +94,8 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
             SectionTitle(title),
             for (final t in list)
               Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: TournamentTile(tournament: t, now: now),
+                padding: const EdgeInsets.only(bottom: 12),
+                child: TiltOnScroll(child: TournamentTile(tournament: t, now: now)),
               ),
           ],
       ],
@@ -104,6 +107,7 @@ class _TournamentsScreenState extends State<TournamentsScreen> {
           Expanded(
             child: ActionButton('Create',
                 icon: Icons.add_rounded,
+                color: AppColors.ball,
                 onPressed: () async => createTournament(needsPro: needsPro)),
           ),
           const SizedBox(width: 10),
@@ -156,32 +160,40 @@ class TournamentTile extends StatelessWidget {
             : t.memberUids.contains(uid) && t.status == 'registration'
                 ? "You're invited"
                 : null;
-    final grey = AppColors.ink.withOpacity(0.7);
+    final live = t.status == 'live';
+    final color = live ? Colors.white : AppColors.ink;
+    final grey = color.withOpacity(live ? 0.85 : 0.7);
     return TournamentCard(
+      color: live ? AppColors.blue800 : Colors.white,
       onTap: () => Get.toNamed(Routes.tournament, arguments: t.id),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: Text(t.details.name, style: AppFonts.display(16))),
-          const SizedBox(width: 8),
-          t.status == 'live'
-              ? const LiveChip()
-              : PPChip(
-                  variant: t.isOpenAt(now) && !t.isFull ? ChipVariant.ball : ChipVariant.ghost,
-                  child: Text(t.statusLabel(now)),
-                ),
-        ]),
-        const SizedBox(height: 6),
-        Text(t.details.place, style: AppFonts.body(13, color: grey)),
-        Text('${t.details.dates} · ${t.details.format.label}',
-            style: AppFonts.body(13, color: grey)),
-        const SizedBox(height: 8),
-        Wrap(spacing: 12, children: [
-          Text('${t.teams.length} of ${t.details.maxTeams} teams',
-              style: AppFonts.mono(11, weight: FontWeight.w700)),
-          if (role != null)
-            Text(role,
-                style: AppFonts.mono(11, color: AppColors.blue800, weight: FontWeight.w700)),
-        ]),
+      child: Row(children: [
+        const TurningTrophy(size: Size(62, 74)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            live
+                ? const LiveChip()
+                : PPChip(
+                    variant: t.isOpenAt(now) && !t.isFull ? ChipVariant.ball : ChipVariant.ghost,
+                    child: Text(t.statusLabel(now)),
+                  ),
+            const SizedBox(height: 6),
+            Text(t.details.name, style: AppFonts.display(17, color: color)),
+            const SizedBox(height: 4),
+            Text(t.details.place, style: AppFonts.body(13, color: grey)),
+            Text('${t.details.dates} · ${t.details.format.label}',
+                style: AppFonts.body(13, color: grey)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 12, children: [
+              Text('${t.teams.length} of ${t.details.maxTeams} teams',
+                  style: AppFonts.mono(11, color: color, weight: FontWeight.w700)),
+              if (role != null)
+                Text(role,
+                    style: AppFonts.mono(11,
+                        color: live ? AppColors.ball : AppColors.blue800, weight: FontWeight.w700)),
+            ]),
+          ]),
+        ),
       ]),
     );
   }

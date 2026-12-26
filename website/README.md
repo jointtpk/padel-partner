@@ -8,7 +8,8 @@ A plain HTML, CSS and JavaScript site. There is nothing to install or build: ope
 | `privacy.html`, `terms.html`, `guidelines.html` | Policies |
 | `delete-account.html` | Account deletion page (Google Play asks for this link) |
 | `support.html` | Help and contact |
-| `g.html` | Shared game links (`/g/<id>`): shows the game and opens it in the app. Details come from the server's `gameInvite`. Also opens tournament links (`/t/<id>`) |
+| `g.html` | Shared game links (`/g/<id>`): shows the game and opens it in the app. Details come from the server's `gameInvite`. |
+| `t.html` | Tournament links (`/t/<id>`): opens the tournament in the app and, if its organiser put the scores on the web, shows them live. `js/scoreboard.js` asks the server's `tournamentScoreboard` every 10 seconds |
 | `code.html` | Where the link in a sign-in email leads. The app opens it itself and fills in the code (from version 15); without the app, this page shows it. The code comes after the `#`, so it never reaches the server |
 | `img/email-hero.jpg` | Picture in older sign-in emails, which load it from here. New ones have no picture |
 | `.well-known/` | Lets iPhone and Android open those links straight in the app. Holds the Apple team ID and all of Google Play's app signing fingerprints |

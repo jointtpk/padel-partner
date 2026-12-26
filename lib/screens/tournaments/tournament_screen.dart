@@ -9,16 +9,20 @@ import '../../app/routes.dart';
 import '../../core/mock_data.dart' show playerById;
 import '../../core/models/tournament.dart';
 import '../../core/open_alert.dart';
+import '../../core/scene/pictures.dart';
 import '../../core/services/deep_link_service.dart';
 import '../../core/services/tournament_service.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/ball_indicator.dart';
 import '../../core/widgets/circle_icon_button.dart';
 import '../../core/widgets/count_badge.dart';
+import '../../core/widgets/court_diagram.dart';
 import '../../core/widgets/safety_menu.dart';
 import '../../core/widgets/share_origin.dart';
 import '../../core/widgets/verified_tick.dart';
 import 'tournament_play.dart';
 import 'tournament_widgets.dart';
+import 'web_scores.dart';
 import '../../core/navigation.dart';
 
 class TournamentScreen extends StatefulWidget {
@@ -64,9 +68,16 @@ class _TournamentScreenState extends State<TournamentScreen> {
   Widget _page(Tournament t, Schedule schedule) {
     final uid = TournamentService.instance.myUid;
     final isOrganiser = t.organiserUid == uid;
-    final header = TournamentHeader(
+    final playing = schedule.matches.where((m) => m.isLive).firstOrNull;
+    TournamentHeader header([Widget? tabs]) => TournamentHeader(
       title: t.details.name,
       subtitle: '${t.statusLabel(DateTime.now())} · ${t.details.dates}',
+      champion: t.team(t.champion)?.name,
+      tabs: tabs,
+      // The match being played, if there is one.
+      picture: playing == null
+          ? const TurningTrophy(size: Size(118, 126), shine: true)
+          : MiniCourt(players: onCourt(t, playing), size: const Size(156, 126)),
       actions: [
         if (t.hasChatFor(uid)) _ChatButton(tournament: t),
         Builder(
@@ -98,7 +109,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
     if (tabs.length == 1) {
       return Scaffold(
         backgroundColor: AppColors.paper,
-        body: Column(children: [header, Expanded(child: about)]),
+        body: Column(children: [header(), Expanded(child: about)]),
       );
     }
     return DefaultTabController(
@@ -107,19 +118,20 @@ class _TournamentScreenState extends State<TournamentScreen> {
       child: Scaffold(
         backgroundColor: AppColors.paper,
         body: Column(children: [
-          header,
-          if (t.team(t.champion) case final champion?) _Champion(name: champion.name),
-          Material(
-            color: Colors.white,
-            child: TabBar(
-              labelStyle: AppFonts.body(13, weight: FontWeight.w700),
-              labelColor: AppColors.ink,
-              unselectedLabelColor: AppColors.ink.withOpacity(0.7),
-              indicatorColor: AppColors.blue800,
-              labelPadding: EdgeInsets.zero,
-              tabs: [for (final name in tabs.keys) Tab(text: name)],
-            ),
-          ),
+          header(TabBar(
+            labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+            indicator: const BallIndicator(),
+            indicatorSize: TabBarIndicatorSize.label,
+            dividerColor: Colors.transparent,
+            labelColor: AppColors.ball,
+            unselectedLabelColor: Colors.white.withOpacity(0.8),
+            labelStyle: AppFonts.body(14, weight: FontWeight.w600),
+            unselectedLabelStyle: AppFonts.body(14),
+            tabs: [
+              for (final name in tabs.keys)
+                Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text(name))),
+            ],
+          )),
           Expanded(child: TabBarView(children: tabs.values.toList())),
         ]),
       ),
@@ -169,23 +181,6 @@ class _ChatButton extends StatelessWidget {
             Positioned(top: -4, right: -4, child: ExcludeSemantics(child: CountBadge(unread))),
         ]);
       });
-}
-
-class _Champion extends StatelessWidget {
-  const _Champion({required this.name});
-  final String name;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        color: AppColors.ball,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        child: Row(children: [
-          const Icon(Icons.emoji_events_rounded, color: AppColors.ink),
-          const SizedBox(width: 10),
-          Expanded(child: Text('Champions: $name', style: AppFonts.display(15))),
-        ]),
-      );
 }
 
 class _About extends StatelessWidget {
@@ -240,6 +235,7 @@ class _About extends StatelessWidget {
             ]),
           ]),
         ),
+        if (t.status != 'cancelled') WebScoresCard(tournament: t, isOrganiser: isOrganiser),
         if (d.description.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text(d.description, style: AppFonts.body(13, height: 1.45)),
@@ -342,12 +338,13 @@ class _About extends StatelessWidget {
             }
           }),
         ),
-        if (!enough)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text('Needs at least ${t.details.format.minTeams} teams.',
-                style: AppFonts.body(12, color: AppColors.ink.withOpacity(0.7))),
-          ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+              '${enough ? '' : 'Needs at least ${t.details.format.minTeams} teams. '}'
+              'After the draw, each match gets a Keep score button.',
+              style: AppFonts.body(12, color: AppColors.ink.withOpacity(0.7), height: 1.35)),
+        ),
         const SizedBox(height: 10),
       ],
       Wrap(spacing: 8, runSpacing: 8, children: [
@@ -375,7 +372,7 @@ class _About extends StatelessWidget {
       if (!registering)
         Padding(
           padding: const EdgeInsets.only(top: 10),
-          child: Text('Open a match to keep its score.',
+          child: Text('To enter scores, open Matches and tap Keep score.',
               style: AppFonts.body(13, color: AppColors.ink.withOpacity(0.7))),
         ),
     ];

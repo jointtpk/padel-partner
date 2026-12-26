@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../core/models/player.dart';
+import '../../core/models/tournament.dart';
+import '../../core/scene/pictures.dart';
 import '../../core/services/backend_service.dart';
 import '../../core/services/billing_service.dart';
 import '../../core/services/plan_service.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/circle_icon_button.dart';
 import '../../core/widgets/plan_limit_sheet.dart';
+import '../../core/widgets/raised.dart';
 import '../../core/navigation.dart';
 import '../../core/messages.dart';
 
@@ -45,61 +49,126 @@ Future<bool> tryAction(Future<void> Function() action) async {
   }
 }
 
-/// The dark bar at the top of the tournament screens.
+/// The dark top of the tournament screens.
 class TournamentHeader extends StatelessWidget {
-  const TournamentHeader({super.key, required this.title, this.subtitle, this.actions = const []});
+  const TournamentHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.champion,
+    this.actions = const [],
+    this.picture,
+    this.tabs,
+  });
   final String title;
   final String? subtitle;
+
+  /// The winners, once the tournament is over.
+  final String? champion;
   final List<Widget> actions;
+
+  /// Beside the title.
+  final Widget? picture;
+  final Widget? tabs;
 
   @override
   Widget build(BuildContext context) => Container(
         width: double.infinity,
-        color: AppColors.blue900,
-        padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 12, 20, 18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(children: [
-              PageBackButton(),
-              const Spacer(),
-              for (final a in actions) ...[const SizedBox(width: 8), a],
-            ]),
-            const SizedBox(height: 14),
-            Text(title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppFonts.display(24, color: Colors.white, letterSpacing: -0.5)),
-            if (subtitle != null) ...[
-              const SizedBox(height: 4),
-              Text(subtitle!, style: AppFonts.body(13, color: Colors.white.withOpacity(0.8))),
-            ],
-          ],
+        clipBehavior: Clip.hardEdge,
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment(.7, .1),
+            radius: 1.1,
+            colors: [Color(0xFF3A5CC0), AppColors.blue900],
+          ),
         ),
+        child: Stack(children: [
+          if (champion != null) const Positioned.fill(child: FallingBalls()),
+          Padding(
+            padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 12, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  PageBackButton(),
+                  const Spacer(),
+                  for (final a in actions) ...[const SizedBox(width: 8), a],
+                ]),
+                const SizedBox(height: 8),
+                Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(title,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppFonts.display(24, color: Colors.white, letterSpacing: -0.5)),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 4),
+                        Text(subtitle!,
+                            style: AppFonts.body(13, color: Colors.white.withOpacity(0.85))),
+                      ],
+                      if (champion != null) ...[
+                        const SizedBox(height: 8),
+                        Text('Champions: $champion',
+                            style: AppFonts.display(15, color: AppColors.ball)),
+                      ],
+                    ]),
+                  ),
+                  if (picture != null) ...[
+                    const SizedBox(width: 8),
+                    // With large text the words need the room.
+                    MediaQuery.textScalerOf(context).scale(10) > 12
+                        ? SizedBox(width: 84, child: FittedBox(child: picture))
+                        : picture!,
+                  ],
+                ]),
+                SizedBox(height: tabs == null ? 18 : 8),
+                if (tabs != null) tabs!,
+              ],
+            ),
+          ),
+        ]),
       );
 }
 
+/// The colour of each side of a match: its shirts on the court, and the mark
+/// beside its name.
+Color sideColor(String side) =>
+    side == 'a' ? const Color(0xFFFFB884) : const Color(0xFF9BE0CC);
+
+/// The teams of [m] as the court shows them: the first one on the far side.
+/// Nobody while a team isn't known.
+Map<int, Player> onCourt(Tournament t, TournamentMatch m) => {
+      for (final (s, side) in const ['a', 'b'].indexed)
+        for (final (i, p) in (t.team(m.teamId(side))?.players ?? const <TournamentPlayer>[]).indexed)
+          s + i * 2: Player(
+            id: p.uid ?? '${m.teamId(side)}_$i',
+            name: p.name,
+            initials: p.initials.isEmpty ? _initials(p.name) : p.initials,
+            avatarColor: sideColor(side),
+            handle: '', level: 0, tier: '', badge: '', city: '',
+            wins: 0, games: 0, age: 0, gender: '',
+          ),
+    };
+
+String _initials(String name) =>
+    name.trim().split(RegExp(r'\s+')).take(2).map((w) => w.characters.firstOrNull ?? '').join().toUpperCase();
+
+/// A white card that stands off the page. [color] is for one that stands out.
 class TournamentCard extends StatelessWidget {
-  const TournamentCard({super.key, required this.child, this.onTap, this.padding = 16});
+  const TournamentCard({super.key, required this.child, this.onTap, this.padding = 16, this.color = Colors.white});
   final Widget child;
   final VoidCallback? onTap;
   final double padding;
+  final Color color;
 
   @override
-  Widget build(BuildContext context) => Material(
-        color: Colors.white,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(kBorderRadius),
-          side: const BorderSide(color: AppColors.line),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: EdgeInsets.all(padding),
-            child: SizedBox(width: double.infinity, child: child),
-          ),
-        ),
+  Widget build(BuildContext context) => Raised(
+        color: color,
+        radius: 20,
+        onTap: onTap,
+        padding: EdgeInsets.all(padding),
+        child: SizedBox(width: double.infinity, child: child),
       );
 }
 
@@ -260,34 +329,35 @@ class _ActionButtonState extends State<ActionButton> {
 
   @override
   Widget build(BuildContext context) {
-    final fg = widget.primary ? Colors.white : (widget.color ?? AppColors.ink);
-    final onPressed = _busy || widget.onPressed == null ? null : _run;
-    final child = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (_busy)
-          const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-        else if (widget.icon != null)
-          Icon(widget.icon, size: 18),
-        if (_busy || widget.icon != null) const SizedBox(width: 8),
-        Flexible(child: Text(widget.label, textAlign: TextAlign.center)),
-      ],
+    final color = widget.primary ? widget.color ?? AppColors.ink : Colors.white;
+    final fg = !widget.primary
+        ? widget.color ?? AppColors.ink
+        : color.computeLuminance() > .5 ? AppColors.ink : Colors.white;
+    final onTap = _busy || widget.onPressed == null ? null : _run;
+    final button = Raised(
+      color: color,
+      radius: 16,
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (_busy)
+            SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: fg))
+          else if (widget.icon != null)
+            Icon(widget.icon, size: 18, color: fg),
+          if (_busy || widget.icon != null) const SizedBox(width: 8),
+          Flexible(
+            child: Text(widget.label,
+                textAlign: TextAlign.center,
+                style: AppFonts.body(14, color: fg, weight: FontWeight.w700)),
+          ),
+        ],
+      ),
     );
-    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
-    const padding = EdgeInsets.symmetric(horizontal: 16, vertical: 14);
-    final text = AppFonts.body(14, weight: FontWeight.w700);
-    return widget.primary
-        ? FilledButton(
-            onPressed: onPressed,
-            style: FilledButton.styleFrom(
-                backgroundColor: widget.color ?? AppColors.ink, foregroundColor: fg,
-                padding: padding, shape: shape, textStyle: text),
-            child: child)
-        : OutlinedButton(
-            onPressed: onPressed,
-            style: OutlinedButton.styleFrom(
-                foregroundColor: fg, padding: padding, shape: shape, textStyle: text,
-                side: BorderSide(color: fg.withOpacity(0.25))),
-            child: child);
+    return onTap != null
+        ? button
+        : Semantics(button: true, enabled: false, child: Opacity(opacity: .5, child: button));
   }
 }

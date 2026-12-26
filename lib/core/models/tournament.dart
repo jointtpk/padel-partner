@@ -209,6 +209,7 @@ class Tournament {
     required this.registrationEndsAt,
     this.champion,
     this.playerUids,
+    this.webScores = false,
   });
 
   factory Tournament.fromMap(String id, Map<String, dynamic> m) => Tournament(
@@ -226,6 +227,7 @@ class Tournament {
         registrationEndsAt: _time(m['registrationEndsAt'])!,
         champion: m['champion'] as String?,
         playerUids: (m['playerUids'] as List?)?.cast<String>(),
+        webScores: m['webScores'] == true,
       );
 
   final String id;
@@ -245,10 +247,17 @@ class Tournament {
   /// tournament is from before there were chats and nobody has opened it yet.
   final List<String>? playerUids;
 
+  /// Whether anyone with the web address can follow the scores.
+  final bool webScores;
+
   bool get isDrawn => status == 'live' || status == 'finished';
   bool get isFull => teams.length >= details.maxTeams;
   bool isOpenAt(DateTime now) =>
       status == 'registration' && now.isBefore(registrationEndsAt);
+
+  /// Whether [uid] can keep the score of [m] now.
+  bool canScore(TournamentMatch m, String? uid) =>
+      uid == organiserUid && status == 'live' && m.isReady && m.result == null;
 
   TournamentTeam? team(String? id) =>
       teams.where((t) => t.id == id).firstOrNull;
