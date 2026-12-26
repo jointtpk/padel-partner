@@ -30,6 +30,37 @@ void main() {
     expect(shareGameMessage(game(spots: 1), 'u', isHost: true), contains('1 spot open'));
   });
 
+  group('location', () {
+    const pin = 'https://www.google.com/maps/search/?api=1&query=24.866100%2C67.063200';
+    final pinned = game().copyWith(pinLat: 24.8661, pinLng: 67.0632);
+
+    test('the pin goes out after the invitation link', () {
+      expect(shareGameMessage(pinned, 'https://x.test/g/1', isHost: true),
+          endsWith('Tap to join: https://x.test/g/1\nLocation: $pin'));
+    });
+
+    test('a pasted link wins over the pin', () {
+      String? url(String link) => courtMapUrl(pinned.copyWith(mapLink: link));
+      const link = 'https://maps.app.goo.gl/AbC1';
+      expect(url(link), link);
+      expect(url('KMC Padel\n$link'), link);
+      expect(url('maps.app.goo.gl/AbC1'), link);
+      expect(url('https://www.google.com/maps/place/KMC'), 'https://www.google.com/maps/place/KMC');
+      expect(url('near the park'), pin);
+    });
+
+    test('a link to anything but a map is left out', () {
+      for (final link in ['https://evil.test/x', 'https://evil.test/maps.app.goo.gl/x',
+          'https://maps.app.goo.gl.evil.test/x', 'https://www.google.com/url?q=x']) {
+        expect(courtMapUrl(game().copyWith(mapLink: link)), isNull, reason: link);
+      }
+    });
+
+    test('nothing is added without one', () {
+      expect(shareGameMessage(game(), 'u', isHost: true), isNot(contains('Location')));
+    });
+  });
+
   test("sharing someone else's game links to it without publishing", () async {
     expect(
       await DeepLinkService.buildShareUrl(game(), isHost: false),
