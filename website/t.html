@@ -44,13 +44,22 @@
 <div class="board on-blue" id="board" hidden>
   <div class="wrap">
     <div class="board-top">
-      <div><p class="board-state"><span class="pill" id="state"></span> <span id="updated" role="status"></span></p><h1 id="name"></h1><p class="lead" id="where"></p></div>
+      <div><p class="board-state"><span class="pill" id="state"></span> <span id="updated" role="status"></span></p><h1 id="name"></h1><p class="lead" id="where"></p><button class="btn btn-line" id="tv-link" type="button">Show on a TV</button></div>
       <img src="/img/trophy.webp" width="230" height="230" alt="">
     </div>
     <p class="champion" id="champion" hidden></p>
     <div id="scores"></div>
     <div class="board-app"><p id="more">Enter tournaments and keep the score in the Padel Partner app.</p><a class="btn btn-ball" id="open-too" href="/index.html">Open in the app</a></div>
   </div>
+</div>
+<div class="tv on-blue" id="tv" hidden>
+  <div class="tv-stage" id="tv-stage">
+    <div class="tv-top"><b id="tv-name"></b><span class="pill hot" id="tv-offline" hidden>No connection</span><span id="tv-clock"></span></div>
+    <h2 id="tv-title"></h2>
+    <div class="tv-body" id="tv-body"></div>
+    <div class="tv-foot"><span>Padel Partner</span><span>padelpartner-74b7d.web.app</span></div>
+  </div>
+  <div class="tv-buttons"><button class="btn btn-line" id="tv-full" type="button">Full screen</button><button class="btn btn-line" id="tv-close" type="button">Close</button></div>
 </div>
 </main>
 <footer class="site-foot on-blue">
