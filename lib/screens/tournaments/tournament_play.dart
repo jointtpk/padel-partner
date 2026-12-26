@@ -5,8 +5,14 @@ import 'package:intl/intl.dart';
 import '../../app/routes.dart';
 import '../../core/models/padel_score.dart';
 import '../../core/models/tournament.dart';
+import '../../core/scene/pictures.dart';
+import '../../core/scene/tilt.dart';
+import '../../core/services/tournament_service.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/court_diagram.dart';
+import '../../core/widgets/raised.dart';
 import 'tournament_widgets.dart';
+import 'web_scores.dart';
 
 /// The finished sets of a match, then the games of the set being played.
 List<SetScore> setsToShow(TournamentMatch m, ScoringRules rules) {
@@ -44,6 +50,14 @@ class ScoreLines extends StatelessWidget {
       return Padding(
         padding: EdgeInsets.symmetric(vertical: large ? 10 : 3),
         child: Row(children: [
+          if (large) ...[
+            Container(
+              width: 8, height: 30,
+              decoration: BoxDecoration(
+                  color: sideColor(side), borderRadius: BorderRadius.circular(4)),
+            ),
+            const SizedBox(width: 10),
+          ],
           Expanded(
             child: Text(
               schedule.side(match, side, short: !large),
@@ -109,9 +123,11 @@ class MatchCard extends StatelessWidget {
     final m = match;
     final when = DateFormat(compact ? 'EEE h:mm a' : 'h:mm a').format(m.startsAt.toLocal());
     final note = resultNote(m.result);
+    final canScore = !compact &&
+        schedule.tournament.canScore(m, TournamentService.instance.myUid);
     return TournamentCard(
       padding: compact ? 10 : 14,
-      onTap: () => Get.toNamed(Routes.score, arguments: (schedule.tournament.id, m.id)),
+      onTap: () => openMatch(schedule, m),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -134,8 +150,79 @@ class MatchCard extends StatelessWidget {
           ]),
           SizedBox(height: compact ? 2 : 6),
           ScoreLines(schedule: schedule, match: m),
+          if (canScore)
+            Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: KeepScoreButton(schedule: schedule, match: m),
+              ),
+            ),
         ],
       ),
+    );
+  }
+}
+
+void openMatch(Schedule schedule, TournamentMatch m) =>
+    Get.toNamed(Routes.score, arguments: (schedule.tournament.id, m.id));
+
+/// For the organiser, on a match that can be scored now.
+class KeepScoreButton extends StatelessWidget {
+  const KeepScoreButton({super.key, required this.schedule, required this.match});
+  final Schedule schedule;
+  final TournamentMatch match;
+
+  @override
+  Widget build(BuildContext context) => Raised(
+        color: AppColors.ball,
+        radius: 14,
+        depth: 4,
+        onTap: () => openMatch(schedule, match),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.scoreboard_outlined, size: 18, color: AppColors.ink),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(match.live ? 'Continue scoring' : 'Keep score',
+                style: AppFonts.body(14, weight: FontWeight.w700)),
+          ),
+        ]),
+      );
+}
+
+/// Shows the organiser which match to score next, first thing on the page.
+class _NextToScore extends StatelessWidget {
+  const _NextToScore({required this.schedule, required this.match});
+  final Schedule schedule;
+  final TournamentMatch match;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = match;
+    return TournamentCard(
+      color: AppColors.blue800,
+      onTap: () => openMatch(schedule, m),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(m.live ? 'You are scoring' : 'Next to score',
+                  style: AppFonts.body(13, color: AppColors.ball, weight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text('${schedule.side(m, 'a')} against ${schedule.side(m, 'b')}',
+                  style: AppFonts.display(17, color: Colors.white)),
+              const SizedBox(height: 4),
+              Text(
+                  '${schedule.title(m)} · ${DateFormat('EEE h:mm a').format(m.startsAt.toLocal())} · Court ${m.court}',
+                  style: AppFonts.body(12, color: Colors.white.withOpacity(0.9))),
+            ]),
+          ),
+          MiniCourt(players: onCourt(schedule.tournament, m), size: const Size(120, 92)),
+        ]),
+        const SizedBox(height: 10),
+        SizedBox(width: double.infinity, child: Center(child: KeepScoreButton(schedule: schedule, match: m))),
+      ]),
     );
   }
 }
@@ -161,13 +248,18 @@ class _MatchesTabState extends State<MatchesTab> {
         ? s.matches.where((m) => m.a == myTeam || m.b == myTeam).toList()
         : s.matches;
     final live = matches.where((m) => m.isLive).toList();
+    final toScore = s.matches.where((m) => s.tournament.canScore(m, widget.myUid));
+    final next = toScore.where((m) => m.live).firstOrNull ?? toScore.firstOrNull;
     final days = <String, List<TournamentMatch>>{};
     for (final m in matches.where((m) => !m.isLive)) {
       (days[DateFormat('EEEE d MMMM').format(m.startsAt.toLocal())] ??= []).add(m);
     }
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
+        if (next != null) _NextToScore(schedule: s, match: next),
+        WebScoresCard(
+            tournament: s.tournament, isOrganiser: s.tournament.organiserUid == widget.myUid),
         if (myTeam != null)
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -182,8 +274,8 @@ class _MatchesTabState extends State<MatchesTab> {
           SectionTitle(title),
           for (final m in list)
             Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: MatchCard(schedule: s, match: m),
+              padding: const EdgeInsets.only(bottom: 10),
+              child: TiltOnScroll(child: MatchCard(schedule: s, match: m)),
             ),
         ],
       ],
@@ -254,7 +346,9 @@ class StandingsTab extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(child: Text(team, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
         for (final (i, c) in cells.indexed)
-          SizedBox(width: i < 3 ? 26 : 46, child: Text(c, textAlign: TextAlign.center, style: style)),
+          SizedBox(width: i < 3 ? 26 : 46, 
+              child: FittedBox(
+                  fit: BoxFit.scaleDown, child: Text(c, maxLines: 1, style: style))),
       ]),
     );
   }
@@ -265,7 +359,7 @@ class BracketTab extends StatelessWidget {
   const BracketTab({super.key, required this.schedule});
   final Schedule schedule;
 
-  static const _width = 236.0, _gap = 28.0, _title = 40.0;
+  static const _width = 236.0, _gap = 28.0, _title = 40.0, _trophy = 104.0;
 
   @override
   Widget build(BuildContext context) {
@@ -281,8 +375,9 @@ class BracketTab extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none, // or the shadows would end in a line
         child: SizedBox(
-          width: left(s.rounds) + _width,
+          width: left(s.rounds) + _width + _trophy,
           height: _title + firstRound * height,
           child: CustomPaint(
             painter: _BracketLines([
@@ -296,6 +391,11 @@ class BracketTab extends StatelessWidget {
                       ),
             ]),
             child: Stack(children: [
+              Positioned(
+                left: left(s.rounds) + _width + 12,
+                top: middle(s.rounds, 0) - 50,
+                child: const TurningTrophy(size: Size(_trophy - 12, 100)),
+              ),
               for (var r = 1; r <= s.rounds; r++)
                 Positioned(
                   left: left(r), top: 0, width: _width,
@@ -321,20 +421,23 @@ class _BracketLines extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = AppColors.ink.withOpacity(0.25)
-      ..strokeWidth = 1.5
+    Paint line(Color color) => Paint()
+      ..color = color
+      ..strokeWidth = 5
+      ..strokeJoin = StrokeJoin.round
       ..style = PaintingStyle.stroke;
+    // Standing off the page like the cards.
+    final edge = line(const Color(0xFF93A6DC)), top = line(AppColors.blue200);
     for (final (from, to) in lines) {
       final x = (from.dx + to.dx) / 2;
-      canvas.drawPath(
-        Path()
-          ..moveTo(from.dx, from.dy)
-          ..lineTo(x, from.dy)
-          ..lineTo(x, to.dy)
-          ..lineTo(to.dx, to.dy),
-        paint,
-      );
+      final path = Path()
+        ..moveTo(from.dx, from.dy)
+        ..lineTo(x, from.dy)
+        ..lineTo(x, to.dy)
+        ..lineTo(to.dx, to.dy);
+      canvas
+        ..drawPath(path.shift(const Offset(0, 3)), edge)
+        ..drawPath(path, top);
     }
   }
 

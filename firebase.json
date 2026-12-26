@@ -14,12 +14,16 @@
         "function": { "functionId": "gameInvite", "region": "us-central1" }
       },
       {
+        "source": "/api/tournament/**",
+        "function": { "functionId": "tournamentScoreboard", "region": "us-central1" }
+      },
+      {
         "source": "/g/**",
         "destination": "/g.html"
       },
       {
         "source": "/t/**",
-        "destination": "/g.html"
+        "destination": "/t.html"
       }
     ],
     "headers": [

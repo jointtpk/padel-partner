@@ -13,7 +13,7 @@ Find a padel game near you, or host one and let other players request to join. P
 - **Group chats** — one for each game and each tournament, synced live across devices
 - **Friends** — send and accept friend requests, manage your list, DM friends
 - **Profile** — stats, level progression, history, partners
-- **Tournaments** — create one (free until Pro is on sale) with open or invite-only registration; the app makes the draw and schedule, and everyone follows the scores live
+- **Tournaments** — create one (free until Pro is on sale) with open or invite-only registration; the app makes the draw and schedule, and everyone follows the scores live, also on the web if the organiser turns that on
 - **Subscription** — Pro tier (in-app purchase) gives a verified gold tick
 
 ## Quick start

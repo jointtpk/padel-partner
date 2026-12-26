@@ -47,6 +47,21 @@ const status = (c) => (e) => e.code === c;
 const reason = (r) => (e) => e.details?.reason === r;
 const LOVE = 'aaaa'.repeat(6);
 
+describe('the web scoreboard', () => {
+  test('only the organiser puts it on the web, and it can come off again', async () => {
+    await create();
+    assert.equal((await read()).webScores, undefined);
+    await player('other');
+    await assert.rejects(act('other', 'setWebScores', { on: true }), status('permission-denied'));
+    await assert.rejects(act('boss', 'setWebScores', { on: 'yes' }), status('invalid-argument'));
+    await act('boss', 'setWebScores', { on: true });
+    await act('boss', 'save', { details: details({ name: 'New name' }) }); // editing keeps it
+    assert.equal((await read()).webScores, true);
+    await act('boss', 'setWebScores', { on: false });
+    assert.equal((await read()).webScores, false);
+  });
+});
+
 describe('creating', () => {
   test('is open to everyone until the owner says it needs Pro', async () => {
     await player('free');

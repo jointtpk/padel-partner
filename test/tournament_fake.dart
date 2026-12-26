@@ -38,11 +38,12 @@ StandingsRow _row(String team, int won, int lost, int sets, int games) => Standi
     });
 
 Tournament _tournament(String id, TournamentDetails d, String status, int teams,
-        [List<List<StandingsRow>> standings = const []]) =>
+        [List<List<StandingsRow>> standings = const [], bool webScores = false]) =>
     Tournament(
       id: id, details: d, status: status, organiserUid: 'boss',
       organiser: const TournamentPlayer(name: 'Hasnain', uid: 'boss', isPro: true),
       memberUids: const ['boss'], teams: _teams(teams), standings: standings,
+      webScores: webScores,
       registrationEndsAt: DateTime.now().add(const Duration(days: 3)),
     );
 
@@ -65,6 +66,9 @@ class FakeTournaments extends TournamentService {
     ])
       t.id: t,
   };
+
+  /// Whether the organiser put the scores on the web.
+  bool webScores = false;
 
   final _points = {'k1_1': '${'aaaabbbb' * 4}aaaaaaaa${'bbbbaaaa' * 2}bbbab'};
 
@@ -112,7 +116,12 @@ class FakeTournaments extends TournamentService {
   @override
   Stream<bool> watchNeedsPro() => _live(() => _needsPro);
   @override
-  Stream<Tournament?> watch(String id) => _live(() => _all[id]);
+  Stream<Tournament?> watch(String id) => _live(() {
+        final t = _all[id];
+        return t == null || !webScores
+            ? t
+            : _tournament(id, t.details, t.status, t.teams.length, t.standings, true);
+      });
   @override
   Stream<List<TournamentMatch>> watchMatches(String id) =>
       _live(() => id == 'signup' ? const [] : _matches);
@@ -141,6 +150,10 @@ class FakeTournaments extends TournamentService {
   Future<Map<String, dynamic>> run(String action, String id,
       [Map<String, dynamic> data = const {}]) async {
     calls.add((action, data));
+    if (action == 'setWebScores') {
+      webScores = data['on'] as bool;
+      _changed.add(null);
+    }
     return {};
   }
 

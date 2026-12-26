@@ -1,6 +1,7 @@
 /* Shared links look like /g/<game id> or /t/<tournament id>?code=<invite code>.
  * Phones with the app open them there directly. Everyone else lands here: show
- * the game, or say it's a tournament, and how to join. */
+ * the game, or say it's a tournament, and how to join. scoreboard.js then shows
+ * a tournament's scores if they are on the web. */
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
@@ -34,11 +35,10 @@
   }
   const how = android || ios
     ? `Open it in the app to ${tournament ? 'enter or follow the scores' : 'join'}.`
-    : 'To join, open this link on a phone with Padel Partner installed.';
+    : `To ${tournament ? 'enter or follow the scores' : 'join'}, open this link on a phone with Padel Partner installed.`;
   status.textContent = how;
   if (tournament) {
     document.title = 'Padel tournament · Padel Partner';
-    $('title').textContent = 'You’re invited to a tournament';
     return;
   }
 

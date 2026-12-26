@@ -7,7 +7,8 @@ import {
 import { resultOfSets, scoreOf } from './scoring.js';
 import { fail, isId, planOf, publicSnapshot, rateLimit, text } from './shared.js';
 
-// tournaments/{id}                 details, teams and standings; anyone signed in can open it
+// tournaments/{id}                 details, teams and standings; anyone signed in can open it.
+//                                  With `webScores` true, also anyone on the web; see scoreboard.js
 // tournaments/{id}/matches/{id}    the schedule and scores. The organiser's app
 //                                  writes each point straight to `points`, so
 //                                  scoring keeps working on a weak connection;
@@ -372,6 +373,16 @@ async function openChat({ db }, uid, { id }) {
   });
 }
 
+/** Puts the scores on the website for anyone with the link, or takes them off. */
+async function setWebScores({ db }, uid, { id, on }) {
+  const { doc } = refs(db, id);
+  if (typeof on !== 'boolean') fail('invalid-argument', 'Choose on or off.');
+  await db.runTransaction(async (tx) => {
+    organisedBy(await tx.get(doc), uid);
+    tx.update(doc, { webScores: on });
+  });
+}
+
 /** Closes registration, makes a random draw and schedules every match. */
 async function makeDraw(ctx, uid, { id }) {
   const { db, now } = ctx;
@@ -546,7 +557,7 @@ const reopenMatch = (ctx, uid, data) => changeMatch(ctx, uid, data, (t, m) => {
 
 const ACTIONS = {
   save, cancel, enter, addTeam, removeTeam, invite, useCode, makeDraw, undoDraw, finishMatch, reopenMatch,
-  openChat,
+  openChat, setWebScores,
 };
 
 /** One function for all of them, so that it is usually already running when needed. */

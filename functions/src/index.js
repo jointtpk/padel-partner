@@ -21,6 +21,7 @@ import * as places from './places.js';
 import { APP_ID, applyPurchase } from './purchases.js';
 import * as players from './players.js';
 import * as push from './push.js';
+import { serveScoreboard } from './scoreboard.js';
 import { fail } from './shared.js';
 import { matchChanged, tournament as runTournament } from './tournaments.js';
 
@@ -155,6 +156,9 @@ export const stopCoupon = signedIn((uid, data) => coupons.stopCoupon(context(), 
 
 /** Public: what a shared game link shows in a browser. */
 export const gameInvite = onRequest((req, res) => serveInvite(db, req, res));
+
+/** Public: the scoreboard of a tournament whose organiser turned it on. */
+export const tournamentScoreboard = onRequest((req, res) => serveScoreboard(db, req, res));
 
 /** App Store Server Notifications V2: renewals, cancellations and refunds. */
 export const appStoreNotifications = onRequest(async (req, res) => {

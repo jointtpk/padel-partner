@@ -7,11 +7,14 @@ import 'package:get/get.dart';
 import 'package:padel_partner/app/controllers/app_controller.dart';
 import 'package:padel_partner/core/models/padel_score.dart';
 import 'package:padel_partner/core/models/tournament.dart';
+import 'package:padel_partner/core/scene/moving.dart';
+import 'package:padel_partner/core/scene/pictures.dart';
 import 'package:padel_partner/core/services/deep_link_service.dart';
 import 'package:padel_partner/core/services/tournament_service.dart';
 import 'package:padel_partner/screens/tournaments/score_screen.dart';
 import 'package:padel_partner/screens/tournaments/tournament_form_screen.dart';
 import 'package:padel_partner/screens/tournaments/tournament_screen.dart';
+import 'package:padel_partner/screens/tournaments/tournament_widgets.dart';
 import 'package:padel_partner/screens/tournaments/tournaments_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -147,6 +150,67 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Create'), findsNothing); // Pro isn't on sale here
       expect(find.text('Enter a code'), findsOneWidget);
+    });
+
+    testWidgets('the organiser finds where to keep the score', (tester) async {
+      fake.setPoints('k1_1', '');
+      await show(tester, const TournamentScreen(id: 'cup'));
+      expect(find.text('You are scoring'), findsOneWidget);
+      expect(find.text('Continue scoring'), findsWidgets);
+      await show(tester, const SizedBox());
+      fake.uid = 'someone';
+      await show(tester, const TournamentScreen(id: 'cup'));
+      expect(find.text('Continue scoring'), findsNothing);
+      expect(find.text('Scoreboard on the web'), findsNothing); // off, so nothing to see
+      fake.webScores = true;
+      fake.setPoints('k1_1', 'a');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Scoreboard on the web'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Switch), findsNothing);
+      expect(find.text(DeepLinkService.tournamentUrl('cup')), findsOneWidget);
+    });
+
+    testWidgets('the web address shows only once the scores are on the web', (tester) async {
+      await show(tester, const TournamentScreen(id: 'signup')); // invite-only
+      await tester.tap(find.text('Scoreboard on the web'));
+      await tester.pumpAndSettle();
+      final url = find.text(DeepLinkService.tournamentUrl('signup')); // without the code
+      expect(url, findsNothing);
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(fake.calls.single.$1, 'setWebScores');
+      expect(fake.calls.single.$2, {'on': true});
+      expect(url, findsOneWidget);
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(url, findsNothing);
+    });
+
+    testWidgets('the pictures move, also for the champions', (tester) async {
+      scenesMove = true;
+      addTearDown(() => scenesMove = false);
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Future<void> run(Widget screen) async {
+        await tester.pumpWidget(GetMaterialApp(home: screen));
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(tester.takeException(), null);
+        await tester.pumpWidget(const SizedBox());
+      }
+
+      await run(const TournamentsScreen());
+      await run(const ScoreScreen(id: 'cup', matchId: 'k1_0'));
+      await run(const Scaffold(
+        body: TournamentHeader(
+          title: 'Winter Cup',
+          champion: 'Ali Khan & Sana Tariq',
+          picture: TurningTrophy(size: Size(118, 126), shine: true),
+        ),
+      ));
     });
 
     testWidgets('list, form and registration fit with large text', (tester) async {
