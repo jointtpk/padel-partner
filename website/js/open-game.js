@@ -48,9 +48,25 @@
     dt.textContent = term; dd.textContent = value;
     $('facts').append(dt, dd);
   };
+  const maps = 'https://www.google.com/maps/';
+  /* The host's own map link or pin. Without either, the best there is to offer
+   * is a search for the club by name, which may not find it. */
+  const showMap = ({ mapLink, pin, club, area }) => {
+    const spot = pin && encodeURIComponent(`${pin.lat},${pin.lng}`);
+    if (mapLink || spot) $('map').href = mapLink || `${maps}search/?api=1&query=${spot}`;
+    else {
+      $('map').href = `${maps}search/?api=1&query=${encodeURIComponent([club, area, 'Pakistan'].filter(Boolean).join(', '))}`;
+      $('map').textContent = 'Search on Google Maps';
+    }
+    $('directions').hidden = !spot; // a map link has its own directions button
+    if (spot) $('directions').href = `${maps}dir/?api=1&destination=${spot}`;
+    else if (mapLink) $('map').textContent = 'Map and directions';
+  };
   const show = (g) => {
     $('club').textContent = g.club;
-    $('place').textContent = [g.area, g.court].filter(Boolean).join(' · ');
+    $('place').textContent = g.court;
+    $('area').textContent = g.area || g.club;
+    showMap(g);
     const posted = g.postedAt && new Date(g.postedAt)
       .toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Asia/Karachi' });
     row('When', `${g.when}, ${g.time}`);

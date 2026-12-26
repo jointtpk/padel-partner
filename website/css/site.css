@@ -316,6 +316,14 @@ a[href^="tel:"] { white-space: nowrap; }
 .center [hidden] { display: none; }
 .invite { width: min(100%, 400px); margin: 0 auto; padding: 22px; text-align: left; font-size: 1rem; }
 .invite b { font-size: 1.5rem; overflow-wrap: anywhere; }
+.where { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 12px; margin-top: 16px; padding: 14px; border-radius: 14px; background: var(--ball); }
+.where svg { width: 32px; height: 32px; }
+.where small { display: block; font-size: .875rem; }
+.where strong { display: block; font: 400 1.25rem/1.2 var(--display); overflow-wrap: anywhere; }
+.where .go { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.where .btn { flex: 1 1 auto; min-height: 46px; padding: 0 16px; font-size: .94rem; }
+.where .btn:not(.btn-ink) { border-color: var(--ink); }
+.where .btn:not(.btn-ink):hover { background: var(--ball-soft); }
 .invite dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 18px; margin: 16px 0 0; }
 .invite dt { color: var(--muted); } .invite dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
 
