@@ -273,7 +273,8 @@ service cloud.firestore {
       }
 
       // Points are added or undone one at a time, so a second phone with an
-      // old score can't overwrite a newer one.
+      // old score can't overwrite a newer one. No score yet is checked apart,
+      // because the rules can't take an empty part of a text.
       function validScoring(old, new) {
         return new.diff(old).affectedKeys().hasOnly(['points', 'live', 'court', 'startsAt'])
           && old.result == null && old.a != null && old.b != null
@@ -284,9 +285,9 @@ service cloud.firestore {
           && new.points.matches('[ab]*')
           && (new.points == old.points
             || (new.points.size() == old.points.size() + 1
-              && new.points[0:old.points.size()] == old.points)
+              && (old.points == '' || new.points[0:old.points.size()] == old.points))
             || (new.points.size() == old.points.size() - 1
-              && old.points[0:new.points.size()] == new.points));
+              && (new.points == '' || old.points[0:new.points.size()] == new.points)));
       }
     }
 
