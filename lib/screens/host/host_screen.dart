@@ -420,6 +420,9 @@ class _Step1Court extends StatelessWidget {
             keyboardType: TextInputType.url,
             onChanged: (_) {},
           ),
+          const SizedBox(height: 8),
+          Text("Anyone with the game's link can see the location.",
+              style: AppFonts.body(12, color: Colors.white.withOpacity(0.70))),
         ],
       ),
     );
