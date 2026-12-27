@@ -33,6 +33,8 @@ String shareGameMessage(Game game, String url, {required bool isHost}) {
   final spots = game.spots > 0
       ? '${game.spots} spot${game.spots == 1 ? '' : 's'} open'
       : 'Line-up is full';
+  // After the invitation, as WhatsApp shows a preview of the first link.
+  final location = courtMapUrl(game);
   return [
     isHost ? "I'm hosting a padel game!" : 'Check out this padel game!',
     '',
@@ -42,7 +44,27 @@ String shareGameMessage(Game game, String url, {required bool isHost}) {
     '$spots',
     '',
     '${game.spots > 0 ? 'Tap to join' : 'See the game'}: $url',
+    if (location != null) 'Location: $location',
   ].join('\n');
+}
+
+/// Links to a map, and nothing else a host could type in. The same as in
+/// functions/src/invite.js.
+final _mapLink = RegExp(
+    r'(?:^|\s)(?:https?://)?'
+    r'((?:maps\.app\.goo\.gl/|goo\.gl/maps/|maps\.apple\.com/|maps\.google\.com(?:\.pk)?/|(?:www\.)?google\.com(?:\.pk)?/maps[/?@])\S+)',
+    caseSensitive: false);
+
+/// A map link to the court: the one the host pasted, else their pin. Null if
+/// they gave neither.
+String? courtMapUrl(Game game) {
+  // Sharing from Google Maps can put the place's name in front of the link.
+  final pasted = _mapLink.firstMatch(game.mapLink ?? '');
+  if (pasted != null) return 'https://${pasted[1]}';
+  final (lat, lng) = (game.pinLat, game.pinLng);
+  if (lat == null || lng == null) return null;
+  return 'https://www.google.com/maps/search/?api=1'
+      '&query=${lat.toStringAsFixed(6)}%2C${lng.toStringAsFixed(6)}';
 }
 
 String _fmt(int n) => n

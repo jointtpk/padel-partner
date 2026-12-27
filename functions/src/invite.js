@@ -1,11 +1,21 @@
 import { isId } from './shared.js';
 
+// Links to a map, and nothing else a host could type in. The same as in the
+// app's share_game_sheet.dart.
+const MAP_LINK = /(?:^|\s)(?:https?:\/\/)?((?:maps\.app\.goo\.gl\/|goo\.gl\/maps\/|maps\.apple\.com\/|maps\.google\.com(?:\.pk)?\/|(?:www\.)?google\.com(?:\.pk)?\/maps[/?@])\S+)/i;
+const mapLinkOf = (game) => {
+  const pasted = MAP_LINK.exec(game.mapLink ?? '');
+  return pasted && `https://${pasted[1]}`;
+};
+
 /** What the public invite page may show. Anyone with the link can read this, so
- *  it names nobody and leaves out the exact address and map pin. */
+ *  it names nobody. The host chooses whether to mark the court on a map. */
 export function inviteOf(game) {
   const { club, area, court, when, time, duration, level, vibe, price, spots, total } = game;
   return {
     club, area, court, when, time, duration, level, vibe, price, spots, total,
+    mapLink: mapLinkOf(game),
+    pin: game.pinLat != null && game.pinLng != null ? { lat: game.pinLat, lng: game.pinLng } : null,
     // 'when' can be "Tomorrow", which only means something next to this date.
     postedAt: game.createdAt?.toDate().toISOString() ?? null,
   };

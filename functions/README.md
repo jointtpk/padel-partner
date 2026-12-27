@@ -24,7 +24,7 @@ Cloud Functions that do what the app can't be trusted to do itself: check sign-i
 | `onAlert` | Pushes each new alert to the player's phones |
 | `remindPlayers` | Every 10 minutes, reminds everyone in a game that starts within the hour, once |
 | `deleteAccount` | Deletes the account's data |
-| `gameInvite` | Public. The game details a shared link shows in a browser, through the website's `/api/game/<id>`. Names nobody |
+| `gameInvite` | Public. The game details a shared link shows in a browser, through the website's `/api/game/<id>`, with the court's location if the host gave one. Names nobody |
 | `tournamentScoreboard` | Public. The scoreboard at `/t/<id>`, through the website's `/api/tournament/<id>`. Only for tournaments whose organiser turned it on, and with first names only. See `src/scoreboard.js` |
 
 How the limits count: cancelling a hosted game doesn't give it back. A join request counts when it is sent and is given back if the host declines or cancels. Replying in a chat someone else opened never counts. New accounts have no limits for 23 days.
