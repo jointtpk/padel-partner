@@ -65,14 +65,32 @@ jobs:
           running() { sim 30 spawn "$UDID" launchctl list > jobs.txt; grep -q "$BUNDLE_ID" jobs.txt || { echo "::error::The app closed $1"; exit 1; }; }
           shot() { sim 60 io "$UDID" screenshot "shots/$1.png"; }
 
-          sim 180 install "$UDID" build/ios/iphonesimulator/Runner.app
+          # Counts the links the app says it got, from its own log.
+          links() { sim 60 spawn "$UDID" log show --last 15m --style compact --predicate 'eventMessage CONTAINS "DeepLinkService got padelpartner://code"' | grep -c 'got padelpartner://code' || true; }
+          expect_links() {
+            for _ in 1 2 3 4 5 6; do n=$(links); [ "$n" -ge "$1" ] && return; sleep 10; done
+            echo "::error::The app didn't get the link $2"; exit 1
+          }
+
+          # Answers "Open in Padel Partner?" ahead, as nobody is there to tap it.
+          sim 60 spawn "$UDID" defaults write com.apple.launchservices.schemeapproval \
+            'com.apple.CoreSimulator.CoreSimulatorBridge-->padelpartner' "$BUNDLE_ID"
+          sim 240 install "$UDID" build/ios/iphonesimulator/Runner.app
           sim 90 launch "$UDID" "$BUNDLE_ID"
           sleep 30; shot 1-opened; running "on opening"
-          sim 60 openurl "$UDID" 'padelpartner://code?c=123456' || echo "::warning::openurl gave no answer"
-          sleep 5; shot 2-link-while-open; running "on a link"
+          sim 60 openurl "$UDID" 'padelpartner://code?c=123456'
+          expect_links 1 "while open"; shot 2-link-while-open; running "on a link"
           sim 30 terminate "$UDID" "$BUNDLE_ID"
-          sim 60 openurl "$UDID" 'padelpartner://code?c=123456' || echo "::warning::openurl gave no answer"
-          sleep 20; shot 3-link-while-closed; running "when a link opened it"
+          sim 60 openurl "$UDID" 'padelpartner://code?c=123456'
+          expect_links 2 "that opened it"; shot 3-link-while-closed; running "when a link opened it"
+          echo "The app opened, and got a link both while open and while closed" >> "$GITHUB_STEP_SUMMARY"
+      - name: Show what the app logged
+        if: failure()
+        timeout-minutes: 4
+        run: |
+          perl -e 'alarm shift; exec @ARGV' 120 xcrun simctl spawn "$UDID" log show --last 12m --style compact \
+            --predicate 'process == "Runner" AND (eventMessage CONTAINS "flutter" OR messageType == error OR messageType == fault)' | tail -80 || true
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/Runner*.ips 2>/dev/null | head -2); do echo "== $f"; head -c 6000 "$f"; done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

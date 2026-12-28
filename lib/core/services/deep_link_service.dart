@@ -115,6 +115,8 @@ class DeepLinkService {
   }
 
   void _handle(Uri uri) {
+    // The iPhone build check looks for this. No code or id goes in the log.
+    if (kDebugMode) debugPrint('DeepLinkService got ${uri.scheme}://${uri.host}');
     final code = signInCode(uri);
     if (code != null) {
       openSignInCode(code);
