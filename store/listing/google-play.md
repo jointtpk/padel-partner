@@ -2,27 +2,30 @@
 
 **App name** (30 max)
 
-Padel Partner
+Padel Partner: Find Players
 
 **Short description** (80 max)
 
-Find a padel game, or host one and fill your court with players at your level.
+Find padel players and join games in Karachi, Lahore, Islamabad and more cities.
 
 **Full description** (4,000 max)
 
-Short of a fourth? Padel Partner helps you find a game, or fill the one you're hosting.
+Short of a fourth? Padel Partner is the app for padel players in Pakistan. Find a padel match that needs a player, host your own, or run a whole tournament.
 
-FIND A GAME
-Browse open courts and filter by level, vibe, day and area. Each game shows the club, the time, the price per player and who is already in.
+FIND PADEL GAMES NEAR YOU
+Browse open games and filter by level, vibe, day and area. Each game shows the club, the time, the price per player and who is already in. See the line-up on a 3D court and ask to join the open place.
 
-HOST A MATCH
-Add your club, court, date and time, and choose a vibe: competitive, social, practice or beginner-friendly. The app works out the price per player. Approve requests yourself, or let players join automatically. Share a link to fill the last spots.
+HOST A PADEL MATCH
+Add your club, court, date and time, and choose a vibe: competitive, social, practice or beginner-friendly. The app splits the court cost between the players. Approve requests yourself, or let players join automatically. Share a link to fill the last spots.
+
+ORGANISE PADEL TOURNAMENTS
+Create a knockout, a league, or groups followed by a knockout. Teams enter with a partner, the app makes the draw, and you score each match point by point. Players follow the tables, the bracket and the live scores in the app, or on a web scoreboard you can share.
 
 PLAY AT YOUR LEVEL
 Every player and every game has a level, from Rookie to Elite, so you know what you're walking into.
 
-SORT IT OUT IN THE CHAT
-Each match has its own group chat. Add the good ones as friends and message them for the next game.
+CHAT AND MAKE FRIENDS
+Each match and tournament has its own group chat. Find players by name, add the good ones as friends and invite them to your next game.
 
 FREE TO USE
 New players have no limits for their first 23 days. After that, you can host 2 games, join 4 and start 5 new chats a month.
@@ -30,6 +33,7 @@ New players have no limits for their first 23 days. After that, you can host 2 g
 STAY IN CONTROL
 Report or block any player, and delete your account from inside the app.
 
+WHERE YOU CAN PLAY
 Areas are listed for Karachi, Lahore, Islamabad, Rawalpindi, Faisalabad, Multan, Peshawar and Quetta. How many games you see depends on how many players near you are hosting.
 
 Padel Partner doesn't book courts or handle court payments. Players arrange those between themselves.
@@ -52,6 +56,6 @@ Pro is left out until it can be bought in both stores (owner's decision, 23 Dece
 |---|---|
 | Icon, 512 x 512 | `store/play-icon-512.png` |
 | Feature graphic, 1024 x 500 | `store/listing/feature-graphic.png` |
-| Phone screenshots, 1440 x 2560 (9:16), iPhone status bar cropped off | `store/listing/screenshots/google-play/` |
+| Phone screenshots, 1440 x 2560 (9:16) | `store/listing/screenshots/google-play/` |
 
-The players, clubs and messages in the screenshots are made up.
+The players, clubs and messages in the screenshots are made up. To retake them, see `tool/store_screenshots/README.md`.
