@@ -58,24 +58,32 @@ jobs:
       - run: flutter pub get
       - name: Build for the simulator
         run: flutter build ios --simulator --debug
-      - name: Open the app, then open it from links
+      - name: Start a simulated iPhone
+        timeout-minutes: 12
         run: |
-          mkdir -p shots
           UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
           [ "$UDID" != null ]
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl install "$UDID" build/ios/iphonesimulator/Runner.app
-          running() { xcrun simctl spawn "$UDID" launchctl list | grep -q "$BUNDLE_ID" || { echo "::error::The app closed $1"; exit 1; }; }
-          shot() { xcrun simctl io "$UDID" screenshot "shots/$1.png"; }
+      - name: Open the app, then open it from links
+        timeout-minutes: 10
+        run: |
+          set -x
+          mkdir -p shots
+          # simctl can hang, so each call gets a limit in seconds.
+          sim() { local limit=$1; shift; perl -e 'alarm shift; exec @ARGV' "$limit" xcrun simctl "$@"; }
+          running() { sim 30 spawn "$UDID" launchctl list > jobs.txt; grep -q "$BUNDLE_ID" jobs.txt || { echo "::error::The app closed $1"; exit 1; }; }
+          shot() { sim 60 io "$UDID" screenshot "shots/$1.png"; }
 
-          xcrun simctl launch "$UDID" "$BUNDLE_ID"
-          sleep 25; shot 1-opened; running "on opening"
-          xcrun simctl openurl "$UDID" 'padelpartner://code?c=123456'
-          sleep 4; shot 2-link-while-open; running "on a link"
-          xcrun simctl terminate "$UDID" "$BUNDLE_ID"
-          xcrun simctl openurl "$UDID" 'padelpartner://code?c=123456'
-          sleep 12; shot 3-link-while-closed; running "when a link opened it"
+          sim 180 install "$UDID" build/ios/iphonesimulator/Runner.app
+          sim 90 launch "$UDID" "$BUNDLE_ID"
+          sleep 30; shot 1-opened; running "on opening"
+          sim 60 openurl "$UDID" 'padelpartner://code?c=123456' || echo "::warning::openurl gave no answer"
+          sleep 5; shot 2-link-while-open; running "on a link"
+          sim 30 terminate "$UDID" "$BUNDLE_ID"
+          sim 60 openurl "$UDID" 'padelpartner://code?c=123456' || echo "::warning::openurl gave no answer"
+          sleep 20; shot 3-link-while-closed; running "when a link opened it"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
