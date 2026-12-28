@@ -33,7 +33,7 @@ android {
 
     defaultConfig {
         applicationId = "pk.jointt.padelpartner"
-        minSdk = maxOf(flutter.minSdkVersion, 23) // Firebase Auth requires 23+
+        minSdk = maxOf(flutter.minSdkVersion, 24) // Firebase requires 24+
         targetSdk = 36 // Google Play requires a recent target API level
         versionCode = flutter.versionCode
         versionName = flutter.versionName

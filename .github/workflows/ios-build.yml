@@ -1,0 +1,84 @@
+name: iPhone build check
+
+# Builds the iPhone app with Xcode 27, unsigned, and opens it on a simulated
+# iPhone. It has no Apple details and sends nothing to Apple.
+on:
+  pull_request:
+    paths: ['ios/**', 'pubspec.*', '.github/workflows/ios-build.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+  FLUTTER_VERSION: '3.47.9' # keep in step with release.yml
+  BUNDLE_ID: pk.jointt.padelpartner
+
+jobs:
+  release-build:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build archive without signing
+        run: flutter build ipa --release --no-codesign
+      - name: Check it was built with the iOS 27 SDK
+        run: |
+          APP=build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app
+          SDK=$(/usr/libexec/PlistBuddy -c 'Print DTSDKName' "$APP/Info.plist")
+          echo "Built with $SDK, $(xcodebuild -version | tr '\n' ' ')" | tee -a "$GITHUB_STEP_SUMMARY"
+          [[ "$SDK" == iphoneos27* ]]
+          /usr/libexec/PlistBuddy -c 'Print UIApplicationSceneManifest' "$APP/Info.plist"
+      - name: Check the release workflow can add notifications and links
+        run: tool/ios_add_entitlements.sh build/ios/archive/Runner.xcarchive X5N2HGC9SY
+      - name: Check the upload tool is there
+        run: xcrun altool --help 2>&1 | grep -iE -A2 'upload-app|upload-package'
+
+  opens-on-iphone:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build for the simulator
+        run: flutter build ios --simulator --debug
+      - name: Open the app, then open it from links
+        run: |
+          mkdir -p shots
+          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          [ "$UDID" != null ]
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" build/ios/iphonesimulator/Runner.app
+          running() { xcrun simctl spawn "$UDID" launchctl list | grep -q "$BUNDLE_ID" || { echo "::error::The app closed $1"; exit 1; }; }
+          shot() { xcrun simctl io "$UDID" screenshot "shots/$1.png"; }
+
+          xcrun simctl launch "$UDID" "$BUNDLE_ID"
+          sleep 25; shot 1-opened; running "on opening"
+          xcrun simctl openurl "$UDID" 'padelpartner://code?c=123456'
+          sleep 4; shot 2-link-while-open; running "on a link"
+          xcrun simctl terminate "$UDID" "$BUNDLE_ID"
+          xcrun simctl openurl "$UDID" 'padelpartner://code?c=123456'
+          sleep 12; shot 3-link-while-closed; running "when a link opened it"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: iphone-screenshots
+          path: shots
+          retention-days: 7

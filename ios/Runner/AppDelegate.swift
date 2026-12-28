@@ -4,24 +4,28 @@ import FirebaseCore
 import Flutter
 import GoogleMaps
 
-@UIApplicationMain
-@objc class AppDelegate: FlutterAppDelegate {
+@main
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
     GMSServices.provideAPIKey("AIzaSyComvJLAEofRoYMijFa1YVAkXJX7U-kuN4")
     configureFirebase()
-    GeneratedPluginRegistrant.register(with: self)
-    setUpTone()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  /// Runs once the app's window has its Flutter engine, which is after
+  /// didFinishLaunching. Apps built with Xcode 27 have to start this way.
+  func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+    GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    setUpTone(messenger: engineBridge.applicationRegistrar.messenger())
   }
 
   /// Plays the notification sound for news inside the app. Like a notification,
   /// it is quiet when the phone is on silent.
-  private func setUpTone() {
-    guard let messenger = registrar(forPlugin: "PadelNotifications")?.messenger(),
-      let url = Bundle.main.url(forResource: "padel_tone", withExtension: "wav")
+  private func setUpTone(messenger: FlutterBinaryMessenger) {
+    guard let url = Bundle.main.url(forResource: "padel_tone", withExtension: "wav")
     else { return }
     var tone: SystemSoundID = 0
     AudioServicesCreateSystemSoundID(url as CFURL, &tone)
