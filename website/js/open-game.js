@@ -67,17 +67,26 @@
     $('place').textContent = g.court;
     $('area').textContent = g.area || g.club;
     showMap(g);
-    const posted = g.postedAt && new Date(g.postedAt)
-      .toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Asia/Karachi' });
-    row('When', `${g.when}, ${g.time}`);
-    if (/^(today|tomorrow)$/i.test(g.when) && posted) row('Posted on', posted);
+    const day = (iso, more) => new Date(iso)
+      .toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Asia/Karachi', ...more });
+    if (g.startsAt) row('When', `${day(g.startsAt, { weekday: 'long' })}, ${g.time}`);
+    else {
+      // Made by an older app version, which only has the day as the host picked it
+      row('When', `${g.when}, ${g.time}`);
+      if (/^(today|tomorrow)$/i.test(g.when) && g.postedAt) row('Posted on', day(g.postedAt));
+    }
     row('Length', g.duration);
     row('Level', g.level);
     row('Price', `Rs ${Number(g.price).toLocaleString('en-US')} per head`);
-    row('Players', g.spots > 0 ? `${g.spots} of ${g.total} spots open` : 'Full');
+    const started = g.startsAt && new Date(g.startsAt) <= new Date();
+    if (!started) row('Players', g.spots > 0 ? `${g.spots} of ${g.total} spots open` : 'Full');
     $('game').hidden = false;
     document.title = `Padel at ${g.club} · Padel Partner`;
-    if (!(g.spots > 0)) status.textContent = 'This game is full right now.';
+    if (started) {
+      $('title').textContent = 'This game has already started';
+      status.textContent = 'You can no longer join it. You can find other games in the app.';
+      open.hidden = true;
+    } else if (!(g.spots > 0)) status.textContent = 'This game is full right now.';
   };
   fetch(`/api/game/${id}`).then(async (res) => {
     if (res.status === 404) {

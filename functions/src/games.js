@@ -102,12 +102,10 @@ export async function requestToJoin({ db, now }, uid, { gameId, note = '' }) {
       fail('failed-precondition', "You're already in this game.");
     }
     if (request.data()?.status === 'pending') return 'pending';
+    if (g.startsAt <= now.getTime()) fail('failed-precondition', 'This game has already started.');
     if (!(g.spots > 0)) fail('failed-precondition', 'This game is full.');
     const invited = request.data()?.status === 'invited';
     const joinsNow = g.autoApprove === true || invited;
-    if (joinsNow && g.startsAt <= now.getTime()) {
-      fail('failed-precondition', 'This game has already started.');
-    }
 
     const plan = planOf(entitlement.data(), now);
     const joins = used.data()?.joins ?? [];

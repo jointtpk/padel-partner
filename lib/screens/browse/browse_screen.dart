@@ -33,7 +33,8 @@ class BrowseController extends GetxController {
   /// Merged pool: Firestore-side games (shared from AppController) + this
   /// device's locally-hosted games, deduplicated by id (a host's own game
   /// appears in both — local takes priority since it's the authoritative
-  /// copy on this device).
+  /// copy on this device). Leaves out games nobody can join any more, because
+  /// they have started.
   List<Game> get pool {
     final byId = <String, Game>{};
     for (final g in AppController.to.remoteGames) {
@@ -42,7 +43,7 @@ class BrowseController extends GetxController {
     for (final g in AppController.to.hostedGames) {
       byId[g.id] = g;
     }
-    return byId.values.toList();
+    return byId.values.where((g) => !GameTime.hasStarted(g)).toList();
   }
 
   List<Game> get filtered {
