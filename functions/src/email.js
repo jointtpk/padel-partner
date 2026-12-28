@@ -5,7 +5,12 @@ import nodemailer from 'nodemailer';
 const SENDER = 'codes@jointt.pk';
 const SUPPORT = 'padel@jointt.pk';
 
-const message = (code) => `Type ${code} in the app within 10 minutes to continue. See you on court!`;
+// Opens the app with the code filled in, or a page that shows it. The code
+// comes after the #, which browsers never send to the website.
+const link = (code) => `https://padelpartner-74b7d.web.app/code.html#${code}`;
+
+const message = (code, url) =>
+  `Type ${code} in the app within 10 minutes to continue, or tap ${url} to fill it in. See you on court!`;
 
 /**
  * The email for a code, for nodemailer.
@@ -21,8 +26,8 @@ export const codeEmail = (to, code) => ({
   to: { name: '', address: to },
   replyTo: SUPPORT,
   subject: 'Your Padel Partner sign-in',
-  text: `${message(code)}\n`,
-  html: `<p>${message(code)}</p>`,
+  text: `${message(code, link(code))}\n`,
+  html: `<p>${message(code, `<a href="${link(code)}">${link(code)}</a>`)}</p>`,
 });
 
 /** Sends a code from our own mailbox. `server` replaces its address in tests. */
