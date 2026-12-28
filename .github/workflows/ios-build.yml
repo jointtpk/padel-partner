@@ -23,7 +23,7 @@ jobs:
   # One job, as GitHub often has no second Xcode 27 machine free.
   build-and-open:
     runs-on: xcode-27
-    timeout-minutes: 75
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
@@ -32,6 +32,58 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
+      - name: Start a simulated iPhone # first, as it is slow for its first few minutes
+        timeout-minutes: 15
+        run: |
+          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          [ "$UDID" != null ]
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+      - name: Build for the simulator
+        run: flutter build ios --simulator --debug
+      - name: Open the app, then open it from links
+        timeout-minutes: 30
+        run: |
+          set -x
+          mkdir -p shots
+          # simctl can hang, so each call gets a limit in seconds.
+          sim() { local limit=$1; shift; perl -e 'alarm shift; exec @ARGV' "$limit" xcrun simctl "$@"; }
+          running() { sim 300 spawn "$UDID" launchctl list > jobs.txt; grep -q "$BUNDLE_ID" jobs.txt || { echo "::error::The app closed $1"; exit 1; }; }
+          shot() { sim 300 io "$UDID" screenshot "shots/$1.png"; }
+
+          # Counts the links the app says it got, from its own log.
+          links() { sim 300 spawn "$UDID" log show --last 30m --style compact --predicate 'eventMessage CONTAINS "DeepLinkService got padelpartner://code"' | grep -c 'got padelpartner://code' || true; }
+          expect_links() {
+            for _ in 1 2 3 4 5 6; do n=$(links); [ "$n" -ge "$1" ] && return; sleep 10; done
+            echo "::error::The app didn't get the link $2"; exit 1
+          }
+
+          # Answers "Open in Padel Partner?" ahead, as nobody is there to tap it.
+          sim 300 spawn "$UDID" defaults write com.apple.launchservices.schemeapproval \
+            'com.apple.CoreSimulator.CoreSimulatorBridge-->padelpartner' "$BUNDLE_ID"
+          sim 300 install "$UDID" build/ios/iphonesimulator/Runner.app
+          sim 300 launch "$UDID" "$BUNDLE_ID"
+          sleep 30; shot 1-opened; running "on opening"
+          sim 300 openurl "$UDID" 'padelpartner://code?c=123456'
+          expect_links 1 "while open"; shot 2-link-while-open; running "on a link"
+          sim 300 terminate "$UDID" "$BUNDLE_ID"
+          sim 300 openurl "$UDID" 'padelpartner://code?c=123456'
+          expect_links 2 "that opened it"; shot 3-link-while-closed; running "when a link opened it"
+          echo "The app opened, and got a link both while open and while closed" >> "$GITHUB_STEP_SUMMARY"
+      - name: Show what the app logged
+        if: failure()
+        timeout-minutes: 8
+        run: |
+          perl -e 'alarm shift; exec @ARGV' 300 xcrun simctl spawn "$UDID" log show --last 30m --style compact \
+            --predicate 'process == "Runner" AND (eventMessage CONTAINS "flutter" OR messageType == error OR messageType == fault)' | tail -80 || true
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/Runner*.ips 2>/dev/null | head -2); do echo "== $f"; head -c 6000 "$f"; done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: iphone-screenshots
+          path: shots
+          retention-days: 7
       - name: Build archive without signing
         run: flutter build ipa --release --no-codesign
       - name: Check it was built with the iOS 27 SDK
@@ -45,55 +97,3 @@ jobs:
         run: tool/ios_add_entitlements.sh build/ios/archive/Runner.xcarchive X5N2HGC9SY
       - name: Check the upload tool is there
         run: xcrun altool --help 2>&1 | grep -iE -A2 'upload-app|upload-package'
-      - name: Build for the simulator
-        run: flutter build ios --simulator --debug
-      - name: Start a simulated iPhone
-        timeout-minutes: 12
-        run: |
-          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
-          [ "$UDID" != null ]
-          echo "UDID=$UDID" >> "$GITHUB_ENV"
-          xcrun simctl boot "$UDID"
-          xcrun simctl bootstatus "$UDID" -b
-      - name: Open the app, then open it from links
-        timeout-minutes: 10
-        run: |
-          set -x
-          mkdir -p shots
-          # simctl can hang, so each call gets a limit in seconds.
-          sim() { local limit=$1; shift; perl -e 'alarm shift; exec @ARGV' "$limit" xcrun simctl "$@"; }
-          running() { sim 30 spawn "$UDID" launchctl list > jobs.txt; grep -q "$BUNDLE_ID" jobs.txt || { echo "::error::The app closed $1"; exit 1; }; }
-          shot() { sim 60 io "$UDID" screenshot "shots/$1.png"; }
-
-          # Counts the links the app says it got, from its own log.
-          links() { sim 60 spawn "$UDID" log show --last 15m --style compact --predicate 'eventMessage CONTAINS "DeepLinkService got padelpartner://code"' | grep -c 'got padelpartner://code' || true; }
-          expect_links() {
-            for _ in 1 2 3 4 5 6; do n=$(links); [ "$n" -ge "$1" ] && return; sleep 10; done
-            echo "::error::The app didn't get the link $2"; exit 1
-          }
-
-          # Answers "Open in Padel Partner?" ahead, as nobody is there to tap it.
-          sim 60 spawn "$UDID" defaults write com.apple.launchservices.schemeapproval \
-            'com.apple.CoreSimulator.CoreSimulatorBridge-->padelpartner' "$BUNDLE_ID"
-          sim 240 install "$UDID" build/ios/iphonesimulator/Runner.app
-          sim 90 launch "$UDID" "$BUNDLE_ID"
-          sleep 30; shot 1-opened; running "on opening"
-          sim 60 openurl "$UDID" 'padelpartner://code?c=123456'
-          expect_links 1 "while open"; shot 2-link-while-open; running "on a link"
-          sim 30 terminate "$UDID" "$BUNDLE_ID"
-          sim 60 openurl "$UDID" 'padelpartner://code?c=123456'
-          expect_links 2 "that opened it"; shot 3-link-while-closed; running "when a link opened it"
-          echo "The app opened, and got a link both while open and while closed" >> "$GITHUB_STEP_SUMMARY"
-      - name: Show what the app logged
-        if: failure()
-        timeout-minutes: 4
-        run: |
-          perl -e 'alarm shift; exec @ARGV' 120 xcrun simctl spawn "$UDID" log show --last 12m --style compact \
-            --predicate 'process == "Runner" AND (eventMessage CONTAINS "flutter" OR messageType == error OR messageType == fault)' | tail -80 || true
-          for f in $(ls -t ~/Library/Logs/DiagnosticReports/Runner*.ips 2>/dev/null | head -2); do echo "== $f"; head -c 6000 "$f"; done
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
-        with:
-          name: iphone-screenshots
-          path: shots
-          retention-days: 7
