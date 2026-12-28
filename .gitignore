@@ -20,9 +20,9 @@ ios/.symlinks/
 ios/Flutter/Flutter.framework
 ios/Flutter/Flutter.podspec
 ios/Pods/
-ios/Runner.xcworkspace/
 ios/Runner/GoogleService-Info.plist
 *.xcworkspace
+!ios/Runner.xcworkspace
 
 # IDE
 .idea/
