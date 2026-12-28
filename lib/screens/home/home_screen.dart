@@ -641,13 +641,14 @@ class _FeedSection extends StatelessWidget {
       //   2. Games discovered via Firestore (other hosts) — deduplicated
       //      against the local list and against games the user has
       //      already booked or is hosting themselves.
+      // Nobody can join a game that has started, so those are left out.
       final bookedIds = store.bookings.map((b) => b.gameId).toSet();
       final hostedIds = store.hostedGames.map((g) => g.id).toSet();
       final feed = <Game>[
         ...store.hostedGames.where((g) => !bookedIds.contains(g.id)),
         ...store.remoteGames.where((g) =>
             !hostedIds.contains(g.id) && !bookedIds.contains(g.id)),
-      ];
+      ].where((g) => !GameTime.hasStarted(g)).toList();
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,

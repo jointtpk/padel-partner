@@ -5,7 +5,7 @@ import { inviteOf, serveInvite } from '../src/invite.js';
 const stored = {
   id: 'g_1', club: 'KMC', area: 'PECHS', court: 'Maidan · Outdoor', when: 'Tomorrow', time: '11:00 PM',
   duration: '60 min', level: 'Rookie', vibe: 'Social', price: 1875, spots: 3, total: 4,
-  createdAt: { toDate: () => new Date('2026-12-23T09:00:00Z') },
+  startsAt: Date.parse('2026-12-24T18:00:00Z'), createdAt: { toDate: () => new Date('2026-12-23T09:00:00Z') },
   hostUid: 'secret-uid', hostSnapshot: { name: 'Ali Khan', age: 30 }, playerIds: ['me', 'other-uid'],
   playerSnapshots: { 'other-uid': { name: 'Sara' } }, address: 'House 5', pinLat: 24.8, pinLng: 67, mapLink: 'KMC Padel\nhttps://maps.app.goo.gl/AbC1', totalCost: 7500,
 };
@@ -24,7 +24,7 @@ test('shows the game without naming anyone', async () => {
   assert.equal(status, 200);
   assert.deepEqual(body, {
     club: 'KMC', area: 'PECHS', court: 'Maidan · Outdoor', when: 'Tomorrow', time: '11:00 PM', duration: '60 min',
-    level: 'Rookie', vibe: 'Social', price: 1875, spots: 3, total: 4, postedAt: '2026-12-23T09:00:00.000Z',
+    level: 'Rookie', vibe: 'Social', price: 1875, spots: 3, total: 4, startsAt: '2026-12-24T18:00:00.000Z', postedAt: '2026-12-23T09:00:00.000Z',
     mapLink: 'https://maps.app.goo.gl/AbC1', pin: { lat: 24.8, lng: 67 },
   });
   assert.match(headers['Cache-Control'], /s-maxage/);
@@ -40,6 +40,9 @@ test('only links to a map are shown', () => {
 test('a game without a location', () => {
   const { mapLink, pin } = inviteOf({ ...stored, mapLink: null, pinLat: null, pinLng: null });
   assert.deepEqual([mapLink, pin], [null, null]);
+});
+test('a game from an older app version has no start', () => {
+  assert.equal(inviteOf({ ...stored, startsAt: undefined }).startsAt, null);
 });
 test('a cancelled game is a 404', async () => assert.equal((await get('/api/game/g_2')).status, 404));
 test('ids that could reach another document are refused before any read', async () => {

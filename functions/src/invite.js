@@ -16,6 +16,8 @@ export function inviteOf(game) {
     club, area, court, when, time, duration, level, vibe, price, spots, total,
     mapLink: mapLinkOf(game),
     pin: game.pinLat != null && game.pinLng != null ? { lat: game.pinLat, lng: game.pinLng } : null,
+    // Null for games made by older app versions.
+    startsAt: game.startsAt ? new Date(game.startsAt).toISOString() : null,
     // 'when' can be "Tomorrow", which only means something next to this date.
     postedAt: game.createdAt?.toDate().toISOString() ?? null,
   };

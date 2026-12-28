@@ -568,8 +568,8 @@ describe('auto-approve', () => {
     assert.equal((await db.doc(`stats/${inside[0]}`).get()).data().games, 1);
   });
 
-  test('off, the host decides; on, nobody joins after the start', async () => {
-    const [h, a] = [await player('h'), await player('a')];
+  test('off, the host decides; either way, nobody joins or asks after the start', async () => {
+    const [h, a, b] = [await player('h'), await player('a'), await player('b')];
     const startsAt = now.getTime() + 3600e3;
     await createGame(ctx, h, { ...game('manual'), startsAt });
     await createGame(ctx, h, { ...game('auto'), autoApprove: true, startsAt });
@@ -577,6 +577,8 @@ describe('auto-approve', () => {
     assert.deepEqual((await db.doc('games/manual').get()).data().playerIds, ['me']);
     later(2 * 3600e3);
     await assert.rejects(requestToJoin(ctx, a, { gameId: 'auto' }), status('failed-precondition'));
+    await assert.rejects(requestToJoin(ctx, b, { gameId: 'manual' }), status('failed-precondition'));
+    assert.equal((await db.doc(`games/manual/requests/${b}`).get()).exists, false);
   });
 });
 
