@@ -322,6 +322,7 @@ class _StepInfo extends StatelessWidget {
           controller: ctrl.emailController,
           placeholder: 'you@email.com',
           keyboardType: TextInputType.emailAddress,
+          autofillHints: const [AutofillHints.email],
           onChanged: (_) => ctrl.edited(),
         ),
 
@@ -801,6 +802,7 @@ class _AppTextField extends StatelessWidget {
     required this.controller,
     required this.placeholder,
     this.keyboardType,
+    this.autofillHints = const [],
     this.onChanged,
     this.properCase = false,
   });
@@ -808,6 +810,7 @@ class _AppTextField extends StatelessWidget {
   final TextEditingController controller;
   final String placeholder;
   final TextInputType? keyboardType;
+  final List<String> autofillHints;
   final void Function(String)? onChanged;
   final bool properCase;
 
@@ -816,6 +819,7 @@ class _AppTextField extends StatelessWidget {
     return TextField(
       controller: controller,
       keyboardType: keyboardType,
+      autofillHints: autofillHints,
       textCapitalization: properCase ? TextCapitalization.words : TextCapitalization.none,
       inputFormatters: [if (properCase) const ProperCaseFormatter()],
       style: AppFonts.body(15, color: Colors.white),

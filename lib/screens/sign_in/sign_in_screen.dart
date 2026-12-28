@@ -267,6 +267,7 @@ class _SignInScreenState extends State<SignInScreen> {
     return TextField(
       controller: _emailCtrl,
       keyboardType: TextInputType.emailAddress,
+      autofillHints: const [AutofillHints.email],
       autofocus: true,
       style: AppFonts.body(15, color: Colors.white),
       onChanged: (_) {
