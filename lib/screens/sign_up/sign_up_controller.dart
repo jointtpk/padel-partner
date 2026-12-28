@@ -218,8 +218,8 @@ class SignUpController extends GetxController {
     }
   }
 
-  /// Puts in the code from the email's link. The player still taps the button.
-  bool _fillCode(String code) {
+  /// Puts in the code from the email's link, or a copied one. The player still taps the button.
+  bool fillCode(String code) {
     if (step.value > 2 || isLoading.value) return true;
     if (step.value == 1) return false;
     otpController.text = code;
@@ -230,7 +230,7 @@ class SignUpController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    DeepLinkService.instance.addCodePage(_fillCode);
+    DeepLinkService.instance.addCodePage(fillCode);
     bioText.value = bioController.text;
     otpText.value = otpController.text;
     bioController.addListener(() => bioText.value = bioController.text);
@@ -239,7 +239,7 @@ class SignUpController extends GetxController {
 
   @override
   void onClose() {
-    DeepLinkService.instance.removeCodePage(_fillCode);
+    DeepLinkService.instance.removeCodePage(fillCode);
     nameController.dispose();
     emailController.dispose();
     otpController.dispose();

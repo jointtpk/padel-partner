@@ -10,6 +10,7 @@ import '../../core/services/deep_link_service.dart';
 import '../../core/services/user_storage.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/messages.dart';
+import '../../core/widgets/paste_code_button.dart';
 import '../../core/widgets/resend_code_button.dart';
 
 class SignInScreen extends StatefulWidget {
@@ -29,7 +30,8 @@ class _SignInScreenState extends State<SignInScreen> {
   bool _loading = false;
   String _error = '';
 
-  /// From the email's link. A typed code signs in by itself, this one doesn't.
+  /// From the email's link, or found copied. A typed code signs in by itself,
+  /// this one doesn't.
   String? _linkCode;
 
   @override
@@ -142,7 +144,10 @@ class _SignInScreenState extends State<SignInScreen> {
       backgroundColor: AppColors.blue900,
       resizeToAvoidBottomInset: true,
       body: SafeArea(
-        child: Padding(
+        // Scrolls where the keyboard leaves too little room, on small phones.
+        child: CustomScrollView(slivers: [SliverFillRemaining(
+          hasScrollBody: false,
+          child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -252,7 +257,8 @@ class _SignInScreenState extends State<SignInScreen> {
               ),
             ],
           ),
-        ),
+          ),
+        )]),
       ),
     ));
   }
@@ -320,8 +326,22 @@ class _SignInScreenState extends State<SignInScreen> {
           ),
         ),
         const SizedBox(height: 18),
-        Center(
-          child: ResendCodeButton(busy: _loading, onResend: _resendCode),
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            PasteCodeButton(
+              busy: _loading,
+              controller: _otpCtrl,
+              onPaste: (code) {
+                _linkCode = null; // signs in by itself, like a typed code
+                _otpCtrl.text = code;
+              },
+              onReturn: _fillCode,
+            ),
+            ResendCodeButton(busy: _loading, onResend: _resendCode),
+          ],
         ),
       ],
     );

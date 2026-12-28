@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:padel_partner/app/app_pages.dart';
@@ -6,6 +8,7 @@ import 'package:padel_partner/app/controllers/app_controller.dart';
 import 'package:padel_partner/app/routes.dart';
 import 'package:padel_partner/core/services/backend_service.dart';
 import 'package:padel_partner/core/services/deep_link_service.dart';
+import 'package:padel_partner/core/widgets/paste_code_button.dart';
 import 'package:padel_partner/screens/sign_up/sign_up_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -95,6 +98,23 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('the code step fits a small phone with the keyboard open', (tester) async {
+    await start(tester, Routes.signIn);
+    await tester.enterText(find.byType(TextField), 'zara@example.com');
+    await tester.tap(find.text('Send code →'));
+    await rest(tester);
+    tester.view.physicalSize = const Size(375, 667);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+    tester.platformDispatcher.textScaleFactorTestValue = 0.5; // the wide test font
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await rest(tester);
+    await tester.scrollUntilVisible(find.text('Sign in →'), 50,
+        scrollable: find.byType(Scrollable).first);
+    expect(tester.getBottomLeft(find.text('Sign in →')).dy, lessThan(407));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('sign up fills in the code and waits for the tap', (tester) async {
     await start(tester, Routes.signUp);
     final ctrl = Get.find<SignUpController>();
@@ -122,5 +142,112 @@ void main() {
     expect(find.textContaining('Enter your email here first'), findsOneWidget);
     expect(backend.calls, isEmpty);
     await tester.pumpAndSettle(const Duration(seconds: 7));
+  });
+
+  group('a copied code', () {
+    String? copied;
+    late int looks;
+
+    setUp(() {
+      looks = 0;
+      copied = null;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method != 'Clipboard.getData') return null;
+        looks++;
+        return copied == null ? null : {'text': copied};
+      });
+      addTearDown(() =>
+          messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    });
+
+    Future<void> toCodePage(WidgetTester tester) async {
+      await start(tester, Routes.signIn);
+      await tester.enterText(find.byType(TextField), 'zara@example.com');
+      await tester.tap(find.text('Send code →'));
+      await rest(tester);
+    }
+
+    Future<void> leaveAndReturn(WidgetTester tester) async {
+      for (final state in [
+        AppLifecycleState.inactive, AppLifecycleState.hidden,
+        AppLifecycleState.paused, AppLifecycleState.hidden,
+        AppLifecycleState.inactive, AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await rest(tester);
+    }
+
+    String boxes(WidgetTester tester) => tester
+        .widget<PasteCodeButton>(find.byType(PasteCodeButton)).controller.text;
+
+    test('is six digits and nothing else', () {
+      expect(PasteCodeButton.codeIn('012345'), '012345');
+      expect(PasteCodeButton.codeIn(' 012 345\n'), '012345');
+      for (final other in [null, '', '12345', '1234567', 'Code 012345', '٠١٢٣٤٥']) {
+        expect(PasteCodeButton.codeIn(other), isNull, reason: other);
+      }
+    });
+
+    testWidgets('signs in when the paste button is tapped', (tester) async {
+      await toCodePage(tester);
+      await tester.tap(find.text('Paste code'));
+      await rest(tester);
+      expect(find.textContaining('Copy the 6-digit code'), findsOneWidget);
+      expect(backend.calls, hasLength(1));
+
+      copied = '012345';
+      await tester.pump(const Duration(seconds: 8));
+      await rest(tester);
+      await tester.tap(find.text('Paste code'));
+      await rest(tester);
+      expect(backend.calls.last, ('verifySignInCode', '012345'));
+      expect(backend.calls, hasLength(2));
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('fills in on the way back and waits for the tap', (tester) async {
+      await toCodePage(tester);
+      copied = '012345';
+      await leaveAndReturn(tester);
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        // Looking would make the iPhone ask for permission.
+        expect(looks, 0);
+        expect(boxes(tester), isEmpty);
+      } else {
+        expect(boxes(tester), '012345');
+        expect(backend.calls, [('requestSignInCode', null)]);
+
+        // Cleared by the player, so it isn't put back.
+        await tester.enterText(find.byType(EditableText), '');
+        await leaveAndReturn(tester);
+        expect(boxes(tester), isEmpty);
+
+        // Doesn't replace what they are typing.
+        await tester.enterText(find.byType(EditableText), '67');
+        copied = '111222';
+        await leaveAndReturn(tester);
+        expect(boxes(tester), '67');
+        expect(backend.calls, hasLength(1));
+      }
+      await tester.pumpWidget(const SizedBox());
+    }, variant: const TargetPlatformVariant(
+        {TargetPlatform.android, TargetPlatform.iOS}));
+
+    testWidgets('goes into sign up, which waits for the tap', (tester) async {
+      await start(tester, Routes.signUp);
+      final ctrl = Get.find<SignUpController>();
+      ctrl.emailController.text = 'zara@example.com';
+      ctrl.step.value = 2;
+      await rest(tester);
+      copied = '012345';
+      await tester.tap(find.text('Paste code'));
+      await rest(tester);
+      expect(ctrl.otpController.text, '012345');
+      expect(backend.calls, isEmpty);
+      await tester.pumpWidget(const SizedBox());
+    });
   });
 }
