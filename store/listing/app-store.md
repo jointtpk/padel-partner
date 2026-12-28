@@ -1,16 +1,18 @@
 # App Store listing (draft)
 
-**Name** (30 max): Padel Partner by Jointt
+**Name** (30 max): Padel Partner: Find Players
 
-**Subtitle** (30 max): Find players, fill your court
+**Subtitle** (30 max): Games & tournaments, Pakistan
 
 **Promotional text** (170 max)
 
-Short of a fourth? Browse open padel games by level, day and area, or host your own and let players ask to join.
+Short of a fourth? Browse open padel games by level, day and area, host your own, or run a tournament with live scores.
 
 **Keywords** (100 max, comma separated)
 
-padel,tennis,match,court,host,game,racket,sports,doubles,karachi,lahore,islamabad,pakistan,social
+karachi,lahore,islamabad,rawalpindi,faisalabad,match,court,club,host,doubles,racket,score,tennis
+
+Apple already searches the name, subtitle and categories, so none of those words are repeated here.
 
 **Description:** use the full description in `google-play.md`, then add these lines:
 
@@ -23,7 +25,7 @@ padel,tennis,match,court,host,game,racket,sports,doubles,karachi,lahore,islamaba
 **Support URL:** https://padelpartner-74b7d.web.app/support.html
 **Privacy policy URL:** https://padelpartner-74b7d.web.app/privacy.html
 
-**iPhone screenshots:** six in `store/listing/screenshots/app-store-medium/` (saved in App Store Connect). Larger 1320 x 2868 versions are in `store/listing/screenshots/app-store/`. The players, clubs and messages are made up.
+**iPhone screenshots:** seven, in `store/listing/screenshots/app-store/` (1320 x 2868) and `store/listing/screenshots/app-store-medium/` (1206 x 2622). Only the first three show in search results. The players, clubs and messages are made up. To retake them, see `tool/store_screenshots/README.md`.
 **iPad screenshots:** not needed, the app is iPhone-only.
 
 **Countries:** Pakistan only
