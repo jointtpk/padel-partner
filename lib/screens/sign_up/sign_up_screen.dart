@@ -10,6 +10,7 @@ import '../../core/photo_picker.dart';
 import '../../core/proper_case.dart';
 import '../../core/theme/tokens.dart';
 import 'sign_up_controller.dart';
+import '../../core/widgets/paste_code_button.dart';
 import '../../core/widgets/resend_code_button.dart';
 import '../../core/navigation.dart';
 
@@ -468,9 +469,22 @@ class _StepOtp extends StatelessWidget {
         Center(
           child: Column(
             children: [
-              Obx(() => ResendCodeButton(
-                    busy: ctrl.isLoading.value,
-                    onResend: ctrl.resendCode,
+              Obx(() => Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    children: [
+                      PasteCodeButton(
+                        busy: ctrl.isLoading.value,
+                        controller: ctrl.otpController,
+                        onPaste: ctrl.fillCode,
+                        onReturn: ctrl.fillCode,
+                      ),
+                      ResendCodeButton(
+                        busy: ctrl.isLoading.value,
+                        onResend: ctrl.resendCode,
+                      ),
+                    ],
                   )),
               const SizedBox(height: 8),
               Text(
