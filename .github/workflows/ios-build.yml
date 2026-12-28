@@ -41,7 +41,7 @@ jobs:
       - name: Start a simulated iPhone # first, as it is slow for its first few minutes
         timeout-minutes: 15
         run: |
-          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-2")) | .value[] | select(.name | startswith("iPhone"))][-1].udid')
+          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-2")) | .value[] | select(.name | test("^iPhone [0-9]+ Pro$"))][-1].udid')
           [ "$UDID" != null ]
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID"
