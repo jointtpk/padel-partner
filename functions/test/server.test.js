@@ -83,6 +83,14 @@ describe('sign-in', () => {
     later(10 * 60e3 + 1);
     await assert.rejects(verifyCode(ctx, { email: 'a@b.co', code, ip: 'x' }), reason('expired'));
   });
+  test('a new code cancels the one before it', async () => {
+    const old = await askCode('a@b.co');
+    const code = await askCode('a@b.co');
+    if (old !== code) {
+      await assert.rejects(verifyCode(ctx, { email: 'a@b.co', code: old, ip: 'x' }), reason('wrong'));
+    }
+    assert.ok((await verifyCode(ctx, { email: 'a@b.co', code, ip: 'x' })).token);
+  });
   test("one person's code doesn't work for another email", async () => {
     const code = await askCode('a@b.co');
     await askCode('c@d.co');
