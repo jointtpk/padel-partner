@@ -20,9 +20,15 @@ env:
   BUNDLE_ID: pk.jointt.padelpartner
 
 jobs:
-  # One job, as GitHub often has no second Xcode 27 machine free.
+  # Xcode 27 is what the release uses, but GitHub often has no such machine free
+  # and cancels the job after 15 minutes. Re-run it then. macos-26 (Xcode 26)
+  # starts at once and tests the same app code.
   build-and-open:
-    runs-on: xcode-27
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [xcode-27, macos-26]
+    runs-on: ${{ matrix.machine }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -35,7 +41,7 @@ jobs:
       - name: Start a simulated iPhone # first, as it is slow for its first few minutes
         timeout-minutes: 15
         run: |
-          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-2")) | .value[] | select(.name | startswith("iPhone"))][-1].udid')
           [ "$UDID" != null ]
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID"
@@ -81,12 +87,14 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: iphone-screenshots
+          name: iphone-screenshots-${{ matrix.machine }}
           path: shots
           retention-days: 7
       - name: Build archive without signing
+        if: matrix.machine == 'xcode-27'
         run: flutter build ipa --release --no-codesign
       - name: Check it was built with the iOS 27 SDK
+        if: matrix.machine == 'xcode-27'
         run: |
           APP=build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app
           SDK=$(/usr/libexec/PlistBuddy -c 'Print DTSDKName' "$APP/Info.plist")
@@ -94,6 +102,8 @@ jobs:
           [[ "$SDK" == iphoneos27* ]]
           /usr/libexec/PlistBuddy -c 'Print UIApplicationSceneManifest' "$APP/Info.plist"
       - name: Check the release workflow can add notifications and links
+        if: matrix.machine == 'xcode-27'
         run: tool/ios_add_entitlements.sh build/ios/archive/Runner.xcarchive X5N2HGC9SY
       - name: Check the upload tool is there
+        if: matrix.machine == 'xcode-27'
         run: xcrun altool --help 2>&1 | grep -iE -A2 'upload-app|upload-package'
