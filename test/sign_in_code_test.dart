@@ -68,6 +68,18 @@ void main() {
     }
   });
 
+  // Without the hint, phones don't offer the player's own email addresses.
+  for (final route in [Routes.signIn, Routes.signUp]) {
+    testWidgets('$route asks the phone for saved emails', (tester) async {
+      await start(tester, route);
+      await tester.showKeyboard(find.widgetWithText(TextField, 'you@email.com'));
+      final sent = tester.testTextInput.setClientArgs!;
+      expect(sent['inputType']['name'], 'TextInputType.emailAddress');
+      expect(sent['autofill']['hints'], [AutofillHints.email]);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
   testWidgets('sign in fills in the code and waits for the tap', (tester) async {
     await start(tester, Routes.signIn);
     await tester.enterText(find.byType(TextField), 'zara@example.com');
