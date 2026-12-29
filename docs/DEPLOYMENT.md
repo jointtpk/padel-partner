@@ -145,53 +145,37 @@ secret, the workflow reads it from the provisioning profile.
 https://appstoreconnect.apple.com → **Apps → + → New App** → iOS, name *Padel Partner*,
 language, Bundle ID `pk.jointt.padelpartner`, SKU (e.g. `padelpartner`), Full Access.
 
-### Step 12. Create the Apple Distribution certificate (.p12)
-No Mac needed — do it with `openssl` in Git Bash:
-```bash
-# 1. private key + certificate signing request
-openssl genrsa -out dist.key 2048
-openssl req -new -key dist.key -out dist.csr \
-  -subj "/emailAddress=you@example.com/CN=Padel Partner/C=PK"
-```
-2. Developer portal → **Certificates → + → Apple Distribution** → upload `dist.csr` → download
-   `distribution.cer`.
-```bash
-# 3. convert to .p12 (the -legacy algorithms are required for macOS keychains)
-openssl x509 -in distribution.cer -inform DER -out dist.pem
-openssl pkcs12 -export -legacy -inkey dist.key -in dist.pem -out dist.p12 -password pass:CHOOSE_A_PASSWORD
-```
-(If your openssl says `-legacy` is unknown, it's OpenSSL 1.x — just drop the flag.)
-Keep `dist.key` / `dist.p12` safe; Apple allows only a few distribution certs per team.
+### Step 12. Create an App Store Connect API key
+GitHub signs in to Apple with this key. Apple then makes and keeps the signing certificate and
+profile itself, so there is nothing else to create or renew.
 
-*If you have a Mac:* Xcode → Settings → Accounts → Manage Certificates → + Apple Distribution, then
-Keychain Access → right-click the cert → Export → `.p12`.
+1. App Store Connect → **Users and Access → Integrations → App Store Connect API → Team Keys → +**.
+2. Name `GitHub`, access **Admin** → **Generate**. Apple only lets Admin keys use its cloud signing.
+3. Download the `AuthKey_XXXXXXXXXX.p8` file (**only downloadable once**) and keep it somewhere safe.
+4. Note the **Key ID** (in the key's row) and the **Issuer ID** (above the table).
 
-### Step 13. Create the App Store provisioning profile
-Developer portal → **Profiles → + → Distribution → App Store Connect** → App ID
-`pk.jointt.padelpartner` → select the certificate from Step 12 → name it e.g.
-*Padel Partner App Store* → download the `.mobileprovision`.
-
-> When the certificate expires (1 year) or you add capabilities, regenerate the profile and
-> update the secret.
-
-### Step 14. Create an App Store Connect API key (for uploading)
-App Store Connect → **Users and Access → Integrations → App Store Connect API → Team Keys → +** →
-name `github-actions`, access **App Manager** → Generate.
-- Download the `AuthKey_XXXXXXXXXX.p8` (**only downloadable once**).
-- Note the **Key ID** and the **Issuer ID** (shown above the keys table).
-
-### Step 15. Add the iOS secrets to GitHub
+### Step 13. Add the key to GitHub
+GitHub repo → **Settings → Secrets and variables → Actions → New repository secret**, three times:
 
 | Secret | Value |
 |---|---|
-| `IOS_DIST_CERT_P12_BASE64` | `base64 -w0 dist.p12` |
-| `IOS_DIST_CERT_PASSWORD` | the password you used in Step 12 |
-| `IOS_PROVISIONING_PROFILE_BASE64` | `base64 -w0 Padel_Partner_App_Store.mobileprovision` |
-| `APP_STORE_CONNECT_KEY_ID` | Key ID from Step 14 |
-| `APP_STORE_CONNECT_ISSUER_ID` | Issuer ID from Step 14 |
-| `APP_STORE_CONNECT_KEY_P8_BASE64` | `base64 -w0 AuthKey_XXXXXXXXXX.p8` |
+| `APP_STORE_CONNECT_KEY_ID` | the Key ID |
+| `APP_STORE_CONNECT_ISSUER_ID` | the Issuer ID |
+| `APP_STORE_CONNECT_KEY_P8` | everything in the `.p8` file, opened in TextEdit, including the BEGIN and END lines |
 
-✅ iOS done. Run the workflow with platform `ios`. After ~10–30 min of processing the build appears in
+If the key ever leaks, revoke it on the page from Step 12 and make a new one.
+
+### Step 14. Build
+GitHub → Actions → **Release to stores → Run workflow**, platform `ios`, and an **iPhone version** higher
+than the one on the App Store. Leave **Send the iPhone build to TestFlight** off to only build and
+sign it; the `.ipa` is under the run's *Artifacts*. Nothing is ever submitted for review from GitHub.
+
+### Xcode version
+From April 2027 Apple only accepts apps built with Xcode 27. The release uses GitHub's `xcode-27`
+machine, so it doesn't matter which Xcode your Mac has. `ios-build.yml` builds the app the same way,
+without signing, and opens it on a simulated iPhone for each pull request that touches it.
+
+✅ iOS done. Run it again with **Send the iPhone build to TestFlight** ticked. After ~10–30 min of processing the build appears in
 App Store Connect → TestFlight.
 
 ---
@@ -200,7 +184,8 @@ App Store Connect → TestFlight.
 
 ### Step 16. Cut a release
 1. Bump the version name in `pubspec.yaml` (`version: 1.0.1+1` — the `+1` part is ignored by CI;
-   the build number comes from the workflow run number).
+   the build number comes from the workflow run number). The iPhone version comes from the tag, or
+   from the box you fill in when you run the workflow by hand.
 2. Commit, then:
    ```bash
    git tag v1.0.1
@@ -237,8 +222,7 @@ If you previously uploaded builds by hand with a higher number, set the repo **v
 |---|---|---|
 | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | secret | signing the AAB |
 | `PLAY_SERVICE_ACCOUNT_JSON` | secret | uploading to Google Play |
-| `IOS_DIST_CERT_P12_BASE64`, `IOS_DIST_CERT_PASSWORD`, `IOS_PROVISIONING_PROFILE_BASE64` | secret | signing the IPA |
-| `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_P8_BASE64` | secret | uploading to TestFlight |
+| `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_P8` | secret | signing the IPA and uploading it to TestFlight |
 | `PLAY_RELEASE_STATUS` | variable | `draft` (default) → `completed` after first publish |
 | `PLAY_TRACK` | variable | default Play track for tag builds (`internal`) |
 | `BUILD_NUMBER_OFFSET` | variable | added to the run number |

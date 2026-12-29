@@ -71,6 +71,33 @@ void main() {
     }
   });
 
+  // app_links gives that link both when asked for it and in its stream.
+  testWidgets('handles the link that opened the app only once', (tester) async {
+    const link = 'padelpartner://code?c=123456';
+    final messenger = tester.binding.defaultBinaryMessenger;
+    const methods = MethodChannel('com.llfbandit.app_links/messages');
+    const events = EventChannel('com.llfbandit.app_links/events');
+    messenger.setMockMethodCallHandler(methods, (_) async => link);
+    messenger.setMockStreamHandler(
+        events, MockStreamHandler.inline(onListen: (_, sink) => sink.success(link)));
+    final got = <String>[];
+    bool fill(String code) {
+      got.add(code);
+      return true;
+    }
+
+    links.addCodePage(fill);
+    addTearDown(() {
+      links.removeCodePage(fill);
+      links.dispose();
+      messenger.setMockMethodCallHandler(methods, null);
+      messenger.setMockStreamHandler(events, null);
+    });
+    links.init();
+    await rest(tester);
+    expect(got, ['123456']);
+  });
+
   // Without the hint, phones don't offer the player's own email addresses.
   for (final route in [Routes.signIn, Routes.signUp]) {
     testWidgets('$route asks the phone for saved emails', (tester) async {

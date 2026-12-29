@@ -48,13 +48,9 @@ class DeepLinkService {
 
   /// Begin listening for cold-start + runtime links. Safe to call once on app
   /// launch.
-  Future<void> init() async {
-    try {
-      final initial = await _appLinks.getInitialLink();
-      if (initial != null) _handle(initial);
-    } catch (e) {
-      debugPrint('DeepLinkService initial link error: $e');
-    }
+  void init() {
+    // The stream also gives the link that opened the app, so asking for that
+    // one as well would handle it twice.
     _sub = _appLinks.uriLinkStream.listen(
       _handle,
       onError: (e) => debugPrint('DeepLinkService stream error: $e'),
@@ -115,6 +111,8 @@ class DeepLinkService {
   }
 
   void _handle(Uri uri) {
+    // The iPhone build check looks for this. No code or id goes in the log.
+    if (kDebugMode) debugPrint('DeepLinkService got ${uri.scheme}://${uri.host}');
     final code = signInCode(uri);
     if (code != null) {
       openSignInCode(code);

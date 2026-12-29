@@ -27,13 +27,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
-    }
-
     defaultConfig {
         applicationId = "pk.jointt.padelpartner"
-        minSdk = maxOf(flutter.minSdkVersion, 23) // Firebase Auth requires 23+
+        minSdk = maxOf(flutter.minSdkVersion, 24) // Firebase requires 24+
         targetSdk = 36 // Google Play requires a recent target API level
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -61,6 +57,12 @@ android {
                 signingConfigs.getByName("debug")
             }
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
     }
 }
 

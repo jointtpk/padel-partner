@@ -18,6 +18,13 @@ on:
         type: choice
         options: [internal, alpha, beta, production]
         default: internal
+      ios_version:
+        description: iPhone version, such as 1.0.3 (must be higher than the one on the App Store)
+        type: string
+      ios_upload:
+        description: Send the iPhone build to TestFlight (leave off to only build it)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -29,6 +36,8 @@ concurrency:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
   FLUTTER_VERSION: '3.38.x'
+  # Xcode 27 needs a newer Flutter. Keep in step with ios-build.yml.
+  IOS_FLUTTER_VERSION: '3.47.9'
   PACKAGE_NAME: pk.jointt.padelpartner
 
 jobs:
@@ -106,67 +115,52 @@ jobs:
   ios:
     needs: prepare
     if: inputs.platform != 'android'
-    runs-on: macos-15
+    # Apple only accepts apps built with Xcode 27 from April 2027.
+    runs-on: xcode-27
     timeout-minutes: 60
     env:
       BUILD_NUMBER: ${{ needs.prepare.outputs.build_number }}
+      VERSION: ${{ inputs.ios_version || github.ref_name }}
+      TEAM_ID: X5N2HGC9SY # same as in website/.well-known
+      ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Check the version and the Apple key
+        env:
+          ASC_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
+        run: |
+          VERSION="${VERSION#v}"
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Enter the iPhone version, such as 1.0.3"; exit 1; }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          for v in ASC_KEY_ID:APP_STORE_CONNECT_KEY_ID ASC_ISSUER_ID:APP_STORE_CONNECT_ISSUER_ID ASC_KEY_P8:APP_STORE_CONNECT_KEY_P8; do
+            name="${v%%:*}"
+            [ -n "${!name}" ] || { echo "::error::Missing secret ${v##*:} (see docs/DEPLOYMENT.md, Part 2)"; exit 1; }
+          done
+          mkdir -p ~/.appstoreconnect/private_keys
+          (umask 077; printf '%s\n' "$ASC_KEY_P8" > ~/.appstoreconnect/private_keys/AuthKey_"$ASC_KEY_ID".p8)
+          openssl pkey -in ~/.appstoreconnect/private_keys/AuthKey_"$ASC_KEY_ID".p8 -noout \
+            || { echo "::error::APP_STORE_CONNECT_KEY_P8 isn't the whole text of the .p8 file"; exit 1; }
 
-      # App Store Connect only accepts builds made with a current Xcode/SDK.
-      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
-        with:
-          xcode-version: latest-stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          flutter-version: ${{ env.IOS_FLUTTER_VERSION }}
           channel: stable
           cache: true
 
       - run: flutter pub get
 
-      - name: Install signing certificate and provisioning profile
-        env:
-          IOS_DIST_CERT_P12_BASE64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
-          IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
-          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
-          KEYCHAIN_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Build archive
+        run: flutter build ipa --release --no-codesign --build-name="$VERSION" --build-number="$BUILD_NUMBER"
+
+      # Apple makes and keeps the certificate and profile ("cloud signing"), so
+      # there are none to store here. An unsigned archive carries no
+      # entitlements, so they are added first for the export to pick up.
+      - name: Sign for the App Store
         run: |
-          for v in IOS_DIST_CERT_P12_BASE64 IOS_DIST_CERT_PASSWORD IOS_PROVISIONING_PROFILE_BASE64; do
-            [ -n "${!v}" ] || { echo "::error::Missing secret $v (see docs/DEPLOYMENT.md)"; exit 1; }
-          done
-
-          CERT_PATH="$RUNNER_TEMP/dist.p12"
-          PROFILE_PATH="$RUNNER_TEMP/dist.mobileprovision"
-          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
-          echo -n "$IOS_DIST_CERT_P12_BASE64" | base64 --decode -o "$CERT_PATH"
-          echo -n "$IOS_PROVISIONING_PROFILE_BASE64" | base64 --decode -o "$PROFILE_PATH"
-
-          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security import "$CERT_PATH" -P "$IOS_DIST_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
-          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security list-keychain -d user -s "$KEYCHAIN_PATH"
-
-          security cms -D -i "$PROFILE_PATH" > "$RUNNER_TEMP/profile.plist"
-          PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print UUID' "$RUNNER_TEMP/profile.plist")
-          PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print Name' "$RUNNER_TEMP/profile.plist")
-          TEAM_ID=$(/usr/libexec/PlistBuddy -c 'Print TeamIdentifier:0' "$RUNNER_TEMP/profile.plist")
-          for dir in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
-            mkdir -p "$dir"
-            cp "$PROFILE_PATH" "$dir/$PROFILE_UUID.mobileprovision"
-          done
-
-          # Picked up by ios/Flutter/Release.xcconfig (Runner target only, so Pods are unaffected).
-          cat > ios/Flutter/Signing.xcconfig <<EOF
-          CODE_SIGN_STYLE = Manual
-          DEVELOPMENT_TEAM = $TEAM_ID
-          PROVISIONING_PROFILE_SPECIFIER = $PROFILE_NAME
-          CODE_SIGN_IDENTITY = Apple Distribution
-          CODE_SIGN_IDENTITY[sdk=iphoneos*] = Apple Distribution
-          EOF
+          ARCHIVE=build/ios/archive/Runner.xcarchive
+          tool/ios_add_entitlements.sh "$ARCHIVE" "$TEAM_ID"
 
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
@@ -174,22 +168,31 @@ jobs:
           <plist version="1.0">
           <dict>
             <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>export</string>
             <key>teamID</key><string>$TEAM_ID</string>
-            <key>signingStyle</key><string>manual</string>
-            <key>signingCertificate</key><string>Apple Distribution</string>
-            <key>provisioningProfiles</key>
-            <dict>
-              <key>$PACKAGE_NAME</key><string>$PROFILE_NAME</string>
-            </dict>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
             <key>uploadSymbols</key><true/>
           </dict>
           </plist>
           EOF
+          xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath build/ios/ipa \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -allowProvisioningUpdates \
+            -authenticationKeyPath ~/.appstoreconnect/private_keys/AuthKey_"$ASC_KEY_ID".p8 \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
 
-      - name: Build IPA
+      # Without these, notifications or shared links would silently stop working.
+      - name: Check the signed app
         run: |
-          flutter build ipa --release --build-number="$BUILD_NUMBER" \
-            --export-options-plist="$RUNNER_TEMP/ExportOptions.plist"
+          IPA=$(find build/ios/ipa -name '*.ipa' | head -n 1)
+          unzip -q "$IPA" -d "$RUNNER_TEMP/ipa"
+          APP="$RUNNER_TEMP/ipa/Payload/Runner.app"
+          codesign --verify --deep --strict "$APP"
+          codesign -d --entitlements - --xml "$APP" > "$RUNNER_TEMP/signed.plist"
+          plutil -p "$RUNNER_TEMP/signed.plist"
+          [ "$(/usr/libexec/PlistBuddy -c 'Print aps-environment' "$RUNNER_TEMP/signed.plist")" = production ]
+          /usr/libexec/PlistBuddy -c 'Print com.apple.developer.associated-domains' "$RUNNER_TEMP/signed.plist" | grep -q applinks:
+          /usr/libexec/PlistBuddy -c 'Print DTSDKName' "$APP/Info.plist" | grep -q '^iphoneos27'
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -197,23 +200,14 @@ jobs:
           path: build/ios/ipa/*.ipa
           retention-days: 30
 
+      # TestFlight only. Nothing is submitted for App Store review from here.
       - name: Upload to TestFlight
-        env:
-          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-          ASC_KEY_P8_BASE64: ${{ secrets.APP_STORE_CONNECT_KEY_P8_BASE64 }}
+        if: github.event_name == 'push' || inputs.ios_upload
         run: |
-          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64; do
-            [ -n "${!v}" ] || { echo "::error::Missing App Store Connect API secret for $v (see docs/DEPLOYMENT.md)"; exit 1; }
-          done
-          mkdir -p ~/.appstoreconnect/private_keys
-          echo -n "$ASC_KEY_P8_BASE64" | base64 --decode -o ~/.appstoreconnect/private_keys/AuthKey_"$ASC_KEY_ID".p8
           IPA=$(find build/ios/ipa -name '*.ipa' | head -n 1)
           xcrun altool --upload-app --type ios --file "$IPA" \
             --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
 
-      - name: Clean up signing material
+      - name: Remove the Apple key
         if: always()
-        run: |
-          security delete-keychain "$RUNNER_TEMP/app-signing.keychain-db" || true
-          rm -f "$RUNNER_TEMP"/dist.* ~/.appstoreconnect/private_keys/*.p8 ios/Flutter/Signing.xcconfig
+        run: rm -f ~/.appstoreconnect/private_keys/*.p8
