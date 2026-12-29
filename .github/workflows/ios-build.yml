@@ -58,8 +58,8 @@ jobs:
           running() { sim 300 spawn "$UDID" launchctl list > jobs.txt; grep -q "$BUNDLE_ID" jobs.txt || { echo "::error::The app closed $1"; exit 1; }; }
           shot() { sim 300 io "$UDID" screenshot "shots/$1.png"; }
 
-          # Counts the links the app says it got, from its own log.
-          links() { sim 300 spawn "$UDID" log show --last 30m --style compact --predicate 'eventMessage CONTAINS "DeepLinkService got padelpartner://code"' | grep -c 'got padelpartner://code' || true; }
+          # Counts the links the app says it got. The log tool's first line repeats the search.
+          links() { sim 300 spawn "$UDID" log show --last 30m --style compact --predicate 'eventMessage CONTAINS "DeepLinkService got padelpartner://code"' | grep -v '^Filtering' | grep -c 'got padelpartner://code' || true; }
           expect_links() {
             for _ in 1 2 3 4 5 6; do n=$(links); [ "$n" -ge "$1" ] && return; sleep 10; done
             echo "::error::The app didn't get the link $2"; exit 1
