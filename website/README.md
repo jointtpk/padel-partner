@@ -16,6 +16,7 @@ A plain HTML, CSS and JavaScript site. There is nothing to install or build: ope
 | `js/config.js` | **App Store and Google Play links. Set `live` to true for each store at launch.** |
 | `js/scene.js` | The 3D court, rackets and ball. `p` (0 to 1) is the scroll position |
 | `js/site.js` | Menu, filters, cost slider and scroll handling |
+| `js/score-demo.js` | The tournament scoreboard to try on the home page, with made-up teams |
 | `css/site.css` | All styles. Colours match `lib/core/theme/tokens.dart` |
 
 ## Before launch

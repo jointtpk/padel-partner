@@ -26,6 +26,7 @@
     <nav class="site-nav" id="nav" aria-label="Main">
       <a href="#browse">Find a game</a>
       <a href="#host">Host</a>
+      <a href="#tournaments">Tournaments</a>
       <a href="#levels">Levels</a>
       <a href="support.html">Support</a>
       <a class="btn btn-ball" href="#get">Get the app</a>
@@ -93,6 +94,55 @@
   </div>
 </section>
 
+<section class="band cup" id="tournaments">
+  <div class="wrap">
+    <h2>Put your tournament on the big screen</h2>
+    <p class="lead">Keep the score on your phone. The live scoreboard follows on any screen with a browser, from the club’s TV to a phone in the stands.</p>
+    <div class="courtside">
+      <div class="telly on-blue">
+        <div class="face">
+          <div class="face-top"><b>Karachi Open</b><span>Sample</span></div>
+          <div data-slide="live">
+            <h3>On court now</h3>
+            <article class="match big"><p class="about">Semi-final 1 · Court 1<b class="live">Live</b></p><div data-sides><div class="side"><span class="team">Ali &amp; Sana</span><span class="set up"><span class="sr">set 1: </span>6</span><span class="set up"><span class="sr">set 2: </span>5</span><span class="point"><span class="sr">points: </span>30</span></div><div class="side"><span class="team">Hamza &amp; Usman</span><span class="set"><span class="sr">set 1: </span>4</span><span class="set"><span class="sr">set 2: </span>4</span><span class="point"><span class="sr">points: </span>30</span></div></div><p class="note" data-note>Set 2</p></article>
+          </div>
+          <div data-slide="knockout" hidden>
+            <h3>Knockout</h3>
+            <div class="draw">
+              <article class="match"><p class="about">Semi-final 1 · Court 1<b class="live" data-live>Live</b></p><div data-sides><div class="side"><span class="team">Ali &amp; Sana</span><span class="set up"><span class="sr">set 1: </span>6</span><span class="set up"><span class="sr">set 2: </span>5</span><span class="point"><span class="sr">points: </span>30</span></div><div class="side"><span class="team">Hamza &amp; Usman</span><span class="set"><span class="sr">set 1: </span>4</span><span class="set"><span class="sr">set 2: </span>4</span><span class="point"><span class="sr">points: </span>30</span></div></div></article>
+              <article class="match"><p class="about">Semi-final 2 · Court 2</p><div class="side won"><span class="team">Bilal &amp; Omar</span><span class="set up"><span class="sr">set 1: </span>6</span><span class="set"><span class="sr">set 2: </span>3</span><span class="set up"><span class="sr">set 3: </span>10</span></div><div class="side dim"><span class="team">Hina &amp; Zara</span><span class="set"><span class="sr">set 1: </span>4</span><span class="set up"><span class="sr">set 2: </span>6</span><span class="set"><span class="sr">set 3: </span>7</span></div></article>
+              <article class="match final"><p class="about">Final · Court 1</p><div class="side dim" data-finalist><span class="team">Winner of semi-final 1</span></div><div class="side"><span class="team">Bilal &amp; Omar</span></div></article>
+            </div>
+          </div>
+          <div data-slide="groups" hidden>
+            <h3>Groups</h3>
+            <div class="draw">
+              <div class="table"><table><caption>Group A</caption><thead><tr><th><span class="sr">Place</span></th><th>Team</th><th>Won</th><th>Lost</th><th>Sets</th></tr></thead><tbody><tr class="through"><td>1</td><td>Ali &amp; Sana</td><td>2</td><td>0</td><td>+4</td></tr><tr class="through"><td>2</td><td>Hina &amp; Zara</td><td>1</td><td>1</td><td>0</td></tr><tr><td>3</td><td>Ayesha &amp; Maryam</td><td>0</td><td>2</td><td>-4</td></tr></tbody></table></div>
+              <div class="table second"><table><caption>Group B</caption><thead><tr><th><span class="sr">Place</span></th><th>Team</th><th>Won</th><th>Lost</th><th>Sets</th></tr></thead><tbody><tr class="through"><td>1</td><td>Bilal &amp; Omar</td><td>2</td><td>0</td><td>+3</td></tr><tr class="through"><td>2</td><td>Hamza &amp; Usman</td><td>1</td><td>1</td><td>+1</td></tr><tr><td>3</td><td>Danish &amp; Faisal</td><td>0</td><td>2</td><td>-4</td></tr></tbody></table></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="pad on-blue">
+        <h3>You’re keeping score</h3>
+        <p>Give a team a point and watch the screen.</p>
+        <div class="points"><button type="button" data-point="0">Point to <b>Ali &amp; Sana</b></button><button type="button" data-point="1">Point to <b>Hamza &amp; Usman</b></button></div>
+        <button class="btn btn-ball again" type="button" data-again hidden>Play it again</button>
+        <button class="undo" type="button" data-undo disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Undo last point</button>
+        <p class="sr" role="status" data-said></p>
+      </div>
+      <fieldset class="shows"><legend>On the screen</legend><div class="opts"><label><input type="radio" name="slide" id="slide-live" value="live" checked><span>Live match</span></label><label><input type="radio" name="slide" id="slide-knockout" value="knockout"><span>Knockout</span></label><label><input type="radio" name="slide" id="slide-groups" value="groups"><span>Groups</span></label></div></fieldset>
+    </div>
+    <ul class="steps">
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h7v14H3M10 12h11"/></svg><h3>The app makes the draw</h3><p>Run a knockout, a league, or groups followed by a knockout. Every match gets a time and a court.</p></li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg><h3>Share one link</h3><p>Players, family and friends follow the scores in a browser, without the app.</p></li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><h3>Fill the TV</h3><p>Open the link in the browser of a TV or laptop and choose “Show on a TV”. Live matches, the knockout, tables and results take turns.</p></li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><h3>You decide what’s public</h3><p>The web scoreboard stays off until the organiser turns it on, and it shows first names only.</p></li>
+    </ul>
+    <p class="note">Entering and following tournaments is free. Creating them is free too until Pro goes on sale, and will need Pro after that.</p>
+  </div>
+</section>
+
 <section class="band levels on-blue" id="levels">
   <div class="wrap"><h2>Five levels, so the rally lasts</h2><p class="lead" style="margin-top:20px">Every player and every game carries a level, so you know what you are walking into.</p></div>
   <ol class="stairs"><li style="--c:#b9e6ff;--i:0"><strong>Rookie</strong><small>0 to 1.5</small><p>Brand new. Learning paddle grip and serve basics.</p></li><li style="--c:#c6ff9c;--i:1"><strong>Amateur</strong><small>1.5 to 2.5</small><p>Rallies for a few shots. Working on consistency.</p></li><li style="--c:#dfff3a;--i:2"><strong>Regular</strong><small>2.5 to 3.5</small><p>Solid play. Reads the court and chooses shots.</p></li><li style="--c:#ffb020;--i:3"><strong>Pro</strong><small>3.5 to 4.5</small><p>Strategic, sharp footwork, controls the net.</p></li><li style="--c:#ff7a5f;--i:4"><strong>Elite</strong><small>4.5 and up</small><p>Tournament grade. Smashes, víboras, bandejas.</p></li></ol>
@@ -154,7 +204,7 @@
   <div class="wrap">
     <div class="cols">
       <div><a class="logo" href="#top"><img src="img/icon-192.png" width="34" height="34" alt="" loading="lazy">padel partner</a><p style="margin-top:12px;max-width:26em">Find a padel game, or host one and fill the court.</p></div>
-      <nav aria-label="App"><h2>App</h2><ul><li><a href="#browse">Find a game</a></li><li><a href="#host">Host a match</a></li><li><a href="#plans">Pro</a></li></ul></nav>
+      <nav aria-label="App"><h2>App</h2><ul><li><a href="#browse">Find a game</a></li><li><a href="#host">Host a match</a></li><li><a href="#tournaments">Run a tournament</a></li><li><a href="#plans">Pro</a></li></ul></nav>
       <nav aria-label="Help"><h2>Help</h2><ul><li><a href="support.html">Support</a></li><li><a href="mailto:padel@jointt.pk">padel@jointt.pk</a></li><li><a href="tel:+923367381484">+92 336 7381484</a></li><li><a href="guidelines.html">Community guidelines</a></li><li><a href="delete-account.html">Delete your account</a></li></ul></nav>
       <nav aria-label="Legal"><h2>Legal</h2><ul><li><a href="privacy.html">Privacy policy</a></li><li><a href="terms.html">Terms of use</a></li></ul></nav>
     </div>
@@ -163,5 +213,6 @@
 </footer>
 <script src="js/config.js"></script>
 <script src="js/site.js"></script>
+<script src="js/score-demo.js"></script>
 </body>
 </html>
